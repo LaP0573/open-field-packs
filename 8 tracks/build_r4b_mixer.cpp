@@ -58,10 +58,11 @@
 //     firmware's own click, which mutes track 1-4 there, does not run; on any other page the click goes on to the
 //     firmware as before. Until 12 the filter took no click, so a click on the page of tracks 5-8 muted track 1-4,
 //     out of sight.
-//   * 8 tracks 13, edited in place: likewise shift + a knob's click, which reaches the shifted handler. On the levels
-//     page the firmware's own puts track 1-4's pan word (0x11b01ec0 + 4k) back to the centre and answers 1. While the
-//     page is held the shifted filter takes that click on the levels page and puts track 5-8's pan to the centre
-//     through op1f_ext_mix_center_pan instead; until 13 it reset track 1-4's pan, out of sight.
+//   * 8 tracks 13, edited in place: likewise shift + a knob's click. While the page is held, the shifted filter
+//     takes that click on the levels page (the page word 0x849a89b4 reading 0), puts track 5-8's pan back in the
+//     centre through op1f_ext_mix_center_pan and answers 1, so that the firmware's own click, which centres track
+//     1-4's pan there, does not run. Until 13 a shift + click on the page of tracks 5-8 centred track 1-4's pan,
+//     out of sight.
 // Freestanding like the other units: no library, no float types (the ROM and stock conversions are called by
 // address with their bit patterns). Everything here runs on the GUI thread.
 
