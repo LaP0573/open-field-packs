@@ -33,6 +33,30 @@
  * caller. A compiled function may store its register arguments there, and without the space that store would land
  * on the stub's saved RETS. The run has kept its argument in a register in every image so far (read in each
  * listing since I5); it changes with nearly every image, so the space is given rather than relied on.
+ *
+ * fx train 20 [C] (atticusmas's, 2026-11-27): two more stubs, op1f_fx_amp_t0 and op1f_fx_amp_t1, profile group
+ * build-amp. On a synth sound of the amp engine (the live input played as a sound) the synth
+ * second stage hands the block to the AMP path 0x8d504a80 (a function that saves RETS in a frame of its own, called
+ * from one place in the synth second stage, 0x11a0551e), which plays the engine, puts the block onto the same two
+ * buses and runs the slot's effect there itself, with the same object (the word at 0x84a03c84), the same on byte and
+ * the same eight words (0x11904754), so the synth's two sites above never see it and up to fx train 18 only the wagon
+ * under the lamp played there:
+ *
+ *   0x8d504c7c  the load of the word at 0x84a03c84 (the slot's effect object) into R7, the first instruction behind
+ *               the loop that puts the block onto the buses; the path's test of R7 for zero, just after, skips the
+ *               effect's call. LIVE there: R0-R3, P1, P3 (the loop's last samples are stored through them just
+ *               after). Dead: R7 (the load writes it), P0, P2 (set again or never read before the end), CC.
+ *               -> op1f_fx_amp_t0: CYCLES into op1f_fx_t0[0], as op1f_fx_synth_t0 stamps it, and a zero in R7; it
+ *               writes R7 and P0 alone.
+ *   0x8d504cba  the load of the left bus's address 0x11902ba0 into R2, the first instruction behind the effect's call
+ *               (0x8d503bca jumps here), reached also after its skip (the effect off, 0x8d503af8 falls through) and
+ *               with no object (0x8d503ad2 jumps here). Dead there: R0-R3, P0-P2, CC. LIVE: P4, P5 (the buses, read up
+ *               to the end), which a C call keeps. -> op1f_fx_amp_t1: op1f_fx_chain_run(0), then the load.
+ *
+ * op1f_fx_chain_run(0) is the synth's run, unchanged: the same buses, object and words, the built slot read where the
+ * AMP path reads it, the lfo pack's call first. A sound that rides no train gets the slot's effect through the object
+ * as the AMP path would have called it, so an amp sound on one effect sounds as before. RETS is free at both sites
+ * (the function saved it with its LINK); the end stub gives the run its twelve bytes of argument space (I5).
  */
 .text
 .align 2
@@ -93,3 +117,30 @@ op1f_fx_drum_t1:
     P0.L = DRUM_SLOT_BASE;
     RTS;
 .size op1f_fx_drum_t1, .-op1f_fx_drum_t1
+
+/* 20: replaces the load of the word at 0x84a03c84 into R7 at 0x8d504c7c (the AMP path). R0-R3, P1 and P3 stay untouched. */
+.global op1f_fx_amp_t0
+.type op1f_fx_amp_t0, STT_FUNC
+op1f_fx_amp_t0:
+    R7 = CYCLES;
+    P0.H = op1f_fx_t0;
+    P0.L = op1f_fx_t0;
+    [P0] = R7;
+    R7 = 0;                             /* no object for the AMP path: the module runs the chain at the next site */
+    RTS;
+.size op1f_fx_amp_t0, .-op1f_fx_amp_t0
+
+/* 20: replaces the load of 0x11902ba0 into R2 at 0x8d504cba (the AMP path, behind the effect's call). */
+.global op1f_fx_amp_t1
+.type op1f_fx_amp_t1, STT_FUNC
+op1f_fx_amp_t1:
+    [--SP] = RETS;
+    SP += -12;                          /* the callee's argument space (I5) */
+    R0 = 0;                             /* the synth's chain */
+    CALL op1f_fx_chain_run;
+    SP += 12;
+    RETS = [SP++];
+    R2.H = 0x1190;
+    R2.L = 0x2ba0;
+    RTS;
+.size op1f_fx_amp_t1, .-op1f_fx_amp_t1

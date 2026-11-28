@@ -9,7 +9,7 @@ I want them to feel stock. Each one should look and play like something Teenage 
 | Pack | What it does | |
 | --- | --- | --- |
 | 8 tracks | Eight tape tracks instead of four. | [manual](8%20tracks/README.md) |
-| fx train | Up to four effects in a row on each synth and drum sound, picked as "train" in the sound's own list of effects, with presets. | [manual](fx%20train/README.md) |
+| fx train | Up to four effects in a row on each synth and drum sound and on the master, picked as "train" in the sound's or the master's own list of effects, with presets. | [manual](fx%20train/README.md) |
 | lfo | Four LFOs on each synth and drum sound, picked as "ufo" in the sound's own LFO list, with presets. | [manual](lfo/README.md) |
 | maestro | A sequencer that plays a whole chord from one key, with the next chords or a melody on the right half of the keyboard. | [manual](maestro/README.md) |
 | sidechain | One tape track ducks another, or ducks to the beat. | [manual](sidechain/README.md) |
@@ -37,6 +37,8 @@ Soloing tracks 5 to 8 in `8 tracks` 11 answers [open-field's issue 6](https://gi
 Muting tracks 5 to 8 with a click of a knob in `8 tracks` 12 is from [pull request 13](https://github.com/LaP0573/open-field-packs/pull/13), by [atticusmas](https://github.com/atticusmas).
 
 In `fx train` 19, tapping a wagon to open another pack's effect page answers a report by [galfaroth](https://github.com/galfaroth) (Veff on Discord), who makes the veff effect packs.
+
+The train on the master and on amp sounds in `fx train` 20, with its lighter picture, names shown whole, the budget shown on a turn and the silent wagon, is from [pull request 15](https://github.com/LaP0573/open-field-packs/pull/15), by [atticusmas](https://github.com/atticusmas).
 
 ## For developers
 
