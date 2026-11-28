@@ -88,7 +88,15 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 
 A sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. Your saved trains stay on the disk.
 
-fx train 20 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.27, and the start screen then shows `1.7.3 - open-field 0.27`.
+fx train 21 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.27, and the start screen then shows `1.7.3 - open-field 0.27`.
+
+## Version 21
+
+Version 21 has been tried in the emulator only, not yet on a unit. What it adds to 20:
+
+- **A faster start.** At the start the train's page looks up the 529 parts of its picture it moves, shows and hides. Up to 20 it asked the unit for each one by name, and the unit searched the whole picture every time: about 0.7 s of every start. Version 21 goes through the picture once and finds them all on the way, in about a hundredth of the time. Before it trusts the result it asks the unit for two of the parts the old way, and if either answer differs it finds them all the old way, as before. The page looks and works as before.
+
+To go back, copy fx train 20 over it: [its file is at commit `0a20031`](https://github.com/LaP0573/open-field-packs/raw/0a20031314fb11b5172cd1a1e68b902ddc085f11/fx%20train.pack). Version 20 reads 21's sounds and saved trains as its own.
 
 ## Version 20
 
