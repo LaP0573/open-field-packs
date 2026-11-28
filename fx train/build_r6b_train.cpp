@@ -1,4 +1,9 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// 2026-11-28: fx train 21: a NONE label on every empty wagon. The picture held one label, fxlabel_none_dim, which the
+// dressing placed at each empty wagon in turn, so with two or more empty wagons only the last was named. The picture
+// now holds four copies of it (fxlabel_none_dim, _2, _3, _4: the same instructions, the unit's own letters), found as
+// the tumbleweeds' copies are and handed out in position order.
+//
 // 2026-11-27: fx train 20 [E]: the page's picture (fxtrain.svg) without the UFO page of fx train 17
 // and the LFO kinds' labels and card values for it, which this page has not shown since 18 (lfo 12 shows its own UFOs,
 // from its own picture). Every other part of the picture is the same, byte for byte, in the same order. So the UFOs'
@@ -317,7 +322,7 @@ static u8* n_car[TYPES][COPIES];                  // the characters, four copies
 static u8* n_car_none[COPIES];
 static u8* n_dim[TYPES][COPIES];
 static u8* n_label[CARGOS][LABEL_VARIANTS];        // the four knob colours, their dark steps (a parked wagon's), red
-static u8* n_label_none;
+static u8* n_label_none[COPIES];                   // 21: one NONE label for each empty wagon, four copies (20 had one, moved to the last empty wagon)
 static u8* n_siding[WAGONS];
 static u8* n_sag[WAGONS];
 static u8* n_link[WAGONS];
@@ -555,7 +560,7 @@ static void find_nodes() {
         n_car_none[c] = find_copy(s, "fxcar_none", 0, -1, 0, c);
         n_weed[c] = find_copy(s, "fxweed", 0, -1, 0, c);
     }
-    n_label_none = find(s, "fxlabel_none_dim");
+    for (int c = 0; c < COPIES; ++c) n_label_none[c] = find_copy(s, "fxlabel_none_dim", 0, -1, 0, c);   // 21: its four copies
     n_lamp = find(s, "fxlamp");
     n_beam = find(s, "fxbeam");
     n_smoke = find(s, "fxsmoke");
@@ -614,7 +619,8 @@ static void hide_wagons() {
         for (int c = 0; t < TYPES && c < COPIES; ++c) { show(n_car[t][c], 0); show(n_dim[t][c], 0); }
         for (int c = 0; c < LABEL_VARIANTS; ++c) show(n_label[t][c], 0);
     }
-    show(n_label_none, 0); show(n_lamp, 0);
+    for (int c = 0; c < COPIES; ++c) show(n_label_none[c], 0);
+    show(n_lamp, 0);
 }
 
 static __attribute__((noinline)) void hide_ufos();               // R2: out of line in both copies, as the elder unit has it
@@ -1134,7 +1140,8 @@ static void dress(int host, const Op1fChainView& v, int running) {
     int shown_car[CARGOS][COPIES], shown_dim[CARGOS][COPIES], shown_none[COPIES], used[CARGOS], used_none = 0;   // H4: a type's copies handed out in position order
     for (int t = 0; t < CARGOS; ++t) { used[t] = 0; for (int c = 0; c < COPIES; ++c) { shown_car[t][c] = 0; shown_dim[t][c] = 0; } }
     for (int c = 0; c < COPIES; ++c) shown_none[c] = 0;
-    int shown_none_label = 0, links = 0, lamp_placed = 0;
+    int shown_none_label[COPIES], used_none_label = 0, links = 0, lamp_placed = 0;   // 21: a NONE label's copies handed out in position order, as the tumbleweeds
+    for (int c = 0; c < COPIES; ++c) shown_none_label[c] = 0;
     if (!positions_seeded) {                                                       // the first frame starts the wagons where they stand
         for (int p = 0; p < WAGONS; ++p) { int k = v.order[p] & 3; ax[k] = (FIRST_X + PITCH * p) * Q; ay[k] = 0; last_target_x[k] = FIRST_X + PITCH * p; }
         positions_seeded = 1;
@@ -1206,8 +1213,9 @@ static void dress(int host, const Op1fChainView& v, int running) {
             place(n_label[t][colour], x, hop_q);
             shown_label[t][colour] = 1;
         } else {
-            place(n_label_none, x, hop_q);
-            shown_none_label = 1;
+            int c = used_none_label < COPIES ? used_none_label++ : COPIES - 1;   // 21: a copy for each empty wagon (20 moved its one label to each in turn: only the last was named)
+            place(n_label_none[c], x, hop_q);
+            shown_none_label[c] = 1;
         }
         show(n_siding[p], off);
         show(n_sag[p], refused && !off);
@@ -1229,7 +1237,7 @@ static void dress(int host, const Op1fChainView& v, int running) {
         for (int c = 0; t < TYPES && c < COPIES; ++c) { show(n_car[t][c], shown_car[t][c]); show(n_dim[t][c], shown_dim[t][c]); }
         for (int c = 0; c < LABEL_VARIANTS; ++c) show(n_label[t][c], shown_label[t][c]);
     }
-    show(n_label_none, shown_none_label);
+    for (int c = 0; c < COPIES; ++c) show(n_label_none[c], shown_none_label[c]);
     show(n_lamp, lamp_placed);
     // the dial: the needle from the stop at the left (0 %) to the stop at the right (100 % of the ceiling)
     int pct = v.cost_percent < 0 ? 0 : (v.cost_percent > 100 ? 100 : v.cost_percent);

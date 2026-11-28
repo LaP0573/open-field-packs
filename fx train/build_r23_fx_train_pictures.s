@@ -9,7 +9,7 @@
 .global op1f_art_fx_train
 .type op1f_art_fx_train, STT_OBJECT
 op1f_art_fx_train:
-    .long 0x31545241, 8, 245220, 20
+    .long 0x31545241, 8, 246225, 21
     .ascii "fx train"
     .fill 8, 1, 0
 .global op1f_art_fx_train_path
@@ -18,26 +18,26 @@ op1f_art_fx_train_path:
     .fill 48, 1, 0
     .ascii "fxtrain.svg"
     .fill 13, 1, 0
-    .long 0, 211881, 0xe3137aa0    /* fx train/pictures/fxtrain-names.svg.make */
+    .long 0, 212886, 0x5ca6509f    /* fx train/pictures/fxtrain-names.svg.make */
     .ascii "fxpresets.svg"
     .fill 11, 1, 0
-    .long 211881, 13403, 0x886c4296    /* shared/pictures/fxpresets.svg.make */
+    .long 212886, 13403, 0x886c4296    /* shared/pictures/fxpresets.svg.make */
     .ascii "fxsave.svg"
     .fill 14, 1, 0
-    .long 225284, 1848, 0x88ad9aec    /* shared/pictures/fxsave.svg.make */
+    .long 226289, 1848, 0x88ad9aec    /* shared/pictures/fxsave.svg.make */
     .ascii "singlelfo.svg"
     .fill 11, 1, 0
-    .long 227132, 2522, 0x5968b38e    /* fx train/pictures/singlelfo.svg.make */
+    .long 228137, 2522, 0x5968b38e    /* fx train/pictures/singlelfo.svg.make */
     .ascii "rndlfo.svg"
     .fill 14, 1, 0
-    .long 229654, 2499, 0xde86c7bb    /* fx train/pictures/rndlfo.svg.make */
+    .long 230659, 2499, 0xde86c7bb    /* fx train/pictures/rndlfo.svg.make */
     .ascii "reroutelfo.svg"
     .fill 10, 1, 0
-    .long 232153, 2563, 0x637e0887    /* fx train/pictures/reroutelfo.svg.make */
+    .long 233158, 2563, 0x637e0887    /* fx train/pictures/reroutelfo.svg.make */
     .ascii "velocitylfo.svg"
     .fill 9, 1, 0
-    .long 234716, 2528, 0xc0f15437    /* fx train/pictures/velocitylfo.svg.make */
+    .long 235721, 2528, 0xc0f15437    /* fx train/pictures/velocitylfo.svg.make */
     .ascii "midilfo.svg"
     .fill 13, 1, 0
-    .long 237244, 7976, 0x03a30c3a    /* fx train/pictures/midilfo.svg.make */
+    .long 238249, 7976, 0x03a30c3a    /* fx train/pictures/midilfo.svg.make */
 .size op1f_art_fx_train, .-op1f_art_fx_train
