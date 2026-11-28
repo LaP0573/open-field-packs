@@ -1,5 +1,6 @@
-// Made for OS 1.7.3; every address the code uses is 1.7.3's.
-// 2026-11-27: fx train 19 [A]: the train on the master. What the card asks of the base for it
+// Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// 2026-11-28: the pack `fx train` version 20, atticusmas's [A] (open-field-packs pull request 15, commit 0634b79
+// of 2026-11-27): the train on the master. What the card asks of the base for it
 // (recipe.json): ask 2, the effect layer "train", a row of the master's list of effects as of every synth and drum
 // sound's, now with a `process`; ask 3, a stage before the master's effect. This unit is the card's side of the master:
 // its part of the input function, the layer's `process` and the stage's, and a frame step. The train itself (its
@@ -24,7 +25,10 @@
 //     a sound's train: turn a knob to pick a wagon's effect, hold to couple, shift + turn to move, tap for the wagon's
 //     page, T3 held for the presets, its tap the first wagon's page; T1, T2, T4 go on to the mixer's pages and close the
 //     train;
-//   the first wagon's page (the master's own effect page, after a tap or T3 on the train): T3 opens the train again.
+//   the first wagon's page (the master's own effect page, after a tap or T3 on the train): T3 opens the train again;
+//   the own page of a pack's effect on another wagon (a tap there; the input unit's frame asks it of the base and closes
+//     the train for it, build_r14_train_input.cpp): T3 opens the train again and is taken, so the firmware's T3 does
+//     not switch the master's effect; T1, T2, T4 go on to the mixer's pages and end it.
 //
 // The threads. The input function runs on the key thread (keys 13 to 53 may come on the audio thread: 0 at once); the
 // frame step in the card's frame function; the two processes on the audio thread, which do the chain unit's run
@@ -44,6 +48,8 @@ extern "C" void op1f_train_master_run(int part, int* left, int* right) OP1F_NAME
 extern "C" int op1f_chain_train_open(int host) OP1F_NAMED("op1f_chain_train_open");
 // The train unit's (build_r6b_train.cpp): the master's page step, after a key.
 extern "C" void op1f_train_page_now(int host) OP1F_NAMED("op1f_train_page_now");
+// The input unit's (build_r14_train_input.cpp): the own page of the effect on one of the master's wagons is up or coming.
+extern "C" int op1f_train14_master_page() OP1F_NAMED("op1f_train14_master_page");
 
 typedef u32 (*ScreenOfFn)(u32 type);
 #define STOCK_SCREEN_OF ((ScreenOfFn)0x8fc273f0u)
@@ -115,9 +121,9 @@ extern "C" int op1f_train_master_input(const Op1fInput* e) {
             return 0;                                                   // shift + T3: the unit's list of effects, as always
         }
         // T3: the train opens over the mixer. On the master effect's page (the first wagon's, after a tap, or reached
-        // before the train was picked) the key is taken; from another page the firmware has it too, and turns the mixer
-        // to its effect page under the train.
-        int on_effect = unit_up || effect_page_up(e->screen);
+        // before the train was picked), and on the own page of a pack's effect on another wagon (a tap there), the key is
+        // taken; from another page the firmware has it too, and turns the mixer to its effect page under the train.
+        int on_effect = unit_up || op1f_train14_master_page() || effect_page_up(e->screen);
         unit_up = 0;
         op1f_train_master_open(1);
         op1f_train_page_now(MASTER_HOST);

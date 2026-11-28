@@ -1,26 +1,26 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
-// 2026-11-27: fx train 19 [E]: the page's picture (fxtrain.svg) without the UFO page of fx train 17
+// 2026-11-27: fx train 20 [E]: the page's picture (fxtrain.svg) without the UFO page of fx train 17
 // and the LFO kinds' labels and card values for it, which this page has not shown since 18 (lfo 12 shows its own UFOs,
 // from its own picture). Every other part of the picture is the same, byte for byte, in the same order. So the UFOs'
 // parts, the LFO kinds' labels, their card values and the card's "lfo" word are no longer looked up (a lookup of a
 // part that is not there writes a line into the unit's log), and their nodes stay 0, as a part not found did before.
 // Nothing else of [E] changes in this unit.
 //
-// 2026-11-27: fx train 19 [D]: the names of other packs' effects whole. A wagon's name
+// 2026-11-27: fx train 20 [D]: the names of other packs' effects whole. A wagon's name
 // may take the wagon's pitch (78 pixels), where 18's 66 cut "beignet" with a mark. The card after a turn names such an
 // effect in its own letters where they hold it within the card (68 pixels), else in smaller ones (the placeholder
 // fxname_cards, as the unit's card names TERMINAL smaller than DELAY), else shows no card and leaves the name to the
 // wagon's label (18 cut it at 60 pixels). While the card is up it covers the last wagon's label, which is then hidden
 // whole, never left half under the card. What follows holds.
 //
-// 2026-11-27: fx train 19 [B]: a turn that stands on an effect over the ceiling (the chain unit's
+// 2026-11-27: fx train 20 [B]: a turn that stands on an effect over the ceiling (the chain unit's
 // op1f_train_stand) is shown. The effect's name in grey under its wagon, where the wagon's own
 // label stands (the placeholder fxname_dim, in the palette's dark grey); under the rails below it, the words why
 // (fxname_why, in the grey knob's colour: "needs 42%, 37% free"), centred on the wagon but whole on the screen, eight
 // pixels from either edge. FULL, the red needle and the sagging wagon are the refusal's, which lasts as long as the
 // stand. No card for the turn that stands: the grey name and the words why say it. NAME_CHARS holds the words why.
 //
-// 2026-11-27: fx train 19 [A], the train on the master. What [A] changes in this unit:
+// 2026-11-27: fx train 20 [A], the train on the master. What [A] changes in this unit:
 //   * a third host, the master (MASTER_HOST, in the mixer, the base's mode 3): op1f_train_frame dresses its train while
 //     it is open, and names it at the top right ("master", the placeholder fxname_host of the picture);
 //   * the master's train is this pack's own page shown over the mixer, by the page step of fx train 16 and 17 (R2, R4b,
@@ -226,7 +226,7 @@ extern "C" void __attribute__((weak)) op1f_chain_view(int host, Op1fChainView* o
 // structure): per knob the effect's name or 0, whether its pack is away; the pack's effect a refused pick named, or 0.
 struct Op1fChainRacks { const char* name[4]; int away[4]; const char* refused; };
 extern "C" void __attribute__((weak)) op1f_chain_racks(int host, Op1fChainRacks* out) OP1F_NAMED("op1f_chain_racks");
-// 19: a turn that stands on an effect over the ceiling (the chain unit's op1f_train_stand): the knob or -1, the effect's
+// 20: a turn that stands on an effect over the ceiling (the chain unit's op1f_train_stand): the knob or -1, the effect's
 // name, what it needs beside what the rest of the train leaves it
 struct Op1fTrainStand { int knob; const char* name; char why[32]; };
 extern "C" void __attribute__((weak)) op1f_train_stand(int host, Op1fTrainStand* out) OP1F_NAMED("op1f_train_stand");
@@ -247,7 +247,7 @@ extern "C" int __attribute__((weak)) op1f_fx_train_page_ready() OP1F_NAMED("op1f
 
 static const char LOG_FILE[] = "../src/main/op1f_train.cpp";
 static const u32 MODE_GUI = 0x84d21088u;
-// 19: the base's mode word (0 the synth, 1 the drum, 2 the tape, 3 the mixer): host 2, the master, in the mixer.
+// 20: the base's mode word (0 the synth, 1 the drum, 2 the tape, 3 the mixer): host 2, the master, in the mixer.
 static const u32 BASE_MODE = 0x8400f978u;
 enum { MASTER_HOST = 2, MODE_MIXER = 3 };
 static u32 mode_of_host(int host) { return host == MASTER_HOST ? (u32)MODE_MIXER : (u32)host; }
@@ -339,12 +339,12 @@ static int lfo_mode;                              // this frame dresses the LFO 
 // R6b (M2): the names of the packs' effects as texts of the picture's placeholders, in the unit's own letters: for each
 // knob its colour and its dark step, one red (moved to the refused wagon), one on the card. The wagons' stand where a
 // wagon's own label stands, in the wagon's place (moved with it); the card's at the card's value.
-// 19 [D]: one more, the card's name in smaller letters (fxname_cards), for a name the card's own size cannot hold whole, as the
+// 20 [D]: one more, the card's name in smaller letters (fxname_cards), for a name the card's own size cannot hold whole, as the
 // unit's card names TERMINAL smaller than DELAY; a wagon's name as wide as the wagon's pitch leaves (18 had WAGON_W - 4,
 // 66 pixels, which cut "beignet"), the card's as wide as the card (CARD_WIDTH, measured by card_part; 18 cut it at 60).
-// 19 [B]: two more: the effect a turn stands on, in grey under its wagon; the words why, under the rails below it (WHY_X,
+// 20 [B]: two more: the effect a turn stands on, in grey under its wagon; the words why, under the rails below it (WHY_X,
 // the centre of its placeholder, as the labels'; a wagon's translation moves it).
-// 19 [A]: one more, the host's word at the top right ("master" on the master's train), where it stands in the picture.
+// 20 [A]: one more, the host's word at the top right ("master" on the master's train), where it stands in the picture.
 enum { NAME_LABELS = 2 * WAGONS + 6, NAME_DARK_AT = WAGONS, NAME_RED_AT = 2 * WAGONS, NAME_CARD_AT = 2 * WAGONS + 1, NAME_CARDS_AT = 2 * WAGONS + 2,
        NAME_DIM_AT = 2 * WAGONS + 3, NAME_WHY_AT = 2 * WAGONS + 4, NAME_HOST_AT = 2 * WAGONS + 5, NAME_CHARS = 23, NAME_WIDTH = PITCH - 2, CARD_WIDTH = 68, WHY_X = 35, SCREEN_W = 480 };
 static const char NAME_PART[NAME_LABELS][16] = { "fxname_1", "fxname_2", "fxname_3", "fxname_4", "fxname_d1", "fxname_d2", "fxname_d3", "fxname_d4",
@@ -441,7 +441,7 @@ static void show_part(const Part& p, int on) { for (int c = 0; c < COPIES; ++c) 
 static void apply(u8* n, const u32* m) { if (n) STOCK_APPLY_MATRIX(n, m); }
 
 static void place(u8* n, i32 tx_q, i32 ty_q) {                                     // a translation, Q10 pixels
-    // 19: the words one by one, volatile: inlined into the names' dressing, the aggregate's zeros became a call of
+    // 20: the words one by one, volatile: inlined into the names' dressing, the aggregate's zeros became a call of
     // memset, which a pack cannot link (the loader leaves the pack out: "nobody offers the name it needs, _memset")
     volatile u32 m[MATRIX_WORDS];
     m[0] = Q; m[1] = 0; m[2] = 0; m[3] = 0; m[4] = Q; m[5] = 0; m[6] = (u32)tx_q; m[7] = (u32)ty_q; m[8] = Q;
@@ -541,15 +541,15 @@ static void find_nodes() {
         n_cardknob[k] = find_fmt(s, "fxcardknob", 0, k + 1, 0);
         n_puff[k] = find_fmt(s, "fxpuff", 0, k + 1, 0);
     }
-    for (int t = 0; t <= CARGOS; ++t) n_cardval[t] = t >= TYPES && t != NONE_INDEX ? 0 : find_fmt(s, "fxcardval_", NAMES[t], -1, 0);   // 19: no LFO kind's value in the picture
+    for (int t = 0; t <= CARGOS; ++t) n_cardval[t] = t >= TYPES && t != NONE_INDEX ? 0 : find_fmt(s, "fxcardval_", NAMES[t], -1, 0);   // 20: no LFO kind's value in the picture
     n_cardlabel = find(s, "fxcardlabel");
-    n_cardlabel_lfo = 0;                                                            // 19: not in the picture
+    n_cardlabel_lfo = 0;                                                            // 20: not in the picture
     for (int t = 0; t < CARGOS; ++t) {
         for (int c = 0; t < TYPES && c < COPIES; ++c) {                              // H4: four copies of each character (the effects': the LFO kinds have names only)
             n_car[t][c] = find_copy(s, "fxcar_", NAMES[t], -1, 0, c);
             n_dim[t][c] = find_copy(s, "fxdim_", NAMES[t], -1, 0, c);
         }
-        for (int c = 0; c < LABEL_VARIANTS; ++c) n_label[t][c] = t >= TYPES ? 0 : find_fmt(s, "fxlabel_", NAMES[t], -1, SUFFIX[c]);   // 19: the LFO kinds' labels are not in the picture
+        for (int c = 0; c < LABEL_VARIANTS; ++c) n_label[t][c] = t >= TYPES ? 0 : find_fmt(s, "fxlabel_", NAMES[t], -1, SUFFIX[c]);   // 20: the LFO kinds' labels are not in the picture
     }
     for (int c = 0; c < COPIES; ++c) {
         n_car_none[c] = find_copy(s, "fxcar_none", 0, -1, 0, c);
@@ -814,7 +814,7 @@ static i32 ufo_puck;
 static void find_ufos(void* s) {
     static const char* const WORLD[UFO_WORLD] = { "fxsky", "fxclouds", "fxfar", "fxhills", "fxline", "fxloco" };
     for (int i = 0; i < UFO_WORLD; ++i) n_fxworld[i] = find(s, WORLD[i]);
-    return;                                             // 19: the picture holds no UFO: the train's world only (the rest stays 0)
+    return;                                             // 20: the picture holds no UFO: the train's world only (the rest stays 0)
     n_ufoscene = find(s, "ufoscene");
     n_ufoshoot = find(s, "ufoshoot");
     n_ufodish = find(s, "ufodish");
@@ -1045,7 +1045,7 @@ static void names_apply() {
     for (int i = 0; i < NAME_LABELS; ++i) {
         NameLabel* l = &name_labels[i];
         if (l->want && !l->refused && !same_name(l->text, l->want_text)) {
-            int wide = i == NAME_CARD_AT || i == NAME_CARDS_AT || i == NAME_WHY_AT;      // 19: the card's two, whole (card_part measured them); the words why, the screen's width
+            int wide = i == NAME_CARD_AT || i == NAME_CARDS_AT || i == NAME_WHY_AT;      // 20: the card's two, whole (card_part measured them); the words why, the screen's width
             if (op1f_text_set(document, NAME_PART[i], l->want_text, wide ? 0 : (int)NAME_WIDTH, OP1F_CENTRE)) {
                 for (int c = 0; c <= NAME_CHARS; ++c) l->text[c] = l->want_text[c];
                 ++paints;
@@ -1058,7 +1058,7 @@ static void names_apply() {
         if (l->node == 0) continue;
         if (l->want && !l->refused) {
             i32 x_q = l->x_q;
-            if (i == NAME_WHY_AT) {                                                 // 19: under its wagon, but whole on the screen (8 pixels from either edge)
+            if (i == NAME_WHY_AT) {                                                 // 20: under its wagon, but whole on the screen (8 pixels from either edge)
                 i32 half = (i32)op1f_text_width(document, NAME_PART[i]) * (Q / 2);
                 i32 centre = WHY_X * Q + x_q, lo = 8 * Q + half, hi = (SCREEN_W - 8) * Q - half;
                 if (centre > hi) centre = hi;
@@ -1075,7 +1075,7 @@ static void names_apply() {
     if (any) ++paint_frames;
 }
 
-// 19: which of the card's two placeholders names `name` whole (the card's size, else the smaller), or -1 for neither
+// 20: which of the card's two placeholders names `name` whole (the card's size, else the smaller), or -1 for neither
 // (the turn then shows no card, and the wagon's own label names it). The texts are set here at once, so that the
 // dressing knows before it places anything; names_apply finds them set. A text op1f_text_set makes shows at once: its
 // node is kept, so that names_apply hides the one that is not the card's. From the frame function.
@@ -1112,14 +1112,14 @@ static void dress(int host, const Op1fChainView& v, int running) {
     for (int k = 0; k < WAGONS; ++k) { racks.name[k] = 0; racks.away[k] = 0; }
     racks.refused = 0;
     if (&op1f_chain_racks != 0) op1f_chain_racks(host, &racks);
-    Op1fTrainStand stand;                                                          // 19: a turn that stands on an effect over the ceiling
+    Op1fTrainStand stand;                                                          // 20: a turn that stands on an effect over the ceiling
     stand.knob = -1;
     stand.name = 0;
     stand.why[0] = 0;
     if (&op1f_train_stand != 0) op1f_train_stand(host, &stand);
     if (stand.name == 0) stand.knob = -1;
     for (int i = 0; i < NAME_LABELS; ++i) name_labels[i].want = 0;
-    // 19: the card after a turn, over the last wagon's label; for a pack's effect, in the size of its letters that holds
+    // 20: the card after a turn, over the last wagon's label; for a pack's effect, in the size of its letters that holds
     // the name whole, or no card where neither does (the wagon's own label names it)
     int card_up = v.turn_knob >= 0 && v.turn_knob < WAGONS && v.turn_age < CARD_FRAMES && v.turn_knob != stand.knob;   // [B]: none for a turn that stands
     int card_name_at = -1;
@@ -1127,7 +1127,7 @@ static void dress(int host, const Op1fChainView& v, int running) {
         card_name_at = card_part(racks.name[v.turn_knob]);
         if (card_name_at < 0) card_up = 0;
     }
-    if (host == MASTER_HOST) name_want(NAME_HOST_AT, "master", 0, 0);         // 19: which train this is, top right in the sky
+    if (host == MASTER_HOST) name_want(NAME_HOST_AT, "master", 0, 0);         // 20: which train this is, top right in the sky
     paint_host = host;
     int shown_label[CARGOS][LABEL_VARIANTS];
     for (int t = 0; t < CARGOS; ++t) for (int c = 0; c < LABEL_VARIANTS; ++c) shown_label[t][c] = 0;
@@ -1190,8 +1190,8 @@ static void dress(int host, const Op1fChainView& v, int running) {
         // the label: the knob's colour, its dark step on the siding (H3b), the refused effect's name in red during the flash
         // (R5: a pack's effect's name in its place, the label of the effect it stands on not shown; R6b: in the unit's
         // own letters, a placeholder's text moved as the label is)
-        if (p == WAGONS - 1 && card_up) {                                          // 19 [D]: the card covers the last wagon's label: hidden whole, never in part
-        } else if (k == stand.knob) {                                              // 19 [B]: the effect the turn stands on, in grey; why, under the rails
+        if (p == WAGONS - 1 && card_up) {                                          // 20 [D]: the card covers the last wagon's label: hidden whole, never in part
+        } else if (k == stand.knob) {                                              // 20 [B]: the effect the turn stands on, in grey; why, under the rails
             name_want(NAME_DIM_AT, stand.name, x, hop_q);
             name_want(NAME_WHY_AT, stand.why, x, 0);
         } else if (refused && racks.refused) {
@@ -1242,7 +1242,7 @@ static void dress(int host, const Op1fChainView& v, int running) {
     show(n_needlered, v.full);
     show(n_full, v.full);
     if (!card_up) {
-        dress_card(-1, 0x7fffffff, -1);                                            // 19: no card (none up, or a name it cannot hold)
+        dress_card(-1, 0x7fffffff, -1);                                            // 20: no card (none up, or a name it cannot hold)
     } else {
         int card_rack = card_name_at >= 0;                                         // R5: the card names a pack's effect over its word (19: in the size that holds it)
         dress_card(v.turn_knob, v.turn_age, card_rack ? -1 : (v.type[v.turn_knob] >= 0 && v.type[v.turn_knob] < TYPES ? v.type[v.turn_knob] : NONE_INDEX));
@@ -1475,7 +1475,7 @@ extern "C" void op1f_train_frame(const Op1fFrame* now) {
     if (place >= PLACES) place = -1;
     int mode = (int)RD32(MODE_GUI);
     int host = place >= 0 ? (place >= PLACE_DRUM ? 1 : 0) : (mode == 0 || mode == 1 ? mode : -1);
-    if (place < 0 && host_now(RD32(BASE_MODE)) == MASTER_HOST) host = MASTER_HOST;   // 19: the master in the mixer, dressed while its train is open
+    if (place < 0 && host_now(RD32(BASE_MODE)) == MASTER_HOST) host = MASTER_HOST;   // 20: the master in the mixer, dressed while its train is open
     Op1fChainView view;
     view.known = 0; view.open = 0; view.bypassed = 0; view.peak = 0; view.cost_percent = 0;   // what is read of it below when no host is read
     int have_view = 0;
@@ -1489,7 +1489,7 @@ extern "C" void op1f_train_frame(const Op1fFrame* now) {
         --run_hold;
     }
     int running = run_hold > 0;
-    int dressing = place >= 0 ? place : (host == MASTER_HOST && view.open ? (int)MASTER_PLACE : -1);   // 19: the master's train dressed while it is open
+    int dressing = place >= 0 ? place : (host == MASTER_HOST && view.open ? (int)MASTER_PLACE : -1);   // 20: the master's train dressed while it is open
     if (dressing >= 0 && have_view) {
         if (dressing != dressed_place) {                                           // another place: its wagons where they stand
             positions_seeded = 0;
@@ -1536,7 +1536,7 @@ extern "C" void op1f_train_frame(const Op1fFrame* now) {
 // not asked again until another is wanted. A line when the counts moved.
 extern "C" void op1f_train_page_frame(const Op1fFrame* now) OP1F_NAMED("op1f_train_page_frame");
 extern "C" void op1f_train_page_frame(const Op1fFrame* now) {
-    master_page_frame(now);                                                        // 19: the master's train page over the mixer
+    master_page_frame(now);                                                        // 20: the master's train page over the mixer
     int up = op1f_train14_up();
     int host = up < 0 || up >= PLACES ? -1 : (up >= PLACE_DRUM ? 1 : 0);
     int id = host >= 0 && &op1f_chain_screen_wanted != 0 ? op1f_chain_screen_wanted(host) : 0;
@@ -1545,7 +1545,7 @@ extern "C" void op1f_train_page_frame(const Op1fFrame* now) {
         presets_refused_doc = 0;
         if (presets_asked != 0) {
             presets_asked = 0;
-            if (host_now(now->mode) != MASTER_HOST || page_asked == 0) {           // 19: never over the master's page on the mixer (the base closed a sound's list when the mode changed)
+            if (host_now(now->mode) != MASTER_HOST || page_asked == 0) {           // 20: never over the master's page on the mixer (the base closed a sound's list when the mode changed)
                 ++presets_closes;
                 op1f_page_close(&OWN_CARD);
             }

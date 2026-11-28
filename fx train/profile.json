@@ -7,7 +7,7 @@
  "about": [
   "The places where the pack `fx train` changes OS 1.7.3+0 of the OP-1 Field, and nothing else. No byte of the firmware is in this file.",
   "It has the form of open-field's profiles/op1f-1.7.3.json, which says what each field means. open-field's tools/place_sum.py works out a place's sum from your own firmware file.",
-  "The pack's table, build_r14_fx_train_table.s, is made from this file: python -I build.py --open-field <your checkout of open-field> --make.",
+  "The pack's table, build_r23_fx_train_table.s, is made from this file: python -I build.py --open-field <your checkout of open-field> --make.",
   "module_base and reserved_bytes are the room for open-field's code, as its main profile names it: the pack is linked for the room behind the loader."
  ],
  "stock_sha256": "d134eb1ac7ad88e8370d988329cd5d7419f016005b1d269034f9cf7166fad0ec",
@@ -166,7 +166,7 @@
  "image": [],
  "tables": [
   {
-   "file": "fx train/build_r14_fx_train_table.s",
+   "file": "fx train/build_r23_fx_train_table.s",
    "part": "fx train",
    "symbol": "op1f_boot_table",
    "entries": [

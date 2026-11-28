@@ -1,5 +1,5 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
-// 2026-11-27: fx train 19 [D]: the train page lost under its own feet, healed. What changes in this unit,
+// 2026-11-27: fx train 20 [D]: the train page lost under its own feet, healed. What changes in this unit,
 // and nothing else. When the first wagon's effect changes (a turn of its knob, a preset), the unit asks for the new
 // effect's screen; where it asks before the base has its answer for that effect ready, the unit's own effect page comes
 // up although the page choice is the train's, and nothing asks again: the page stays the unit's, every turn of a knob
@@ -10,7 +10,7 @@
 // to the unit's for one frame and back to the train's, the way a tap and T3 swap the two pages; at most HEAL_TRIES
 // tries a loss. T3 in that state is taken (it would switch the effect) and tries at once.
 //
-// 2026-11-27: fx train 19 [A], the train on the master. What [A] changes in this unit:
+// 2026-11-27: fx train 20 [A], the train on the master. What [A] changes in this unit:
 //   * fx_train_input offers each event to the master's part first (fx train/build_r16_master.cpp,
 //     op1f_train_master_input), which takes only the mixer's events and the ups of its own downs; the rest as in 18;
 //   * a ride of "train" at the master is kept (18 ended it: "the train there is a later piece");
@@ -18,6 +18,13 @@
 //     the unit's (OP1F_LAYER_PAGE_UNIT), so that the master effect's page under the master's train is always the
 //     unit's own: the master's train is the pack's page shown over the mixer (build_r6b_train.cpp). The choice a sound
 //     wants comes back with the synth or the drum; [D]'s heal leaves the mixer alone (!on_mixer).
+// 2026-11-28, fx train 20 (19's hosted pages with [A]): a click on a wagon of the master's train that carries a pack's
+// effect wants that effect's own page as on a sound (hosted_place PLACE_MASTER, asked on the mixer alone); while it is
+// wanted the frame calls no op1f_layer_page (it would end the page). The master's train stays up until the base answers
+// that the page stands under it (OP1F_HOSTED_PAGE_READY, HOSTED_READY here: a base after 44, which base 44 never
+// sets), then closes, and opens again on T3 (the master's part takes T3's down and up) or where the page then never
+// came up; no such answer in SOON_FRAMES: the wish ends and the train stays as it is (on base 44 nothing shows). T1,
+// T2, T4 end it with the train closed. The layer's page choice stays the unit's on the mixer.
 // 2026-11-27, the pack `fx train` 19, part 1: a third page choice
 // beside the train's and the unit's, the own page of the pack's effect on a wagon (base 44's op1f_rack_page, through the
 // chain's op1f_train_hosted), wanted by a knob's click there (op1f_train_take_page TAKE_HOSTED + knob) for the place on
@@ -75,11 +82,12 @@ enum {
     OFF_FRAMES = 3, SOON_FRAMES = 8, RIDE_LINES = 64, PAGE_LINES = 64,
     BASE_MODE_MIXER = 3, BASE_MODE_LIST = 8,
     PAGE_HOSTED = 2, TAKE_HOSTED = 4,                  // 19: the third page choice (never handed to op1f_layer_page); the chain's wish of it, + knob
+    HOSTED_READY = 512,                                // 20: op1f_rack_page's OP1F_HOSTED_PAGE_READY, a base after 44's (base 44 never sets it)
 };
 
 static const u32 SYNTH_CONTROLLER = 0x08018804u;               // the synth's controller, a static object (its page word at +0x28)
 static const u32 DRUM_CONTROLLER = 0x080188f4u;                // the drum's
-// 19: the heal (above). The screen of each of the unit's effects, the synth's and the drum's type words a slot, and the
+// 20: the heal (above). The screen of each of the unit's effects, the synth's and the drum's type words a slot, and the
 // firmware's own screen request (fx train 17's).
 typedef u32 (*ScreenOfFn)(u32 type);
 #define STOCK_SCREEN_OF ((ScreenOfFn)0x8fc273f0u)
@@ -104,8 +112,12 @@ extern "C" int op1f_train_ride_due() OP1F_NAMED("op1f_train_ride_due");
 extern "C" void op1f_train_ride_answer(int place, int answer) OP1F_NAMED("op1f_train_ride_answer");
 // The presets' screen the chain wants for a host: the save screen's id, the list's, or 0 (build_h_chain.h).
 extern "C" int op1f_chain_screen_wanted(int host) OP1F_NAMED("op1f_chain_screen_wanted");
-// 19: the master's part of the input (build_r16_master.cpp).
+// 20: the master's part of the input (build_r16_master.cpp).
 extern "C" int op1f_train_master_input(const Op1fInput* e) OP1F_NAMED("op1f_train_master_input");
+// 20: the master's train open or not (the chain's), for the own page of a pack's effect on one of its wagons.
+extern "C" int op1f_chain_train_open(int host) OP1F_NAMED("op1f_chain_train_open");
+extern "C" void op1f_train_master_open(int open) OP1F_NAMED("op1f_train_master_open");
+enum { MASTER_HOST = 2 };
 
 // The key thread's words, written there only.
 static volatile u8 taken_at[KEYS];                  // the place + 1 of each key whose down was taken, 0 for none
@@ -120,13 +132,14 @@ static u32 hosted_was_up, hosted_frames;            // its page has been on the 
 static volatile u32 shown_where, shown_up;          // the layer's `shown`: the place whose train page is up
 static volatile int up_place = -1;                  // the place whose train page, or the presets over it, is up (op1f_train14_see)
 static u32 rides_was, off_frames, soon_frames, ride_lines, page_lines, page_refused;
-static int on_mixer;                                // 19: the unit is on the mixer (its mode 3, or the list over it): the layer's page is the unit's
-static volatile u32 heal_now;                       // 19: the key thread met T3 on a lost train page: try at the next frame
-static u32 fx_screens[FX_TYPES], fx_screens_read;   // 19: the display thread's
+static int on_mixer;                                // 20: the unit is on the mixer (its mode 3, or the list over it): the layer's page is the unit's
+static volatile u32 heal_now;                       // 20: the key thread met T3 on a lost train page: try at the next frame
+static u32 fx_screens[FX_TYPES], fx_screens_read;   // 20: the display thread's
 static u32 lost_frames, heal_wait, heal_tries, heals, heal_lines;
-static u32 flip_back;                               // 19: the heal set the choice to the unit's page: back to the train's at the next frame
+static u32 flip_back;                               // 20: the heal set the choice to the unit's page: back to the train's at the next frame
+static volatile u32 master_page;                    // 20: the own page of the effect on a master's wagon is wanted and the master's train closed for it (the key thread reads it)
 
-static int riding(int place) { return place >= 0 && place < PLACES && ((op1f_train_rides >> place) & 1u) != 0; }
+static int riding(int place) { return place >= 0 && place <= PLACE_MASTER && ((op1f_train_rides >> place) & 1u) != 0; }   // 20: the master's place too (hosted)
 static int instrument(u32 mode) { return mode == (u32)MODE_SYNTH || mode == (u32)MODE_DRUM; }
 static int host_of(int place) { return place >= PLACE_DRUM ? 1 : 0; }
 static u32 page_word(int host) { return *(volatile const u32*)((host ? DRUM_CONTROLLER : SYNTH_CONTROLLER) + (u32)CONTROLLER_PAGE); }
@@ -147,12 +160,16 @@ static int turn(const Op1fInput* e) {
 extern "C" int fx_train_input(const Op1fInput* e) OP1F_NAMED("fx_train_input");
 extern "C" int fx_train_input(const Op1fInput* e) {
     if (!e || e->bytes < (u32)INPUT_LEVEL_2) return 0;
-    if (op1f_train_master_input(e)) return 1;                           // 19: the master's train, on the mixer
+    if (op1f_train_master_input(e)) return 1;                           // 20: the master's train, on the mixer
     u32 what = e->what, key = e->key;
     if (what == (u32)OP1F_TURN) return turn(e);
     if (key >= (u32)KEY_PLAY_FIRST && key <= (u32)KEY_PLAY_LAST) return 0;   // maybe the audio thread: nothing here
     if (e->bytes >= (u32)INPUT_LEVEL_4 && e->thread != (u32)OP1F_KEY_THREAD) return 0;
     if (key >= (u32)KEYS) return 0;
+    if (master_page && e->mode == (u32)BASE_MODE_MIXER && (what == (u32)OP1F_DOWN || what == (u32)OP1F_DOWN_SHIFT) && key >= (u32)KEY_T1 && key <= (u32)KEY_T4) {
+        master_page = 0;                                                // 20: another page of the mixer (T3 alone the master's part took): the effect's page ends, the train stays closed
+        page_want = OP1F_LAYER_PAGE_OWN;
+    }
     if (what == (u32)OP1F_UP) {                                         // the up of a down this pack took
         if (key == (u32)KEY_T3 && back_t3) { back_t3 = 0; return 1; }
         u32 at = taken_at[key];
@@ -187,7 +204,7 @@ extern "C" int fx_train_input(const Op1fInput* e) {
             back_t3 = 1;
             return 1;
         }
-        if (page_now == (int)OP1F_LAYER_PAGE_OWN && page_word(host) == (u32)PAGE_EFFECT) {    // 19: the train page lost under its own feet: no switch, a heal now
+        if (page_now == (int)OP1F_LAYER_PAGE_OWN && page_word(host) == (u32)PAGE_EFFECT) {    // 20: the train page lost under its own feet: no switch, a heal now
             heal_now = 1;
             back_t3 = 1;
             return 1;
@@ -223,6 +240,11 @@ extern "C" void op1f_train14_see(const Op1fFrame* now) {
 extern "C" int op1f_train14_up() OP1F_NAMED("op1f_train14_up");
 extern "C" int op1f_train14_up() { return up_place; }
 
+// 20: 1 while the own page of the effect on a master's wagon is wanted and the master's train closed for it: T3 on the
+// mixer then opens the train again and is taken (build_r16_master.cpp). Any thread: one word.
+extern "C" int op1f_train14_master_page() OP1F_NAMED("op1f_train14_master_page");
+extern "C" int op1f_train14_master_page() { return master_page ? 1 : 0; }
+
 // The place whose train the page unit dresses this frame, or -1: the place the base says is up; else the place on the
 // screen while it rides and its train page is up or may come up (T3's page word: the stock effect page, or the list of
 // effects over it; T3 or shift + T3 just down).
@@ -252,12 +274,28 @@ static void choose(u32 which, const char* why, const Op1fFrame* now) {
 // the words it changed). The base took it: page_now PAGE_HOSTED, so that its end is op1f_layer_page's. Ended (the train
 // wanted) where the place on the screen is another or does not ride, where the chain or the base refuses it, when the
 // page has not been up for OFF_FRAMES frames after it was, or did not come up in SOON_FRAMES.
+// 20: or for a wagon of the master's train (hosted_place PLACE_MASTER), asked on the mixer alone, with the train up.
+// Once the base answers HOSTED_READY (or UP) the master's train closes (the train unit's page step closes its page this
+// frame), so that the effect's page comes up in its place and not under it; T3 there opens the train again
+// (build_r16_master.cpp), which ends the page here; where the page then did not come up the train opens again. No such
+// answer in SOON_FRAMES (base 44 sets neither under the train): the wish ends, the train as it was.
 static void hosted(const Op1fFrame* now, const char** why) {
-    int place = op1f_train_place();
-    int answer = instrument(now->mode) && place == hosted_place && riding(place) ? op1f_train_hosted(place, hosted_knob) : (int)OP1F_NOT_HERE;
+    int master = hosted_place == (int)PLACE_MASTER;
+    int place = master ? (now->mode == (u32)BASE_MODE_MIXER ? (int)PLACE_MASTER : -1) : op1f_train_place();
+    int at = (master || instrument(now->mode)) && place == hosted_place && riding(place);
+    int back = master && master_page && op1f_chain_train_open(MASTER_HOST);   // 20: T3 on the page brought the train back
+    int answer = at && !back ? op1f_train_hosted(place, hosted_knob) : (int)OP1F_NOT_HERE;
     const char* end = 0;
-    if (answer < 0) end = place == hosted_place && riding(place) ? "the effect's page refused" : "the place left";
-    else {
+    if (back) end = "the master's train again";
+    else if (answer < 0) end = at ? "the effect's page refused" : "the place left";
+    else if (master && !master_page && (answer & ((int)OP1F_HOSTED_PAGE_UP | (int)HOSTED_READY)) == 0) {   // 20: the train stays up
+        if (++hosted_frames >= (u32)SOON_FRAMES) end = "the effect's page not ready";
+    } else {
+        if (master && !master_page) {                                   // 20: the page stands under the train: the master's train makes way
+            master_page = 1;
+            hosted_frames = 0;
+            op1f_train_master_open(0);
+        }
         if (page_now != (int)PAGE_HOSTED && page_lines < (u32)PAGE_LINES) {
             ++page_lines;
             op1f_log(3, LOG_FILE, 4, "train layer: page on T3: the own page of the effect on knob %d (a click), answer %d, screen %u at %u ms", hosted_knob, answer, now->screen, now->ms);
@@ -267,6 +305,8 @@ static void hosted(const Op1fFrame* now, const char** why) {
         else if (++hosted_frames >= (hosted_was_up ? (u32)OFF_FRAMES : (u32)SOON_FRAMES)) end = "the effect's page not up";
     }
     if (end) {
+        if (master && master_page && at && !back && !hosted_was_up) op1f_train_master_open(1);   // 20: the page never came up: the master's train again
+        master_page = 0;
         page_want = OP1F_LAYER_PAGE_OWN;
         hosted_place = -1;
         *why = end;
@@ -288,12 +328,12 @@ extern "C" void op1f_train14_rides(const Op1fFrame* now) {
             op1f_log(3, LOG_FILE, 2, "train layer: ride started at place %d (0-7 synth, 8-15 drum), answer %d, riding 0x%05x at %u ms", due, answer, op1f_train_rides, now->ms);
         }
     }
-    u32 rides = op1f_train_rides;                                       // 19: the master rides "train" too (build_r16_master.cpp plays it)
+    u32 rides = op1f_train_rides;                                       // 20: the master rides "train" too (build_r16_master.cpp plays it)
     op1f_train_up(up_place);
     if (soon) { soon = 0; soon_frames = (u32)SOON_FRAMES; }
     else if (soon_frames) --soon_frames;
     const char* why = 0;
-    if (flip_back) { flip_back = 0; page_want = OP1F_LAYER_PAGE_OWN; why = "the heal, back to the train"; }   // 19
+    if (flip_back) { flip_back = 0; page_want = OP1F_LAYER_PAGE_OWN; why = "the heal, back to the train"; }   // 20
     u32 places = rides & ((1u << PLACES) - 1u);
     if (page_now < 0) why = "the first frame";
     if (places & ~rides_was) { page_want = OP1F_LAYER_PAGE_OWN; why = "a ride began"; }
@@ -303,12 +343,14 @@ extern "C" void op1f_train14_rides(const Op1fFrame* now) {
     else if (asked == 2) { page_want = OP1F_LAYER_PAGE_UNIT; why = "a tap"; }
     else if (asked >= (int)TAKE_HOSTED && asked < (int)TAKE_HOSTED + KNOBS) {   // 19: a click on a wagon with a pack's effect
         page_want = PAGE_HOSTED;
-        hosted_place = op1f_train_place();
+        hosted_place = now->mode == (u32)BASE_MODE_MIXER ? (int)PLACE_MASTER : op1f_train_place();   // 20: on the mixer, a click on the master's train
         hosted_knob = asked - (int)TAKE_HOSTED;
         hosted_was_up = 0;
         hosted_frames = 0;
+        master_page = 0;
     }
     if (page_want == (u32)PAGE_HOSTED) hosted(now, &why);
+    else master_page = 0;                                               // 20: ended elsewhere (a key, a ride begun)
     int host = now->mode == (u32)MODE_DRUM ? 1 : 0;
     int on = instrument(now->mode) && (up_place >= 0 || page_word(host) == (u32)PAGE_EFFECT);
     if (page_now == (int)OP1F_LAYER_PAGE_UNIT && page_want == (u32)OP1F_LAYER_PAGE_UNIT && !on) {
@@ -316,12 +358,12 @@ extern "C" void op1f_train14_rides(const Op1fFrame* now) {
     } else {
         off_frames = 0;
     }
-    if (now->mode == (u32)BASE_MODE_MIXER) on_mixer = 1;                // 19: the mixer, or the list of effects over it
+    if (now->mode == (u32)BASE_MODE_MIXER) on_mixer = 1;                // 20: the mixer, or the list of effects over it
     else if (now->mode != (u32)BASE_MODE_LIST) on_mixer = 0;
-    u32 want = on_mixer ? (u32)OP1F_LAYER_PAGE_UNIT : page_want;
+    u32 want = on_mixer && page_want != (u32)PAGE_HOSTED ? (u32)OP1F_LAYER_PAGE_UNIT : page_want;   // 20: no op1f_layer_page while a hosted page is wanted (it would end it)
     if (on_mixer && (int)want != page_now) why = "the mixer";
-    if (want != (u32)PAGE_HOSTED && (int)want != page_now) choose(want, why ? why : page_now == (int)PAGE_HOSTED ? "T3 on the effect's page" : "T3 on the unit's page", now);   // 19: PAGE_HOSTED is op1f_rack_page's (hosted)
-    // 19: the heal (above), for the place on the screen.
+    if (want != (u32)PAGE_HOSTED && (int)want != page_now) choose(want, why ? why : page_now == (int)PAGE_HOSTED ? "T3 on the effect's page" : "T3 on the unit's page", now);   // 20: PAGE_HOSTED is op1f_rack_page's (hosted)
+    // 20: the heal (above), for the place on the screen.
     if (!fx_screens_read) {
         for (u32 t = 0; t < (u32)FX_TYPES; ++t) fx_screens[t] = STOCK_SCREEN_OF(t);
         fx_screens_read = 1;

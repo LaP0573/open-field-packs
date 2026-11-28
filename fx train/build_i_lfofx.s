@@ -1,15 +1,5 @@
 /* Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's. */
-/* 2026-11-27: fx train 19 [C]: a third stub, for the synth's AMP path (build_h_fx.s says why), and
- * nothing else changes here. On a sound of TE's amp engine the AMP path (0x8d504a80) applies the sound's LFO to its
- * effect itself: at 0x8d504d90 one instruction adds the slot's offset (R2) to the address of the synth's LFO blocks
- * (R7) into R1 and fetches the object's vtable into P1 (P0 and R0 are the object); then R2 gets the class 2 and the
- * vtable's third entry is called, as in the synth stage. op1f_lfofx_pre_amp does the sum and puts the module's table
- * into P1 in place of the vtable, so the call goes through the synth's wrapper with the same arguments: the LFO's
- * choice of wagon holds after the amp too. Only R1 and P1 are written, the two the instruction writes.
- *
- * What fx train 18's unit said follows and holds.
- *
- * Build I image I2: the stock LFO's effect destination on any wagon of the train. Profile group build-i2: two CALL.a
+/* Build I image I2: the stock LFO's effect destination on any wagon of the train. Profile group build-i2: two CALL.a
  * stubs in place of 8-byte loads in the L1 second stages.
  *
  * What stock does there, once a block, when the slot's fx-side LFO object is there and the slot's LFO is on:
@@ -27,6 +17,19 @@
  * instructions call the wrapper with stock's arguments: R0 the object, R1 the slot's LFO block, R2 the class. The
  * wrapper calls the object's real apply itself. Only R1 and P1 are written, both of which stock sets here anyway;
  * RETS is free at the sites (the CALL that follows sets it).
+ *
+ * fx train 20 [C] (atticusmas's, 2026-11-27): a third stub, op1f_lfofx_pre_amp, profile group build-amp
+ * (fx train/build_h_fx.s says why). On a sound of the amp engine the AMP path 0x8d504a80 applies the slot's LFO to its
+ * effect itself, reached by a jump from 0x8d503a6c when the slot's LFO is on:
+ *
+ *   amp,   at 0x8d504d90, one instruction: R1 gets the sum of R7, the address of the synth's LFO blocks 0x119037e0
+ *          (set earlier in the path), and R2, the slot's offset; and the object's vtable is fetched into P1  <- the stub
+ *          then, as on the synth's site above: R2 gets the class, 2 for the synth's effect, and the vtable's third
+ *          entry, the apply, is fetched into P1 and called.
+ *
+ * op1f_lfofx_pre_amp does the sum and puts the synth's table of the module into P1 in place of the vtable, so the
+ * call goes through the synth's wrapper with stock's arguments, and the LFO's choice of wagon holds after the amp too.
+ * Only R1 and P1 are written, the two the instruction writes.
  */
 .text
 .align 2
@@ -53,7 +56,7 @@ op1f_lfofx_pre_drum:
     RTS;
 .size op1f_lfofx_pre_drum, .-op1f_lfofx_pre_drum
 
-/* 19: replaces the sum into R1 and the load of the vtable into P1 at 0x8d504d90 (the AMP path). */
+/* 20: replaces, at 0x8d504d90 (the AMP path), the sum of R7 and R2 into R1 with the fetch of the vtable into P1. */
 .global op1f_lfofx_pre_amp
 .type op1f_lfofx_pre_amp, STT_FUNC
 op1f_lfofx_pre_amp:

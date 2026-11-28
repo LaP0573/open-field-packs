@@ -20,6 +20,7 @@ And on amp sounds: a synth sound of the unit's amp engine, the live input played
 - The master's own effect goes onto the wagon under the lamp, and the train shows, with **master** at the top. The other wagons are empty.
 - Turn the **tan** knob to put a second effect on, for example beignet: the master now plays its own effect, then beignet. To play beignet first, move its wagon with **shift + turn**.
 - From any page of the mixer, **T3** brings you back to the train. **Tap** the wagon under the lamp, or press T3 on the train, for the master effect's own page; T3 there brings you back.
+- **Tap** a wagon carrying another pack's effect for that pack's own page for it, as on a sound; T3 there brings you back to the train. That needs open-field 0.27 or later. On 0.26 the tap does nothing and the train stays on the screen.
 - The keys and knobs on the train are a sound's (below). T1, T2 and T4 go to the mixer's other pages.
 - Pick any other effect in the master's list and the master goes back to one effect. Its wagons are kept: pick train again and they come back.
 
@@ -37,8 +38,6 @@ The master's train has a budget of its own, a bit smaller than a sound's: spring
 The knobs:
 
 - **Turn**: choose the wagon's effect. The sound follows a moment after you stop turning. A name in grey is an effect that doesn't fit the budget (below).
-- **Tap**: open that wagon's effect page, with all its knobs. The lamp moves to that wagon, and T3 brings you back. On an empty wagon, or one carrying another pack's effect, nothing happens.
-- **Turn**: choose the wagon's effect. The sound follows a moment after you stop turning.
 - **Tap**: open that wagon's effect page, with all its knobs, and T3 brings you back. On one of the unit's own effects, the lamp moves to that wagon. On another pack's effect you get that pack's own page for it instead: its knobs set that wagon only, and the lamp stays put. On an empty wagon nothing happens.
 - **Hold**: uncouple the wagon (it goes quiet and costs nothing) or couple it back.
 - **Shift + turn**: move the wagon one step along the train.
@@ -57,7 +56,7 @@ The train has a processing budget. When you turn onto an effect that won't fit, 
 
 A press of any knob, a turn of another knob, moving a wagon, the saved trains' list or leaving the page ends it. Coupling a wagon with a hold is held to the budget too: if it won't fit, the wagon stays uncoupled and FULL shows for a second.
 
-Some packs' effects have extra settings beyond their four knobs (often on shift). If the pack is made to keep them per wagon, which open-field 0.26 made possible, each wagon keeps its own, in the sound and in your saved trains. Otherwise they belong to the sound: two wagons with the same effect on one sound share them, and a saved train doesn't carry them.
+Some packs' effects have extra settings beyond their four knobs (often on shift). If the pack is made to keep them per wagon, which open-field 0.26 made possible, each wagon keeps its own, in the sound (on the master, in fx train's own file) and in your saved trains. Otherwise they belong to the sound: two wagons with the same effect on one sound share them, and a saved train doesn't carry them.
 
 If a wagon carries another pack's effect and you remove that pack, the wagon stays, silent and drawn empty, with its settings kept. Put the pack back and it plays again.
 
@@ -89,18 +88,31 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 
 A sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. Your saved trains stay on the disk.
 
-fx train 20 needs open-field 0.26 (base 44) or later. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.26, and the start screen then shows `1.7.3 - open-field 0.26`.
+fx train 20 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.27, and the start screen then shows `1.7.3 - open-field 0.27`.
 
-## Version 19
+## Version 20
 
-Version 19 has been tried in the emulator only, not yet on a unit. What it adds to 18, each with the label of the commit that brought it:
+New in 20. Most of it is atticusmas's, from [pull request 15](https://github.com/LaP0573/open-field-packs/pull/15), each piece with the label of its commit there:
 
-- **[E] A lighter picture.** The train page's picture still carried the UFO page of fx train 17, which this page no longer shows (lfo 12 shows its own UFOs, from its own picture). Version 19 leaves those parts out: the unit puts the picture together faster at the start and keeps about half a megabyte less of its own memory for it, for the whole session. The page looks and works as in version 18.
-- **[D] Names whole, and the train page kept under fast turns.** On a wagon a name of another pack's effect may now be as wide as the wagon's place on the rails, where 18 cut beignet short. On the card after a turn, a name the card's letters can't hold is written in smaller ones, as the unit's own card writes terminal; a name too long for both shows no card, and the wagon's label names it. While the card is up it hides the last wagon's label whole. The number on the save screen shows both its digits. And the train's page no longer goes away under fast turns: turning several knobs fast could leave the sound's own effect page on the screen in place of the train, for good, with T3 there switching the effect off; version 19 notices it within a few frames and brings the train back, and T3 in that state brings it back too.
-- **[B] The budget shown.** A turn onto an effect that won't fit stops on it, in grey, with FULL and what it needs, instead of skipping it. Versions 17 and 18 went past such an effect to the next one that fits, so effects seemed to be missing from the list.
-- **[C] Amp sounds.** The whole train plays on an amp sound. Up to 18 only the wagon under the lamp played there: the unit plays an amp sound's effect on a path of its own, which fx train didn't reach. Version 19 takes three more places of the firmware, on that path (21 in all). Everything else is 18's.
-- **[F] No room, drawn silent.** A wagon is drawn silent when open-field won't run its pack's effect, where 18 drew it as if it played. That happens when open-field's blocks of memory for the packs' effects are used up for the session (open-field issue #80: browsing the list of effects over many packs' effects takes them): the wagon then plays nothing until a restart, and now it looks it.
-- **[A] The master.** The train on the master (above, "On the master"). Saved trains are shared: a train saved on the master loads onto a sound, and the other way round. A save on the master shows the clock and "saved!" without the synth's or the drum's box. The wagons of the synth and the drum now share four of the eight places a pack has for other packs' effects (only the sound you play runs its train), and the master has the other four.
+- **[E] A lighter picture.** The train page's picture still carried the UFO page of fx train 17, which this page no longer shows (lfo 12 shows its own UFOs, from its own picture). Version 20 leaves those parts out: the unit puts the picture together faster at the start and keeps about half a megabyte less of its own memory for it, for the whole session. The page looks and works as before.
+- **[D] Names whole, and the train page kept under fast turns.** On a wagon a name of another pack's effect may now be as wide as the wagon's place on the rails, where 19 cut beignet short. On the card after a turn, a name the card's letters can't hold is written in smaller ones, as the unit's own card writes terminal; a name too long for both shows no card, and the wagon's label names it. While the card is up it hides the last wagon's label whole. The number on the save screen shows both its digits. And the train's page no longer goes away under fast turns: turning several knobs fast could leave the sound's own effect page on the screen in place of the train, for good, with T3 there switching the effect off; version 20 notices it within a few frames and brings the train back, and T3 in that state brings it back too.
+- **[B] The budget shown.** A turn onto an effect that won't fit stops on it, in grey, with FULL and what it needs, instead of skipping it. Versions 17 to 19 went past such an effect to the next one that fits, so effects seemed to be missing from the list.
+- **[C] Amp sounds.** The whole train plays on an amp sound. Up to 19 only the wagon under the lamp played there: the unit plays an amp sound's effect on a path of its own, which fx train didn't reach. Version 20 takes three more places of the firmware, on that path (21 in all).
+- **[F] No room, drawn silent.** A wagon is drawn silent when open-field won't run its pack's effect, where 19 drew it as if it played. That happens when open-field's blocks of memory for the packs' effects are used up for the session (open-field issue #80: browsing the list of effects over many packs' effects takes them): the wagon then plays nothing until a restart, and now it looks it.
+- **[A] The master.** The train on the master (above, "On the master"). Saved trains are shared: a train saved on the master loads onto a sound, and the other way round. A save on the master shows the clock and "saved!" without the synth's or the drum's box. The wagons of the synth and the drum now share four of the eight places a pack has for other packs' effects (only the sound you play runs its train), and the master has the other four. A pack's effect on a master's wagon keeps its own settings too, as on a sound.
+
+On top of those, two of mine:
+
+- A tap on a master's wagon carrying another pack's effect opens that pack's own page for it, as on a sound. It needs open-field 0.27; on 0.26 the tap does nothing. Everything else of 20 runs on 0.26.
+- A pack effect's own settings on a wagon, changed just as you switched to another sound, could be lost (19 lost them too). 20 keeps them.
+
+Version 20 has run on a unit, on open-field 0.27 beside eleven other packs. On a synth sound: crush on a wagon, its own page from a tap, its value moved there, and T3 back. On the master: train picked in the master's list, the master's delay under the lamp, crush on another wagon, and a tap on it bringing up crush's own page, whether the train was opened from the list, from the master effect's page or from the mixer's first page; its value moved, T3 back, and the master's train still there after a restart. The budget's stop on the master, in grey with what it needs. The master's train filled to its budget, every wagon after the master effect, playing without open-field switching it off. The unit kept about half a megabyte more memory free after the start. No faults in the unit's log. I haven't played 20 by ear.
+
+Not tried on a unit yet: an amp sound, a wagon drawn silent when open-field runs out of room for packs' effects, the train page brought back under fast turns, a saved train moved between a sound and the master, and MIDI changing the master's effect under its train.
+
+atticusmas tried his six pieces in his emulator, each alone on top of version 18 and then all six together, with every step his pull request lists, seeded random runs and half-hour soaks: no faults.
+
+To go back, copy fx train 19 over it: [its file is at commit `b892da3`](https://github.com/LaP0573/open-field-packs/raw/b892da35266147d81f9b728ee144fa94307c772c/fx%20train.pack). Version 19 reads 20's sounds and saved trains as its own. The master goes back to its own effect, and 19's next save forgets the master's train.
 
 ## Version 19
 

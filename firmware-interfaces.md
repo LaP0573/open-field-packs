@@ -86,13 +86,13 @@ A screen of the firmware is an object with a picture: an SVG text, parsed into a
 | `0x8fc3aa3c` | `void label_text(void* label, const char* text, int max_width)` | Sets a label's text from a C text. A text wider than `max_width` pixels is shortened and gets a mark at its end. An empty text hides the label. Send small letters and digits: the firmware's font has the letters at the small letters' codes and its own signs at the capitals'. Each call asks the heap for memory, so set a text only when it changes; setting the text a label already has changes nothing. | Ours: the display thread. |
 | `0x8fc3820c` | `LabelBox label_bounds(void* label)` | The box of a label's text as it was last laid out: left, right, top and bottom, each a number with ten bits behind the point. It is the box of the shapes without their stroke, so an upright stroke is 0 wide. The box comes back as a structure, by value: bind the function as one that returns the structure, and the compiler hands over the address for it in P0. | Ours: the display thread. |
 | `0x8fc261fc` | `u32* screens(void)` | The table of the firmware's screens by their numbers: a word a number, the screen object or 0 for a number no screen has. A screen's document is the word at its +4, 0 until the firmware has loaded it. Our code reads only the numbers 1 to 85. | Ours: the display thread. |
-| `0x8fc273f0` | `u32 screen_of(u32 type)` | The number of the screen that shows the page of an effect's type, for the types 0 to 10. For another type it writes a line into the log and gives back a number that is no effect's page. | Ours: the display thread. |
-| `0x8c0b2554` | `void request_screen(void)` | Asks the controller of the mode shown for the number of its screen, and has that screen put up. Nothing comes back. | Ours: the display thread, inside op1f_mask. |
+| `0x8fc273f0` | `u32 screen_of(u32 type)` | The number of the screen of an effect's type, 0 to 10. For any other type it writes a line into the log and gives back 86. | Ours: the display thread. |
 
 ## Keys and the screen that is shown
 
 | Address | The call | What the caller hands over and gets back | Called from |
 | --- | --- | --- | --- |
+| `0x8c0b2554` | `void request_screen(void)` | Asks the firmware to show the screen the present mode wants now. The firmware does this itself after every key; our code calls it after a change that no key press follows, such as a timer running out. It takes no argument. From the display thread, call it with interrupts masked for the length of the call: the firmware stops when two threads are inside it at once. | Ours: the key thread, and the display thread with interrupts masked. |
 | `0x8fc24ca4` | `int shift(void)` | Not 0 while the shift key is held. | Ours: the key thread, the display thread. |
 
 ## Sounds: their engines, effects and LFOs
@@ -108,8 +108,8 @@ The unit has eight synth sounds and eight drum sounds, in slots 0 to 7 each. Eac
 | `0x8d50441a` | `void reset_drum(u32 voice)` | Restarts the LFO of drum voice `voice` (0 to 7) for a new note, as the unit does at each drum hit while the slot's LFO is on. Our code calls it from its own function in its place at its two calls, and restarts its own LFOs for the same voice after it. | The audio thread, where the firmware calls it. |
 | `0x8d4f3b9c` | `void set_params(void* record, const u32* words)` | Writes an effect's eight knob words into a slot's document, as the member `fx_params`: each word is a value shifted left by sixteen, and the value is what goes in. Then the record is marked to be written. `record` is the slot's record. | Ours: the display thread. |
 | `0x8d4f3c24` | `void set_active(void* record, int value)` | Writes whether a slot's effect is on into the slot's document, as the member `fx_active`, and marks the record to be written. `record` is the slot's record. | Ours: the key thread, the display thread. |
+| `0x8d5042c0` | `void on_master(u32 on)` | Switches the master's effect on (`on` 1) or off (0), as the mixer's own switch does. Nothing comes back. | Ours: the display thread. |
 | `0x8d505390` | `void build(int index, int type)` | Makes the effect object of `index` anew for a type and puts it in the index's word. A type `factory` refuses stops the unit. | Ours: the display thread. |
-| `0x8d5042c0` | `void on_master(u32 on)` | Switches the master's effect on (`on` 1) or off (0), as the mixer's own switch does; the master's on byte follows it. Nothing comes back. | Ours: the display thread. |
 
 ## The tape's document and its save
 
