@@ -88,7 +88,15 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 
 A sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. Your saved trains stay on the disk.
 
-fx train 20 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.27, and the start screen then shows `1.7.3 - open-field 0.27`.
+fx train 21 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.27, and the start screen then shows `1.7.3 - open-field 0.27`.
+
+## Version 21
+
+Version 21 has been tried in the emulator only, not yet on a unit. What it adds to 20:
+
+- **Saves without a stutter.** fx train keeps every sound's train in one file, `user/op1f.json`, and saves it about half a second after each change: a turn on the train, a sound loaded, another effect picked. Up to 20 each save had the unit build the file value by value, which took 20 to 35 ms of one frame: the screen stuttered at every save while you browsed sounds or turned effects. Version 21 writes the same file, byte for byte, as its own text, in a few milliseconds, most of them the disk's own, and doesn't write it at all when nothing in it changed. If that ever can't be done, it saves the old way, and the log says why.
+
+To go back, copy fx train 20 over it: [its file is at commit `0a20031`](https://github.com/LaP0573/open-field-packs/raw/0a20031314fb11b5172cd1a1e68b902ddc085f11/fx%20train.pack). The file is the same either way, so version 20 reads it as its own.
 
 ## Version 20
 
