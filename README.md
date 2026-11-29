@@ -40,6 +40,8 @@ In `fx train` 19, tapping a wagon to open another pack's effect page answers a r
 
 The train on the master and on amp sounds in `fx train` 20, with its lighter picture, names shown whole, the budget shown on a turn and the silent wagon, is from [pull request 15](https://github.com/LaP0573/open-field-packs/pull/15), by [atticusmas](https://github.com/atticusmas).
 
+Centring the pan of tracks 5 to 8 with shift and a click of a knob in `8 tracks` 13 is from [pull request 14](https://github.com/LaP0573/open-field-packs/pull/14), by [atticusmas](https://github.com/atticusmas).
+
 ## For developers
 
 The sources of every pack but maestro are here: maestro is shared as its file only. [BUILDING.md](BUILDING.md) says how to build them, change them and send a change.
