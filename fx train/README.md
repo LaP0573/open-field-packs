@@ -46,7 +46,7 @@ The knobs:
 
 ## Which effects
 
-All the unit's own effects except the vocoder (fazer only if you've unlocked it), plus the effects other packs add. The same effect can sit on two wagons, on a sound and on the master. On the wagon under the lamp, other packs' effects are skipped: they can sit on the other three.
+All the unit's own effects except the vocoder (fazer only if you've unlocked it), plus every effect your other packs add (open-field 0.31 takes up to 128 of those in all, older releases 16). The same effect can sit on two wagons, on a sound and on the master. On the wagon under the lamp, other packs' effects are skipped: they can sit on the other three.
 
 The train has a processing budget. When you turn onto an effect that won't fit, the knob stops on it anyway:
 
@@ -88,7 +88,17 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 
 A sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. Your saved trains stay on the disk.
 
-fx train 20 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.27, and the start screen then shows `1.7.3 - open-field 0.27`.
+fx train 21 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.31, and the start screen then shows `1.7.3 - open-field 0.31`.
+
+## Version 21
+
+New in 21: a wagon offers every effect your packs add. Before, a wagon offered only the first 17 or 18 effects of packs, counted in the order of the pack files' names. That only showed on open-field 0.31, the first release that takes more than 16: with many effect packs, the effects of packs whose files come late in the alphabet never came up on a wagon, though a saved train or sound that already had one still played it. With 0.31 your packs can add up to 128 effects in all, and a wagon offers every one.
+
+It needs the same open-field releases as 20, and your sounds and saved trains stay as they are.
+
+Version 21 has run on a unit, on open-field 0.31 with test packs that bring the packs' effects to 128: one wagon turned from crush one effect at a time up to the 128th, which played, and the knob stopped there at the end of the list. No faults in the unit's log. I haven't played 21 by ear.
+
+To go back, copy fx train 20 over it: [its file is at commit `0a20031`](https://github.com/LaP0573/open-field-packs/raw/0a20031314fb11b5172cd1a1e68b902ddc085f11/fx%20train.pack). Version 20 reads 21's sounds and saved trains as its own.
 
 ## Version 20
 

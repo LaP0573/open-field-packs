@@ -7,11 +7,11 @@ This page is for people who write packs. If you just want to play them, the [REA
 | Pack | What it does | Category | Version | Needs | Sources | Size | SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [8 tracks.pack](8%20tracks.pack) | Eight tape tracks instead of four, on the tape and in the mixer. | tape | 13 | base.pack, level 7 | [`8 tracks/`](8%20tracks) | 109,452 bytes | `a5200c9e4967329266836d13440fa674f985064973be05aca7d223191927ed3f` |
-| [fx train.pack](fx%20train.pack) | A chain of effects on every sound and on the master, with its presets kept as files. | effects | 20 | base.pack, level 8 | [`fx train/`](fx%20train) | 418,764 bytes | `967e31f096408256f5285e029095df7b58df865f09dffb7f064e4e69621c6a67` |
+| [fx train.pack](fx%20train.pack) | A chain of effects on every sound and on the master, with its presets kept as files. | effects | 21 | base.pack, level 8 | [`fx train/`](fx%20train) | 417,820 bytes | `4e55818cec716ae87db8732f9eb60e98c638e34b4b11311e83eb6638052d4ac7` |
 | [lfo.pack](lfo.pack) | Four LFOs on every sound, with their page and their presets. | modulation | 12 | base.pack, level 8 | [`lfo/`](lfo) | 429,278 bytes | `72d167e802ffd671d523c41f1324d01978e21df44c48549d21e5a1a33e9ed2c7` |
 | [maestro.pack](maestro.pack) | Chords from one key, with the next chords or a melody on the right half of the keyboard. | sequencing | 10 | base.pack, level 5 | none: the file only | 337,672 bytes | `fb4d05964d1195d04b36e6b85a886da95008a11cbf2446cf93eff3f8b7fb56fb` |
-| [sidechain.pack](sidechain.pack) | One tape track ducks another, set on a page under shift and the mixer key. | mixer | 10 | base.pack, level 7 | [`sidechain/`](sidechain) | 107,850 bytes | `2268639259142f81e703c24d6446e3be74406a6d5ce708b21b964cd8232f723e` |
 | [more sounds.pack](more%20sounds.pack) | No limit of 500 on your own sounds: saving keeps working past it. | tools | 1 | base.pack, level 1 | none: the file only | 900 bytes | `1b9cce49799b66db28db3aa2456df4a01c01420a1f1e883de3e269b0387c7619` |
+| [sidechain.pack](sidechain.pack) | One tape track ducks another, set on a page under shift and the mixer key. | mixer | 10 | base.pack, level 7 | [`sidechain/`](sidechain) | 107,850 bytes | `2268639259142f81e703c24d6446e3be74406a6d5ce708b21b964cd8232f723e` |
 
 `maestro` and `more sounds` are here as their finished files only. Their sources are not published, so `build.py` does not build them.
 
