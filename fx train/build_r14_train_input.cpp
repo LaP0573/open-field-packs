@@ -80,6 +80,7 @@ enum {
     KEY_T1 = 6, KEY_T3 = 8, KEY_T4 = 9, KEY_PLAY_FIRST = 13, KEY_PLAY_LAST = 53, KEY_CLICK0 = 54, KEY_PRESS0 = 61, KNOBS = 4, KEYS = 72,
     CONTROLLER_PAGE = 0x28, PAGE_EFFECT = 2,
     OFF_FRAMES = 3, SOON_FRAMES = 8, RIDE_LINES = 64, PAGE_LINES = 64,
+    LAND_FRAMES = 60,                                  // 21: how long a click's wish waits for the wagon's pick to land (about 1 s at 60 frames a second)
     BASE_MODE_MIXER = 3, BASE_MODE_LIST = 8,
     PAGE_HOSTED = 2, TAKE_HOSTED = 4,                  // 19: the third page choice (never handed to op1f_layer_page); the chain's wish of it, + knob
     HOSTED_READY = 512,                                // 20: op1f_rack_page's OP1F_HOSTED_PAGE_READY, a base after 44's (base 44 never sets it)
@@ -129,6 +130,7 @@ static volatile u32 page_want = OP1F_LAYER_PAGE_OWN;
 static volatile int page_now = -1;                  // the choice the base took last, -1 before the first (PAGE_HOSTED: op1f_rack_page took it)
 static int hosted_place = -1, hosted_knob;          // 19: the wagon whose effect's page is wanted, at the place on the screen
 static u32 hosted_was_up, hosted_frames;            // its page has been on the screen; frames since it was (or since it was wanted)
+static u32 hosted_land;                             // 21: frames the wish waited for the wagon's pick to land
 static volatile u32 shown_where, shown_up;          // the layer's `shown`: the place whose train page is up
 static volatile int up_place = -1;                  // the place whose train page, or the presets over it, is up (op1f_train14_see)
 static u32 rides_was, off_frames, soon_frames, ride_lines, page_lines, page_refused;
@@ -273,7 +275,10 @@ static void choose(u32 which, const char* why, const Op1fFrame* now) {
 // 19: the frame's ask of the effect's own page while it is wanted (the chain's op1f_train_hosted: op1f_rack_page and
 // the words it changed). The base took it: page_now PAGE_HOSTED, so that its end is op1f_layer_page's. Ended (the train
 // wanted) where the place on the screen is another or does not ride, where the chain or the base refuses it, when the
-// page has not been up for OFF_FRAMES frames after it was, or did not come up in SOON_FRAMES.
+// page has not been up for OFF_FRAMES frames after it was, or did not come up in SOON_FRAMES. 21: while the chain answers
+// OP1F_NOT_NOW (the wagon's pick has not landed) before the page came, the wish waits, asked again each frame, up to
+// LAND_FRAMES; it ends when the train page (or the master's train) is left or the presets come over it. OP1F_NOT_NOW
+// once the page came ends it as any refusal does.
 // 20: or for a wagon of the master's train (hosted_place PLACE_MASTER), asked on the mixer alone, with the train up.
 // Once the base answers HOSTED_READY (or UP) the master's train closes (the train unit's page step closes its page this
 // frame), so that the effect's page comes up in its place and not under it; T3 there opens the train again
@@ -287,6 +292,11 @@ static void hosted(const Op1fFrame* now, const char** why) {
     int answer = at && !back ? op1f_train_hosted(place, hosted_knob) : (int)OP1F_NOT_HERE;
     const char* end = 0;
     if (back) end = "the master's train again";
+    else if (answer == (int)OP1F_NOT_NOW && at && page_now != (int)PAGE_HOSTED && !master_page) {   // 21: the wagon's pick has not landed (a click straight after a turn), its page not yet come: asked again at the next frame
+        if (!master && (up_place != hosted_place || presets_up(host_of(hosted_place)))) end = "the train page was left before the wagon's effect landed";
+        else if (master && !op1f_chain_train_open(MASTER_HOST)) end = "the master's train was left before the wagon's effect landed";
+        else if (++hosted_land >= (u32)LAND_FRAMES) end = "the wagon's effect did not land in time";
+    }
     else if (answer < 0) end = at ? "the effect's page refused" : "the place left";
     else if (master && !master_page && (answer & ((int)OP1F_HOSTED_PAGE_UP | (int)HOSTED_READY)) == 0) {   // 20: the train stays up
         if (++hosted_frames >= (u32)SOON_FRAMES) end = "the effect's page not ready";
@@ -347,6 +357,7 @@ extern "C" void op1f_train14_rides(const Op1fFrame* now) {
         hosted_knob = asked - (int)TAKE_HOSTED;
         hosted_was_up = 0;
         hosted_frames = 0;
+        hosted_land = 0;                                                // 21
         master_page = 0;
     }
     if (page_want == (u32)PAGE_HOSTED) hosted(now, &why);
