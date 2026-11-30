@@ -43,6 +43,12 @@ The train on the master and on amp sounds in `fx train` 20, with its lighter pic
 
 Centring the pan of tracks 5 to 8 with shift and a click of a knob in `8 tracks` 13 is from [pull request 14](https://github.com/LaP0573/open-field-packs/pull/14), by [atticusmas](https://github.com/atticusmas).
 
+A NONE label on every empty wagon in `fx train` 22 is from [pull request 18](https://github.com/LaP0573/open-field-packs/pull/18), by [atticusmas](https://github.com/atticusmas).
+
+Saving the trains' file as text in `fx train` 22 is from [pull request 19](https://github.com/LaP0573/open-field-packs/pull/19), by [atticusmas](https://github.com/atticusmas).
+
+The faster start of `fx train` 22 (its page's parts found in one walk) is from [pull request 20](https://github.com/LaP0573/open-field-packs/pull/20), by [atticusmas](https://github.com/atticusmas).
+
 ## For developers
 
 The sources of every pack but maestro are here: maestro is shared as its file only. [BUILDING.md](BUILDING.md) says how to build them, change them and send a change.

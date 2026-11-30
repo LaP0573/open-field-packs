@@ -23,7 +23,7 @@
   },
   "files": {
    "title": "Files on the unit's disk",
-   "about": "A path is a C text, counted from the top of the unit's disk, with no slash in front: `user/pk/kit.pack`. There are two families of calls. Use one family for a file from its open to its close."
+   "about": "A path is a C text, counted from the top of the unit's disk, with no slash in front: `user/pk/kit.pack`. There are three families of calls. Use one family for a file from its open to its close."
   },
   "json": {
    "title": "JSON values and JSON files",
@@ -290,6 +290,36 @@
    "group": "sounds",
    "what": "Restarts the LFO of drum voice `voice` (0 to 7) for a new note, as the unit does at each drum hit while the slot's LFO is on. Our code calls it from its own function in its place at its two calls, and restarts its own LFOs for the same voice after it.",
    "thread": "The audio thread, where the firmware calls it."
+  },
+  "0x8c051f88": {
+   "name": "rename",
+   "group": "files",
+   "what": "The third family's rename (the firmware's file class, `open` below), not the second family's `rename` above. Gives a file another path, over a file that is there already: `from` and `to` are paths as `file_size` takes them. Both must be counted from the top of the disk or both begin with a slash: one of each stops the unit. Not 0 when the rename was made.",
+   "thread": "Not the audio thread. Ours: the display thread, the main task when it handles a SysEx message."
+  },
+  "0x8fcba988": {
+   "name": "open",
+   "group": "files",
+   "what": "The third family: the calls of the firmware's file class. Opens a file and gives back a handle, or -1 with a line in the log. `mode` is one of four texts, compared as texts: `rb`, `ab`, `r+b` and `w+b`, which makes the file anew. Any other mode is refused with a line. A path that begins with a slash is taken from the device's root; any other is counted from the top of the unit's disk.",
+   "thread": "Not the audio thread. Ours: the display thread, the disk mode's thread, the main task when it handles a SysEx message."
+  },
+  "0x8fcba954": {
+   "name": "read",
+   "group": "files",
+   "what": "Reads `count` items of `size` bytes from a file opened with `open`. Gives back the number of items read. The handle is the fourth argument, so it travels on the stack.",
+   "thread": "As `open`."
+  },
+  "0x8fcba8c0": {
+   "name": "write",
+   "group": "files",
+   "what": "Writes `count` items of `size` bytes into a file opened with `open`. Gives back the number of items written, or 0 with the line `write error` in the log. The handle is the fourth argument.",
+   "thread": "As `open`."
+  },
+  "0x8fcba8ac": {
+   "name": "close",
+   "group": "files",
+   "what": "Closes a file opened with `open`.",
+   "thread": "As `open`."
   },
   "0x8d4e63cc": {
    "name": "free",

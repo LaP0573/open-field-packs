@@ -88,7 +88,21 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 
 A sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. Your saved trains stay on the disk.
 
-fx train 21 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.31, and the start screen then shows `1.7.3 - open-field 0.31`.
+fx train 22 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.31, and the start screen then shows `1.7.3 - open-field 0.31`.
+
+## Version 22
+
+New in 22, from atticusmas's pull requests [18](https://github.com/LaP0573/open-field-packs/pull/18), [19](https://github.com/LaP0573/open-field-packs/pull/19) and [20](https://github.com/LaP0573/open-field-packs/pull/20):
+
+- **NONE on every empty wagon.** Up to 21 only the last empty wagon was named: the page's picture held one NONE label, which went to each empty wagon in turn and stayed on the last. The picture now holds four, one for each wagon.
+- **Saved as text.** fx train keeps every sound's train in one file, `user/op1f.json`, and saves it about half a second after each change: a turn on the train, a sound loaded, another effect picked. Up to 21 our code built the file as the unit's JSON values at every save, and the unit's writer wrote it. 22 writes the file itself, as text, and doesn't write it at all when the new text has the same length and 32-bit sum as what the file holds. If writing it that way ever fails, it saves the way 21 did. On my unit the longest save as text took about 13 ms.
+- **A faster start.** At the start the train's page looks up the parts of its picture it moves, shows and hides, 532 of them. Up to 21 it asked the unit for each one by name, one after the other. 22 finds them all in one walk through the picture. Before it trusts the result it asks the unit for two of the parts the old way, and if either answer differs it finds them all the old way, as before. The page looks and works as before, and it's up about 0.7 s sooner at every start.
+
+It needs the same open-field releases as 21, and your sounds and saved trains stay as they are.
+
+Version 22 has run on a unit, on open-field 0.31 with 14 packs. Two empty wagons showed NONE together. The trains file 21 had written was read and saved again, and one wagon went from NONE through CWO, CRUSH, SPRING and VEFFBOD (another pack's effect, its own page opened for the wagon) and back to NONE, a save each time: in a check build that also had the unit's own writer write the file beside each of those six saves, the two matched byte for byte every time, and the same build asked the unit for every part beside the walk: no answer differed. With the release file, five saves: four written as text, one held back because its length and sum matched the file's, none the old way, none failed. From the packs' start to the train page took 4.59 s, against 5.32 s with 21 the same afternoon. No faults in the unit's log. I haven't played 22 by ear.
+
+To go back, copy fx train 21 over it: [its file is at commit `94d9c39`](https://github.com/LaP0573/open-field-packs/raw/94d9c39a0544be98f16ae040d99ab0764744a41e/fx%20train.pack). Version 21 reads 22's sounds and saved trains as its own.
 
 ## Version 21
 
