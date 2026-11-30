@@ -1,8 +1,15 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
-// 2026-11-28: fx train 21: a NONE label on every empty wagon. The picture held one label, fxlabel_none_dim, which the
-// dressing placed at each empty wagon in turn, so with two or more empty wagons only the last was named. The picture
-// now holds four copies of it (fxlabel_none_dim, _2, _3, _4: the same instructions, the unit's own letters), found as
-// the tumbleweeds' copies are and handed out in position order.
+// 2026-11-28: fx train 22 (pull request 18): a NONE label on every empty wagon. The picture held one label,
+// fxlabel_none_dim, which the dressing placed at each empty wagon in turn, so with two or more empty wagons only the
+// last was named. The picture now holds four copies of it (fxlabel_none_dim, _2, _3, _4: the same instructions, the
+// unit's own letters), found as the tumbleweeds' copies are and handed out in position order.
+//
+// 2026-11-28: fx train 22 (pull request 20): the page's parts found in one walk of its document. At the first frame
+// find_nodes asked the firmware's find for about 530 parts by id, one call each: about 0.7 s of every start, as
+// atticusmas measured. find now runs find_nodes twice around one walk of the document (below, at find): the first pass
+// lists the ids, the walk meets every node once and keeps the node of each id it carries, the second pass hands them
+// out in the same order. An id met twice or not at all, or a walk whose first and last answers differ from the
+// firmware's own find, falls back to the firmware's find, as before. Every find after the start is the firmware's.
 //
 // 2026-11-27: fx train 20 [E]: the page's picture (fxtrain.svg) without the UFO page of fx train 17
 // and the LFO kinds' labels and card values for it, which this page has not shown since 18 (lfo 12 shows its own UFOs,
@@ -213,6 +220,10 @@ typedef int (*ShiftFn)();                                                   // 0
 #define STOCK_SHIFT ((ShiftFn)0x8fc24ca4u)
 #define RD32(a) (*(volatile u32*)(a))
 #endif
+#ifndef OP1F_HOST
+typedef void* (*HeapMallocFn)(int heap_index, u32 size);                   // 0x8fcc5a68: as the chain unit binds it
+#define STOCK_HEAP_MALLOC ((HeapMallocFn)0x8fcc5a68u)
+#endif
 
 // The pack's own card: fx train's, or lfo's in lfo's copy (tools/pack_build.py writes it from the recipe).
 #ifdef OP1F_R2_LFO_COPY
@@ -322,7 +333,7 @@ static u8* n_car[TYPES][COPIES];                  // the characters, four copies
 static u8* n_car_none[COPIES];
 static u8* n_dim[TYPES][COPIES];
 static u8* n_label[CARGOS][LABEL_VARIANTS];        // the four knob colours, their dark steps (a parked wagon's), red
-static u8* n_label_none[COPIES];                   // 21: one NONE label for each empty wagon, four copies (20 had one, moved to the last empty wagon)
+static u8* n_label_none[COPIES];                   // 22: one NONE label for each empty wagon, four copies (21 had one, moved to the last empty wagon)
 static u8* n_siding[WAGONS];
 static u8* n_sag[WAGONS];
 static u8* n_link[WAGONS];
@@ -405,9 +416,109 @@ static char id_buffer[40];
 static char* put(char* p, const char* s) { while (*s) *p++ = *s++; return p; }
 static char* put_digit(char* p, int d) { *p++ = (char)('0' + d); return p; }
 
+// 22: the page's parts found in one walk of the document. find_nodes asks for about 530 parts by id at the first frame,
+// one call of the firmware's find each: about 0.7 s of every start in all, which the one walk takes off (atticusmas's
+// measure). Now find_nodes runs twice: once to collect the ids it asks for (WANT_COLLECT, every
+// find answering 0), then, after one walk of the document that meets every node once, to hand out what the walk found
+// (WANT_ANSWER), in the same order. An id the walk met twice, or not at all, is asked of the firmware's find as before;
+// two of the walk's answers are checked against the firmware's own find first, and if either differs the page is found
+// the old way (WANT_FIRMWARE, as every find after the start is). find_nodes must ask the same ids in the same order both
+// times: nothing in it may depend on what a find answered.
+// What the walk reads of a node: its children, a vector of node pointers from +0x48 to +0x4c (as the base's
+// module/build_r12_parts.h reads them); its id, a string kept in the node: 16 bytes at +0x2c (the characters themselves
+// while its capacity at +0x40 is 15, else there a pointer to them) and its length at +0x3c.
+// The tables are taken once from heap 0, as the chain unit takes its regions; refused, the firmware's finds do it all.
+// A check build (FX_TRAIN_WALK_CHECK) also asks the firmware's find for every id the walk answered and logs how many differ.
+enum { WANT_FIRMWARE = 0, WANT_COLLECT = 1, WANT_ANSWER = 2 };
+enum { WANT_MOST = 768, WANT_TEXT = 8704, WANT_SLOTS = 1024, ID_WALK_DEPTH = 40, ID_MOST = 63 };   // 20 asks 529 ids, about 6,000 bytes; past these the firmware's finds, as before
+enum { NODE_ID = 0x2c, NODE_ID_LENGTH = 0x3c, NODE_ID_ROOM = 0x40, NODE_BEGIN = 0x48, NODE_END = 0x4c };
+static u32 want_mode, want_n, want_text_used, want_next, want_overflow;
+struct Want {                                     // the walk's tables, 17,664 bytes of heap 0, taken at the first build_screen (not in the pack's room)
+    unsigned short at[WANT_MOST], len[WANT_MOST], slot[WANT_SLOTS];   // slots: index + 1, 0 empty
+    char text[WANT_TEXT];
+    u8* node[WANT_MOST];
+    u8 seen[WANT_MOST];                           // how often the walk met the id: 0, 1, 2 (two or more)
+};
+static Want* want;                                // 0 before, or when heap 0 refused it: the firmware's finds, as before
+static u32 walk_nodes, walk_fallbacks, walk_differ;
+
+static inline u32 cycles_now() {                  // the core's cycle counter (the base's frame timings read the same)
+#ifdef OP1F_HOST
+    return 0;
+#else
+    u32 c;
+    __asm__ volatile("%0 = CYCLES;" : "=d"(c));
+    return c;
+#endif
+}
+static u32 id_hash(const char* t, u32 n) { u32 h = 2166136261u; for (u32 i = 0; i < n; ++i) { h ^= (u8)t[i]; h *= 16777619u; } return h; }
+static int same_text(const char* a, const char* b, u32 n) { for (u32 i = 0; i < n; ++i) if (a[i] != b[i]) return 0; return 1; }
+
+static void want_collect(const char* id) {
+    u32 n = 0;
+    while (id[n]) ++n;
+    if (want_n >= (u32)WANT_MOST || n == 0 || n > (u32)ID_MOST || want_text_used + n > (u32)WANT_TEXT) { want_overflow = 1; return; }
+    const u32 i = want_n++;
+    want->at[i] = (unsigned short)want_text_used; want->len[i] = (unsigned short)n;
+    for (u32 k = 0; k < n; ++k) want->text[want_text_used + k] = id[k];
+    want_text_used += n;
+    want->node[i] = 0; want->seen[i] = 0;
+    u32 slot = id_hash(id, n) & (u32)(WANT_SLOTS - 1);
+    while (want->slot[slot]) slot = (slot + 1u) & (u32)(WANT_SLOTS - 1);   // the same id asked twice keeps both: the walk answers each
+    want->slot[slot] = (unsigned short)(i + 1u);
+}
+
+static void want_meet(u8* node) {                 // a node the walk meets: every wanted id it carries
+    const u32 len = RD32(node + NODE_ID_LENGTH), room = RD32(node + NODE_ID_ROOM);
+    if (len == 0 || len > (u32)ID_MOST) return;
+    const char* t = room > 15u ? (const char*)RD32(node + NODE_ID) : (const char*)(node + NODE_ID);
+    if (t == 0) return;
+    u32 slot = id_hash(t, len) & (u32)(WANT_SLOTS - 1);
+    for (u32 i; (i = want->slot[slot]) != 0; slot = (slot + 1u) & (u32)(WANT_SLOTS - 1)) {
+        --i;
+        if (want->len[i] == len && same_text(want->text + want->at[i], t, len)) {
+            if (want->seen[i] == 0) want->node[i] = node;
+            if (want->seen[i] < 2) ++want->seen[i];
+        }
+    }
+}
+
+static int walk_document(u8* root) {             // every node under the root once, in the document's order; 0: too deep
+    struct Frame { u8** at; u8** end; } st[ID_WALK_DEPTH];
+    u32 depth = 0;
+    want_meet(root);
+    ++walk_nodes;
+    st[0].at = (u8**)RD32(root + NODE_BEGIN); st[0].end = (u8**)RD32(root + NODE_END); depth = 1;
+    while (depth) {
+        Frame& f = st[depth - 1];
+        if (f.at >= f.end) { --depth; continue; }
+        u8* n = *f.at++;
+        if (n == 0) continue;
+        want_meet(n);
+        ++walk_nodes;
+        u8** b = (u8**)RD32(n + NODE_BEGIN);
+        u8** e = (u8**)RD32(n + NODE_END);
+        if (b && e > b) {
+            if (depth >= (u32)ID_WALK_DEPTH) return 0;
+            st[depth].at = b; st[depth].end = e; ++depth;
+        }
+    }
+    return 1;
+}
+
 static u8* find(void* screen, const char* id) {
+    if (want_mode == (u32)WANT_COLLECT) { want_collect(id); return 0; }   // 22: the first pass only lists the id
     ++nodes_wanted;
-    u8* n = (u8*)STOCK_FIND_NODE(screen, id, 1);
+    u8* n;
+    if (want_mode == (u32)WANT_ANSWER && want_next < want_n) {           // 22: the walk's answer, else the firmware's find
+        const u32 i = want_next++;
+        if (want->seen[i] == 1) {
+            n = want->node[i];
+#ifdef FX_TRAIN_WALK_CHECK
+            if ((u8*)STOCK_FIND_NODE(screen, id, 1) != n) ++walk_differ;
+#endif
+        } else { n = (u8*)STOCK_FIND_NODE(screen, id, 1); ++walk_fallbacks; }
+    } else n = (u8*)STOCK_FIND_NODE(screen, id, 1);
     if (n) ++nodes_found;
     return n;
 }
@@ -560,7 +671,7 @@ static void find_nodes() {
         n_car_none[c] = find_copy(s, "fxcar_none", 0, -1, 0, c);
         n_weed[c] = find_copy(s, "fxweed", 0, -1, 0, c);
     }
-    for (int c = 0; c < COPIES; ++c) n_label_none[c] = find_copy(s, "fxlabel_none_dim", 0, -1, 0, c);   // 21: its four copies
+    for (int c = 0; c < COPIES; ++c) n_label_none[c] = find_copy(s, "fxlabel_none_dim", 0, -1, 0, c);   // 22: its four copies
     n_lamp = find(s, "fxlamp");
     n_beam = find(s, "fxbeam");
     n_smoke = find(s, "fxsmoke");
@@ -645,10 +756,39 @@ static void build_screen() {
         return;
     }
     screen_object[1] = (u32)document;
+    // 22: the ids find_nodes asks for, one walk of the document, then find_nodes again with the walk's answers
+    const u32 found_from = cycles_now();
+    if (want == 0) want = (Want*)STOCK_HEAP_MALLOC(0, (u32)sizeof(Want));
+    const char* how = "one walk";
+    want_n = 0; want_text_used = 0; want_overflow = 0; walk_nodes = 0; walk_fallbacks = 0; walk_differ = 0;
+    if (want) {
+        for (u32 i = 0; i < (u32)WANT_SLOTS; ++i) want->slot[i] = 0;
+        want_mode = WANT_COLLECT;
+        find_nodes();
+    } else how = "the firmware's finds (heap 0 refused the walk's tables)";
+    want_mode = WANT_FIRMWARE;
+    if (want && !want_overflow && want_n > 1u && walk_document((u8*)document)) {
+        // two answers checked against the firmware's own find: the first id asked and the last
+        const u32 a = 0, z = want_n - 1u;
+        char ida[ID_MOST + 1], idz[ID_MOST + 1];
+        for (u32 k = 0; k < want->len[a]; ++k) ida[k] = want->text[want->at[a] + k];
+        ida[want->len[a]] = 0;
+        for (u32 k = 0; k < want->len[z]; ++k) idz[k] = want->text[want->at[z] + k];
+        idz[want->len[z]] = 0;
+        if ((want->seen[a] != 1 || (u8*)STOCK_FIND_NODE(screen_object, ida, 1) == want->node[a]) &&
+            (want->seen[z] != 1 || (u8*)STOCK_FIND_NODE(screen_object, idz, 1) == want->node[z])) want_mode = WANT_ANSWER;
+        else how = "the firmware's finds (the walk's check failed)";
+    } else if (want) how = "the firmware's finds (no walk)";
+    want_next = 0;
     find_nodes();
+    want_mode = WANT_FIRMWARE;                                    // every find after the start is the firmware's
+    const u32 found_cycles = cycles_now() - found_from;
     hide_variants();
     screen_built = 1;
-    STOCK_LOG(3, LOG_FILE, 2, "train art: the page's document %08x made from '%s''s fxtrain.svg, %u of %u nodes found", (u32)document, OWN_CARD.name, nodes_found, nodes_wanted);
+    STOCK_LOG(3, LOG_FILE, 2, "train art: the page's document %08x made from '%s''s fxtrain.svg, %u of %u nodes found by %s in %u cycles (%u nodes walked, %u asked of the firmware)", (u32)document, OWN_CARD.name, nodes_found, nodes_wanted, how, found_cycles, walk_nodes, walk_fallbacks);
+#ifdef FX_TRAIN_WALK_CHECK
+    STOCK_LOG(3, LOG_FILE, 2, "train art: walk check: %u of the walk's answers differ from the firmware's find", walk_differ);
+#endif
 }
 
 // ---------------------------------------------------------------- the motion
@@ -1140,7 +1280,7 @@ static void dress(int host, const Op1fChainView& v, int running) {
     int shown_car[CARGOS][COPIES], shown_dim[CARGOS][COPIES], shown_none[COPIES], used[CARGOS], used_none = 0;   // H4: a type's copies handed out in position order
     for (int t = 0; t < CARGOS; ++t) { used[t] = 0; for (int c = 0; c < COPIES; ++c) { shown_car[t][c] = 0; shown_dim[t][c] = 0; } }
     for (int c = 0; c < COPIES; ++c) shown_none[c] = 0;
-    int shown_none_label[COPIES], used_none_label = 0, links = 0, lamp_placed = 0;   // 21: a NONE label's copies handed out in position order, as the tumbleweeds
+    int shown_none_label[COPIES], used_none_label = 0, links = 0, lamp_placed = 0;   // 22: a NONE label's copies handed out in position order, as the tumbleweeds
     for (int c = 0; c < COPIES; ++c) shown_none_label[c] = 0;
     if (!positions_seeded) {                                                       // the first frame starts the wagons where they stand
         for (int p = 0; p < WAGONS; ++p) { int k = v.order[p] & 3; ax[k] = (FIRST_X + PITCH * p) * Q; ay[k] = 0; last_target_x[k] = FIRST_X + PITCH * p; }
@@ -1213,7 +1353,7 @@ static void dress(int host, const Op1fChainView& v, int running) {
             place(n_label[t][colour], x, hop_q);
             shown_label[t][colour] = 1;
         } else {
-            int c = used_none_label < COPIES ? used_none_label++ : COPIES - 1;   // 21: a copy for each empty wagon (20 moved its one label to each in turn: only the last was named)
+            int c = used_none_label < COPIES ? used_none_label++ : COPIES - 1;   // 22: a copy for each empty wagon (21 moved its one label to each in turn: only the last was named)
             place(n_label_none[c], x, hop_q);
             shown_none_label[c] = 1;
         }

@@ -6,13 +6,14 @@ This page is for people who write packs. If you just want to play them, the [REA
 
 | Pack | What it does | Category | Version | Needs | Sources | Size | SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [8 tracks.pack](8%20tracks.pack) | Eight tape tracks instead of four, on the tape and in the mixer. | tape | 12 | base.pack, level 7 | [`8 tracks/`](8%20tracks) | 109,084 bytes | `b4048ba43aeff15a0a283a3fe845c0e731774cee66177644ef5875c6b9f866be` |
-| [fx train.pack](fx%20train.pack) | A chain of effects on every sound, with its presets kept as files. | effects | 20 | base.pack, level 8 | [`fx train/`](fx%20train) | 418,764 bytes | `967e31f096408256f5285e029095df7b58df865f09dffb7f064e4e69621c6a67` |
+| [8 tracks.pack](8%20tracks.pack) | Eight tape tracks instead of four, on the tape and in the mixer. | tape | 13 | base.pack, level 7 | [`8 tracks/`](8%20tracks) | 109,452 bytes | `a5200c9e4967329266836d13440fa674f985064973be05aca7d223191927ed3f` |
+| [fx train.pack](fx%20train.pack) | A chain of effects on every sound and on the master, with its presets kept as files. | effects | 22 | base.pack, level 8 | [`fx train/`](fx%20train) | 422,313 bytes | `90febc274bd71a47890e827c63c70dc55356153ae0c834ec098929256943f022` |
 | [lfo.pack](lfo.pack) | Four LFOs on every sound, with their page and their presets. | modulation | 12 | base.pack, level 8 | [`lfo/`](lfo) | 429,278 bytes | `72d167e802ffd671d523c41f1324d01978e21df44c48549d21e5a1a33e9ed2c7` |
 | [maestro.pack](maestro.pack) | Chords from one key, with the next chords or a melody on the right half of the keyboard. | sequencing | 10 | base.pack, level 5 | none: the file only | 337,672 bytes | `fb4d05964d1195d04b36e6b85a886da95008a11cbf2446cf93eff3f8b7fb56fb` |
+| [more sounds.pack](more%20sounds.pack) | No limit of 500 on your own sounds: saving keeps working past it. | tools | 1 | base.pack, level 1 | none: the file only | 900 bytes | `1b9cce49799b66db28db3aa2456df4a01c01420a1f1e883de3e269b0387c7619` |
 | [sidechain.pack](sidechain.pack) | One tape track ducks another, set on a page under shift and the mixer key. | mixer | 10 | base.pack, level 7 | [`sidechain/`](sidechain) | 107,850 bytes | `2268639259142f81e703c24d6446e3be74406a6d5ce708b21b964cd8232f723e` |
 
-`maestro` is here as its finished file only. Its sources are not published, so `build.py` does not build it.
+`maestro` and `more sounds` are here as their finished files only. Their sources are not published, so `build.py` does not build them.
 
 `base.pack`, the shared pack every other one needs, is not here: it lies beside the install page in the open-field repository (`builder/base.pack`), and the install page puts it on every unit it installs.
 
@@ -26,6 +27,7 @@ The files for OS 1.7.0 stay in this repository's history, at commit `03adcba`.
 | --- | --- |
 | `8 tracks/`, `fx train/`, `lfo/`, `sidechain/` | A pack each: its manual (`README.md`), its sources, `recipe.json` (what it is built from and what its card asks of the base), `profile.json` (the places of the firmware it changes, in words and checksums, no byte of the firmware), and in `pictures/` the instructions its screens are made by |
 | `maestro/` | Its manual (`README.md`) and its picture. No sources |
+| `more sounds/` | Its manual (`README.md`). No sources |
 | `shared/` | What `fx train` and `lfo` both use |
 | `open-field.json` | The commit of open-field these are built with, and the four headers taken from it |
 | `build.py` | The build |

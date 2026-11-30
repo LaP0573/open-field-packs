@@ -1,4 +1,29 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// 2026-11-29: fx train 22 (atticusmas's fx train 21, carried onto the picker of our 21): the chain file saved as the pack's own text. Every save of user/op1f.json built the file as
+// the firmware's JSON document, one value for each of its integers, and had the firmware write it: 6 to 9 million
+// instructions in one frame call, 20 to 35 ms of a frame on a unit, at every save (a save follows every change of a
+// sound's effect by 30 frames, so browsing sounds makes them often). save_file now makes the same bytes as text in a
+// buffer of its own (chain_element and master_element give each element's integers by the same calls in the same
+// order as before) and writes them as the base's op1f_write writes a file, a spare file in tmp/ renamed over the
+// file; a text whose 32-bit sum (FNV-1a) and length match what the file holds is not written. The firmware's writer
+// stays the way back (save_file_json): the H5 presets kept, the buffer refused, or a write that did not land. A check
+// build (FX_TRAIN_SAVE_CHECK) writes the firmware's own document beside the text at every save and compares the two.
+//
+// 2026-11-29: the pack `fx train` version 21: a wagon's turn offers every effect of the packs the base lists, whatever
+// their number (OP1F_EFFECTS_MOST: 128 from base 49, 16 before). 20 copied the picker's order into a table of signed
+// chars sized by that number at the frame: built with 16 it offered only the first 17 or 18 entries of the list (the
+// base lists them in the order of the pack files' names), built with 128 every entry from the 65th on (index 64)
+// became a negative item (a row of none, and its pick a stray type). What
+// changes in this unit, and nothing else:
+//
+//   * The order is no table and no copy: a turn walks it straight from the base's list (order_next, order_prev), its
+//     items ints (NONE, a type of the unit's, ORDER_RACK plus an entry's index). The order itself is 20's: none first,
+//     then the unit's own its list shows and every entry but a layer, by name in byte order, equal names as 20 sorted
+//     them. Its ends, a cargo's place in it (a pack's effect whose pack is away past the end) and every check of a
+//     pick and a stand are 20's. The frame keeps only the fazer byte for it (order_fazer).
+//   * The walk passes what a pick would pass anyway: a pack's effect on the first wagon, and one that stands on an
+//     effect no pack's may ride. A turn scans the list once for each effect it tries. The files are 20's.
+//
 // 2026-11-28: the pack `fx train` version 20: fx train 19's hosted pages and kept texts (the second note below) together
 // with atticusmas's [E] to [A] (the notes before it; the master a third host, the rack places shared). What the two
 // make together, and nothing else:
@@ -648,7 +673,7 @@ static const HostAddr HOST[HOSTS] = {
 };
 static const u32 MASTER_PRODUCER = 0x84a03c88u;                 // 20: the master's effect object, index 1 of the effect objects
 
-// R6b (M1): the knob walks the unit's list's order, made at the frame (order_build, below); fx train 14 walked the
+// R6b (M1): the knob walks the unit's list's order (21: order_next and order_prev, below); fx train 14 walked the
 // factory catalog's fx_types order of the unit's eleven here (vocoder left out, then the packs' effects past the end),
 // which its comment called the browser's order. The firmware's enumeration: 0 delay, 1 grid, 2 punch, 3 phone, 4 spring,
 // 5 mother, 6 nitro, 7 cwo, 8 vocoder, 9 terminal, 10 fazer.
@@ -1954,16 +1979,14 @@ static int type_in_use(int host, u32 slot, int type, int except_knob) {
     return 0;
 }
 
-// R6b (M1): the picker's order, one table: none first, then the unit's own effects its list shows and every
-// registered effect, sorted by name in byte order. An item is NONE, a type of the unit's (0 to 10), or ORDER_RACK plus
-// an entry of the base's list. Two tables: the frame writes the one not in use and then names it in order_now, so that
-// a turn on the key's thread reads a whole table.
-enum { ORDER_RACK = 64, ORDER_MOST = 1 + TYPES + OP1F_EFFECTS_MOST };
-static signed char order_items[2][ORDER_MOST];
-static int order_count[2];
-static volatile u32 order_now;                             // the table in use, 0 or 1
-static u32 order_made, order_fazer, order_entries;         // made for: the fazer byte and the base's list's count
-static const void* order_list;                             // and its first entry
+// R6b (M1): the picker's order: none first, then the unit's own effects its list shows and every registered effect,
+// sorted by name in byte order. An item is NONE, a type of the unit's (0 to 10), or ORDER_RACK plus an entry of the
+// base's list. 21: no table of it: a turn walks it straight from the base's list (order_next, order_prev), whatever
+// the list's length (up to OP1F_EFFECTS_MOST, 128 from base 49), and an item is an int. 20's table of signed chars,
+// made at the frame and sized by that number, offered only the list's first 17 or 18 entries built with 16, and
+// built with 128 turned every entry from the 65th on (index 64) into a negative item (a row of none, a pick of a stray type).
+enum { ORDER_RACK = 64, ORDER_END = -2 };                  // 21: ORDER_END stands past the last item: the walk's end
+static volatile u32 order_fazer;                           // 21: the fazer byte as the frame read it last (R6b's order_build read it there)
 
 static const char* order_name(int item) {
     if (item == NONE) return "";
@@ -1982,54 +2005,83 @@ static int name_before(const char* a, const char* b) {     // byte order, as the
     }
 }
 
-// From the frame (the display thread), after the base's list is read: the table made again only when what it is made
-// from changed.
-static void order_build() {
-    u32 fazer = RD8(FAZER_SHOWN) ? 1u : 0u;
-    if (order_made && order_fazer == fazer && order_entries == rack_entry_count && order_list == (const void*)rack_entries) return;
-    u32 into = order_now ^ 1u;
-    signed char* items = order_items[into];
-    int n = 0;
-    items[n++] = NONE;
-    for (int t = 0; t < TYPES; ++t)
-        if (t != TYPE_VOCODER && (t != TYPE_FAZER || fazer)) items[n++] = (signed char)t;
-    for (u32 i = 0; i < rack_entry_count && n < ORDER_MOST; ++i) {
-        const Op1fRackEntry* e = rack_entry(i);
-        if (e && e->effect && (e->effect->head.flags & (u32)OP1F_EFFECT_LAYER)) continue;   // R14: a layer ("train" itself among them) is no wagon's cargo: the base runs none at a pack's place
-        items[n++] = (signed char)(ORDER_RACK + (int)i);
-    }
-    for (int i = 2; i < n; ++i) {                             // none stays first; the rest by name
-        signed char item = items[i];
-        const char* name = order_name(item);
-        int j = i;
-        while (j > 1 && name_before(name, order_name(items[j - 1]))) {
-            items[j] = items[j - 1];
-            --j;
-        }
-        items[j] = item;
-    }
-    order_count[into] = n;
-    order_now = into;
-    order_made = 1;
-    order_fazer = fazer;
-    order_entries = rack_entry_count;
-    order_list = (const void*)rack_entries;
+// 21: whether the order holds the item, of the items `packs` lets in: ORDER_NO_PACKS none of the packs' effects (the
+// first wagon's turn), ORDER_RIDEABLE those that stand on an effect a pack's may ride (another wagon's: the others a
+// turn passes anyway), ORDER_ALL every one. NONE always; the unit's own as its list shows them; every entry of the
+// base's list but a layer.
+enum { ORDER_NO_PACKS = 0, ORDER_RIDEABLE = 1, ORDER_ALL = 2 };
+static int order_holds(int item, int packs) {
+    if (item == NONE) return 1;
+    if (item >= 0 && item < TYPES) return item != TYPE_VOCODER && (item != TYPE_FAZER || order_fazer);
+    if (item < ORDER_RACK || packs == ORDER_NO_PACKS) return 0;
+    const Op1fRackEntry* e = rack_entry((u32)(item - ORDER_RACK));
+    if (e == 0) return 0;
+    if (e->effect && (e->effect->head.flags & (u32)OP1F_EFFECT_LAYER)) return 0;   // R14: a layer ("train" itself among them) is no wagon's cargo: the base runs none at a pack's place
+    return packs == ORDER_ALL || rack_rides(e) >= 0;
 }
 
-// R5, R6b: where a wagon's cargo stands in the picker's order (`items`, `count`); a pack's effect whose pack is away
-// stands past the end, a type the order does not hold at its start.
-static int cargo_index(int host, u32 slot, int knob, const signed char* items, int count) {
+// 21: whether item a (its name a_name) stands before item b (b_name): by name in byte order, and of equal names the
+// lower item first, which is the order 20's insertion sort left them in (the unit's by type, then the list's by
+// index). NONE's name is "" and its item the lowest: it stands first.
+static int order_before(int a, const char* a_name, int b, const char* b_name) {
+    if (name_before(a_name, b_name)) return 1;
+    return !name_before(b_name, a_name) && a < b;
+}
+
+// 21: the item after `from` in the order, of those `packs` lets in, or ORDER_END past the last (and from ORDER_END).
+// One scan of the unit's eleven and the base's list; `from` need not be one `packs` lets in.
+static int order_next(int from, int packs) {
+    if (from == ORDER_END) return ORDER_END;
+    const char* from_name = order_name(from);
+    int best = ORDER_END;
+    const char* best_name = 0;
+    u32 n = rack_entry_count;
+    for (u32 c = 0; c < (u32)TYPES + n; ++c) {
+        int item = c < (u32)TYPES ? (int)c : ORDER_RACK + (int)(c - (u32)TYPES);
+        if (!order_holds(item, packs)) continue;
+        const char* name = order_name(item);
+        if (!order_before(from, from_name, item, name)) continue;                 // not after `from`
+        if (best != ORDER_END && !order_before(item, name, best, best_name)) continue;
+        best = item;
+        best_name = name;
+    }
+    return best;
+}
+
+// 21: the item before `from`, of those `packs` lets in: from ORDER_END the last, from the first NONE, and from NONE
+// ORDER_END (nothing stands before it: the walk's end). One scan, as order_next.
+static int order_prev(int from, int packs) {
+    if (from == NONE) return ORDER_END;
+    const char* from_name = from == ORDER_END ? 0 : order_name(from);
+    int best = NONE;
+    const char* best_name = "";
+    u32 n = rack_entry_count;
+    for (u32 c = 0; c < (u32)TYPES + n; ++c) {
+        int item = c < (u32)TYPES ? (int)c : ORDER_RACK + (int)(c - (u32)TYPES);
+        if (!order_holds(item, packs)) continue;
+        const char* name = order_name(item);
+        if (from_name && !order_before(item, name, from, from_name)) continue;    // not before `from`
+        if (!order_before(best, best_name, item, name)) continue;
+        best = item;
+        best_name = name;
+    }
+    return best;
+}
+
+// R5, R6b: where a wagon's cargo stands in the picker's order; a pack's effect whose pack is away stands past the end,
+// a type the order does not hold at its start. 21: the item itself (ORDER_END past the end, NONE at the start), not a
+// place in a table.
+static int cargo_item(int host, u32 slot, int knob) {
     const char* name = cargo_name(host, slot, knob);
     int want = wagons[CI(host, slot)][knob].type;
     if (name) {
         const Op1fRackEntry* e = rack_find(name);
         int i = e ? rack_index(e) : -1;
-        if (i < 0) return count;
+        if (i < 0) return ORDER_END;
         want = ORDER_RACK + i;
     }
-    for (int p = 0; p < count; ++p)
-        if (items[p] == want) return p;
-    return name ? count : 0;
+    if (order_holds(want, ORDER_ALL)) return want;
+    return name ? (int)ORDER_END : (int)NONE;
 }
 
 // 17: the pack's effect the first wagon's place rides as the base has it (the frame's op1f_rack_at), whatever a turn
@@ -2073,20 +2125,18 @@ static void refuse(int host, int knob, int type, const char* name) {
 static void pick(int host, int knob, int delta) {
     u32 slot = gui_slot(host);
     Wagon* w = &wagons[CI(host, slot)][knob];
-    u32 now = order_now;                                                     // R6b: the table the frame made last
-    const signed char* items = order_items[now];
-    int end = order_count[now];
-    int index = cargo_index(host, slot, knob, items, end);
-    if (browse_knob[host] == knob && browse_slot[host] == slot)              // 20: on from the effect the turn stands on
-        for (int p = 0; p < end; ++p) if (items[p] == browse_item[host]) { index = p; break; }
+    int item = cargo_item(host, slot, knob);                                 // 21: the item itself, walked from the base's list (20: a place in the frame's table)
+    if (browse_knob[host] == knob && browse_slot[host] == slot && order_holds(browse_item[host], ORDER_ALL))
+        item = browse_item[host];                                            // 20: on from the effect the turn stands on
     int step = delta > 0 ? 1 : -1;
+    int packs = knob == mirror[CI(host, slot)] ? ORDER_NO_PACKS : ORDER_RIDEABLE;   // 21: the walk passes what the checks below would (one scan an item tried)
     const Op1fRackEntry* riding = knob == mirror[CI(host, slot)] ? mirror_riding(host, slot) : 0;
     if ((int)st.frames - st.pending_since[host][knob] >= REST_FRAMES) turn_passed[host][knob] = 0;
-    for (int tries = 0; tries < end + 1; ++tries) {
-        index += step;
-        if (index < 0 || index >= end) break;                                // the ends of the list
+    for (;;) {
+        item = step > 0 ? order_next(item, packs) : order_prev(item, packs);
+        if (item == ORDER_END) break;                                        // the ends of the list
         const Op1fRackEntry* e = 0;
-        int type = items[index];
+        int type = item;
         if (type >= ORDER_RACK && knob == mirror[CI(host, slot)]) continue;    // R14: no pack's effect on the first wagon: its pick would make the place ride it and end the train
         if (type >= ORDER_RACK) {
             e = rack_entry((u32)(type - ORDER_RACK));
@@ -2107,7 +2157,7 @@ static void pick(int host, int knob, int delta) {
             // needs and what the rest of the train leaves it, FULL as 17 showed it
             turn_passed[host][knob] = 1;
             u32 others = chain_cost(host, slot, knob, NONE, -1), ceiling = ceiling_of(host);
-            browse_item[host] = items[index];
+            browse_item[host] = item;
             browse_type[host] = type;
             browse_slot[host] = slot;
             browse_need[host] = over_as ? over_as->effect->cycles : COST_MAX[type];
@@ -3296,51 +3346,69 @@ static void load_file() {
     STOCK_JSON_DTOR(&root);
 }
 
-static void save_file() {
+// 22: the integers of one element of the file, as the firmware's writer had them from the values below: a sound's chain
+// (its 48 integers, the LFOs' pair or two pairs, the LFO unit's tag and integers, the names' tag and names, the kept
+// texts' tag and texts), or -1 for a chain not known (the file holds null there). The same calls in the same order as
+// the save of 20 made them while it built the document, so a pack it calls (lfo) sees the same.
+enum { ELEMENT_INTS_MOST = SLOT_INTS_MOST, MASTER_ELEMENT_INTS = 2 + CHAIN_INTS_V2 + RACK_INTS + KEPT_INTS_MOST };
+static int chain_element(int h, u32 sl, int* out) {
+    if (!known[CI(h, sl)]) return -1;
+    int n = 0;
+    int values[CHAIN_INTS_V2];
+    chain_values(h, sl, values, 0);
+    int tail[4] = { (int)LFOFX_TAG, (int)lfo_fx_pick[CI(h, sl)], (int)LFOMIDI_TAG, 0 };
+    for (int i = 0; i < MIDI_DESTS; ++i) tail[3] |= (int)lfo_midi_pick[CI(h, sl)][i] << (4 * i);
+    int more[LFO4_INTS];
+    int have = h != 0 ? 0 : (&op1f_lfo4_store_save ? op1f_lfo4_store_save((int)sl, more) : lfo4_carried(sl, more));   // I6: nothing for a sound that has only stock's LFO, on the first wagon; J5f: what was read, while the LFO unit is away
+    char names[WAGONS][RACK_NAME];
+    int named = chain_names(h, sl, names, 0);                         // R5: a pack's wagon: its names' tail, behind every block an older image reads
+    int extra = (tail[3] || have || named) ? 4 : 2;                   // I4: the midi LFO's four choices ride after I2's pair only when one is made; I6: both pairs stand before the tag 98
+    for (int i = 0; i < CHAIN_INTS_V2 + extra; ++i) out[n++] = i < CHAIN_INTS_V2 ? values[i] : tail[i - CHAIN_INTS_V2];   // I2: after the 48 integers the tag 96 and the LFO's effect wagon
+    for (int i = 0; have && i < 1 + LFO4_INTS; ++i) out[n++] = i == 0 ? (int)LFO4_TAG : more[i - 1];   // I6: the tag 98 and the LFO unit's integers
+    if (named) {                                                       // R5: the tag 99 and the names
+        names_tail(names, out + n);
+        n += RACK_INTS;
+        n += kept_tail(h, sl, out + n);                                // 19: the tag 100 and the kept texts, behind the names (none: nothing)
+    }
+    return n;
+}
+
+// 22: the eighteenth element, the master's (load_file): the tag 101, a 1, then the master's chain when known, its names'
+// tail and its kept texts' tail as a sound's.
+static int master_element(int* ints) {
+    int n = 0;
+    ints[n++] = MASTER_FILE_TAG;
+    ints[n++] = 1;
+    if (known[CI(MASTER_HOST, 0)]) {
+        chain_values(MASTER_HOST, 0, ints + n, 0);
+        n += CHAIN_INTS_V2;
+        char names[WAGONS][RACK_NAME];
+        if (chain_names(MASTER_HOST, 0, names, 0)) {
+            names_tail(names, ints + n);
+            n += RACK_INTS;
+            n += kept_tail(MASTER_HOST, 0, ints + n);                     // 20: the tag 100 and the kept texts, as a sound's (none: nothing)
+        }
+    }
+    return n;
+}
+
+// The firmware's writer: the document built value by value and written to the path. 20's and 21's only way; from 22 the way
+// back when the pack's own text cannot be made or written.
+static void save_file_json(const char* file_path) {
     Json root, chain, item;
     STOCK_JSON_CTOR(&root, 0);
     STOCK_JSON_FROM_INT(&item, ROOT_TAG_V3);                                  // H5: the root carries the presets after the chains
     STOCK_JSON_PUSH(&root, &item);
     STOCK_JSON_DTOR(&item);
+    static int ints[ELEMENT_INTS_MOST > MASTER_ELEMENT_INTS ? ELEMENT_INTS_MOST : MASTER_ELEMENT_INTS];   // the frame's alone
     for (int h = 0; h < INSTRUMENTS; ++h) {
         for (u32 sl = 0; sl < SLOTS; ++sl) {
             STOCK_JSON_CTOR(&chain, 0);
-            if (known[CI(h, sl)]) {
-                int values[CHAIN_INTS_V2];
-                chain_values(h, sl, values, 0);
-                int tail[4] = { (int)LFOFX_TAG, (int)lfo_fx_pick[CI(h, sl)], (int)LFOMIDI_TAG, 0 };
-                for (int i = 0; i < MIDI_DESTS; ++i) tail[3] |= (int)lfo_midi_pick[CI(h, sl)][i] << (4 * i);
-                int more[LFO4_INTS];
-                int have = h != 0 ? 0 : (&op1f_lfo4_store_save ? op1f_lfo4_store_save((int)sl, more) : lfo4_carried(sl, more));   // I6: nothing for a sound that has only stock's LFO, on the first wagon; J5f: what was read, while the LFO unit is away
-                char names[WAGONS][RACK_NAME];
-                int named = chain_names(h, sl, names, 0);                     // R5: a pack's wagon: its names' tail, behind every block an older image reads
-                int extra = (tail[3] || have || named) ? 4 : 2;               // I4: the midi LFO's four choices ride after I2's pair only when one is made: a sound that never chose keeps I2's fifty integers; I6: both pairs stand before the tag 98
-                for (int i = 0; i < CHAIN_INTS_V2 + extra; ++i) {              // I2: after the 48 integers the tag 96 and the LFO's effect wagon (0 the lamp's, 1 to 4 a knob's); an older image reads the first 48
-                    STOCK_JSON_FROM_INT(&item, i < CHAIN_INTS_V2 ? values[i] : tail[i - CHAIN_INTS_V2]);
-                    STOCK_JSON_PUSH(&chain, &item);
-                    STOCK_JSON_DTOR(&item);
-                }
-                for (int i = 0; have && i < 1 + LFO4_INTS; ++i) {              // I6: the tag 98 and the LFO unit's integers; an older image reads what stands before them
-                    STOCK_JSON_FROM_INT(&item, i == 0 ? (int)LFO4_TAG : more[i - 1]);
-                    STOCK_JSON_PUSH(&chain, &item);
-                    STOCK_JSON_DTOR(&item);
-                }
-                if (named) {                                                   // R5: the tag 99 and the names
-                    int ints[RACK_INTS];
-                    names_tail(names, ints);
-                    for (int i = 0; i < RACK_INTS; ++i) {
-                        STOCK_JSON_FROM_INT(&item, ints[i]);
-                        STOCK_JSON_PUSH(&chain, &item);
-                        STOCK_JSON_DTOR(&item);
-                    }
-                    static int kept_ints[KEPT_INTS_MOST];                      // 19: the tag 100 and the kept texts, behind the names (none: nothing)
-                    int kn = kept_tail(h, sl, kept_ints);
-                    for (int i = 0; i < kn; ++i) {
-                        STOCK_JSON_FROM_INT(&item, kept_ints[i]);
-                        STOCK_JSON_PUSH(&chain, &item);
-                        STOCK_JSON_DTOR(&item);
-                    }
-                }
+            int n = chain_element(h, sl, ints);
+            for (int i = 0; i < n; ++i) {
+                STOCK_JSON_FROM_INT(&item, ints[i]);
+                STOCK_JSON_PUSH(&chain, &item);
+                STOCK_JSON_DTOR(&item);
             }
             STOCK_JSON_PUSH(&root, &chain);
             STOCK_JSON_DTOR(&chain);
@@ -3352,20 +3420,7 @@ static void save_file() {
     STOCK_JSON_PUSH(&root, &list);
     STOCK_JSON_DTOR(&list);
     {                                                                        // 20: the eighteenth element, the master's (load_file)
-        static int ints[2 + CHAIN_INTS_V2 + RACK_INTS + KEPT_INTS_MOST];   // 20: the kept texts' tail too (the frame's alone, as save_file)
-        int n = 0;
-        ints[n++] = MASTER_FILE_TAG;
-        ints[n++] = 1;
-        if (known[CI(MASTER_HOST, 0)]) {
-            chain_values(MASTER_HOST, 0, ints + n, 0);
-            n += CHAIN_INTS_V2;
-            char names[WAGONS][RACK_NAME];
-            if (chain_names(MASTER_HOST, 0, names, 0)) {
-                names_tail(names, ints + n);
-                n += RACK_INTS;
-                n += kept_tail(MASTER_HOST, 0, ints + n);                     // 20: the tag 100 and the kept texts, as a sound's (none: nothing)
-            }
-        }
+        int n = master_element(ints);
         Json mine;
         STOCK_JSON_CTOR(&mine, 0);
         for (int i = 0; i < n; ++i) {
@@ -3378,11 +3433,172 @@ static void save_file() {
     }
     u32 path[12];
     for (int i = 0; i < 12; ++i) path[i] = 0;
-    STOCK_STRING_CTOR(path, FILE_PATH);
+    STOCK_STRING_CTOR(path, file_path);
     STOCK_JSON_WRITE_FILE(path, &root);
     STOCK_JSON_DTOR(&root);
+}
+
+// 22: the file as the pack's own text. The firmware's writer took 6 to 9 million instructions for the 1,000 or so
+// integers of the file, 20 to 35 ms of one frame on a unit at every save: the frame call's peaks while sounds are
+// browsed or knobs turned. The text is the same bytes the firmware writes (compact, the integers in decimal, null for a
+// chain not known, a newline at the end: the check build below compares the two at every save), made in the pack's own
+// buffer, and written as the base's op1f_write writes its files: a spare file in tmp/, renamed over the file. A text
+// whose 32-bit sum (FNV-1a) and length match what the file holds is not written at all (the sum and length are kept
+// from the last write, or read from the file once).
+typedef int (*OpenFn)(const char* path, const char* mode);                   // 0x8fcba988: a handle, -1 when it cannot be opened
+typedef int (*ReadFn)(void* buffer, u32 size, u32 count, int handle);        // 0x8fcba954: the count read
+typedef int (*WriteFn)(const void* data, u32 size, u32 count, int handle);   // 0x8fcba8c0: the count written
+typedef void (*CloseFn)(int handle);                                         // 0x8fcba8ac
+typedef int (*RenameFn)(const char* from, const char* to);                   // 0x8c051f88: 1 when it was made
+#define STOCK_OPEN ((OpenFn)0x8fcba988u)
+#define STOCK_READ ((ReadFn)0x8fcba954u)
+#define STOCK_WRITE ((WriteFn)0x8fcba8c0u)
+#define STOCK_CLOSE ((CloseFn)0x8fcba8acu)
+#define STOCK_RENAME ((RenameFn)0x8c051f88u)
+static const char SAVE_SPARE[] = "tmp/fxtrain_op1f.part";                    // the spare file (the base's are tmp/op1f_NN.part and tmp/op1f_base.part)
+static const char SAVE_WRITE_MODE[] = "w+b", SAVE_READ_MODE[] = "rb";        // the texts the base opens its files with
+enum { SAVE_TEXT_ROOM = 48 * 1024, INT_TEXT_MOST = 12 };                     // the longest file: 16 chains of ELEMENT_INTS_MOST, the master's, 12 characters an integer at most, brackets
+static_assert((1 + INSTRUMENTS * SLOTS * (ELEMENT_INTS_MOST + 1) + 5 + MASTER_ELEMENT_INTS + 1) * INT_TEXT_MOST + 8 <= SAVE_TEXT_ROOM, "the text's room holds the longest file");
+static char* save_text;                                                      // SAVE_TEXT_ROOM bytes of heap 0, taken at the first save; 0 before or refused
+static int save_text_refused, save_known;                                    // save_known: save_length and save_sum are what the file holds
+static u32 save_length, save_sum;
+static struct { u32 texts, same, firmware, failures, cycles_most, bytes; } sv;
+
+static u32 text_sum(const char* t, u32 n) {                                  // FNV-1a over the bytes
+    u32 h = 2166136261u;
+    for (u32 i = 0; i < n; ++i) { h ^= (u8)t[i]; h *= 16777619u; }
+    return h;
+}
+
+static char* put_int(char* p, int v) {                                       // decimal, by subtraction: nothing is divided
+    u32 u = (u32)v;
+    if (v < 0) { *p++ = '-'; u = 0u - u; }
+    static const u32 TENS[9] = { 1000000000u, 100000000u, 10000000u, 1000000u, 100000u, 10000u, 1000u, 100u, 10u };
+    int started = 0;
+    for (int i = 0; i < 9; ++i) {
+        u32 t = TENS[i];
+        int d = 0;
+        while (u >= t) { u -= t; ++d; }
+        if (d || started) { *p++ = (char)('0' + d); started = 1; }
+    }
+    *p++ = (char)('0' + u);
+    return p;
+}
+
+static char* put_array(char* p, const int* ints, int n) {                    // n < 0: null
+    if (n < 0) { *p++ = 'n'; *p++ = 'u'; *p++ = 'l'; *p++ = 'l'; return p; }
+    *p++ = '[';
+    for (int i = 0; i < n; ++i) { if (i) *p++ = ','; p = put_int(p, ints[i]); }
+    *p++ = ']';
+    return p;
+}
+
+// The whole file's text into save_text; its length, or 0 when it cannot be made here (the H5 presets kept: the
+// firmware's writer writes them back as they were read).
+static u32 file_text() {
+    if (keep_h5_presets) return 0;
+    char* p = save_text;
+    static int ints[ELEMENT_INTS_MOST > MASTER_ELEMENT_INTS ? ELEMENT_INTS_MOST : MASTER_ELEMENT_INTS];   // the frame's alone
+    *p++ = '[';
+    p = put_int(p, ROOT_TAG_V3);
+    for (int h = 0; h < INSTRUMENTS; ++h)
+        for (u32 sl = 0; sl < SLOTS; ++sl) { *p++ = ','; p = put_array(p, ints, chain_element(h, sl, ints)); }
+    *p++ = ','; p = put_array(p, ints, -1);                                  // the seventeenth element: null (an empty value)
+    *p++ = ','; p = put_array(p, ints, master_element(ints));                // the eighteenth, the master's
+    *p++ = ']';
+    *p++ = '\n';
+    return (u32)(p - save_text);
+}
+
+// What the file holds now, read once (its sum and length), for the first save to compare with.
+static void save_learn() {
+    save_known = 1;
+    save_length = 0xffffffffu;                                               // matches no text: an unread file is written
+    int size = STOCK_FILE_SIZE(FILE_PATH);
+    if (size <= 0 || size > (int)SAVE_TEXT_ROOM) return;
+    int handle = STOCK_OPEN(FILE_PATH, SAVE_READ_MODE);
+    if (handle < 0) return;
+    int got = STOCK_READ(save_text, 1, (u32)size, handle);
+    STOCK_CLOSE(handle);
+    if (got != size) return;
+    save_length = (u32)size;
+    save_sum = text_sum(save_text, (u32)size);
+}
+
+// 1 when the text was written, or when its sum and length matched what the file holds; 0 to leave it to the
+// firmware's writer.
+static int save_file_text() {
+    if (save_text == 0 && !save_text_refused) {
+        save_text = (char*)STOCK_HEAP_MALLOC(REGION_HEAP, SAVE_TEXT_ROOM);
+        if (save_text == 0) {
+            save_text_refused = 1;
+            STOCK_LOG(2, LOG_FILE, 66, "chain file: heap %d refused %u bytes for the file's text: the firmware's writer writes it, as before 22", (int)REGION_HEAP, (u32)SAVE_TEXT_ROOM);
+        }
+    }
+    if (save_text == 0) return 0;
+    if (!save_known) save_learn();
+    u32 n = file_text();
+    if (n == 0) return 0;
+    u32 sum = text_sum(save_text, n);
+    if (n == save_length && sum == save_sum) { ++sv.same; return 1; }
+    int handle = STOCK_OPEN(SAVE_SPARE, SAVE_WRITE_MODE);
+    if (handle < 0) { ++sv.failures; return 0; }
+    int done = STOCK_WRITE(save_text, 1, n, handle);
+    STOCK_CLOSE(handle);
+    int renamed = done == (int)n ? STOCK_RENAME(SAVE_SPARE, FILE_PATH) : 0;
+    int size = renamed ? STOCK_FILE_SIZE(FILE_PATH) : -1;
+    if (size != (int)n) {
+        ++sv.failures;
+        save_known = 0;                                                      // read again at the next save
+        if (sv.failures <= 4u) STOCK_LOG(1, LOG_FILE, 67, "chain file: the text of %u bytes did not land (written %d, renamed %d, size %d): the firmware's writer writes it", n, done, renamed, size);
+        return 0;
+    }
+    save_length = n;
+    save_sum = sum;
+    sv.bytes = n;
+    ++sv.texts;
+    return 1;
+}
+
+#ifdef FX_TRAIN_SAVE_CHECK
+// A check build only (never shipped): every save also writes the firmware's document to user/op1f.chk and compares the
+// two files byte for byte, with a line for each save.
+static const char CHECK_PATH[] = "user/op1f.chk";                            // 13 characters: inside the string object, as FILE_PATH
+static char* check_text;
+static u32 check_saves, check_differ;
+static void save_check() {
+    if (save_text == 0) return;
+    u32 n = file_text();
+    if (n == 0) return;
+    save_file_json(CHECK_PATH);
+    if (check_text == 0) check_text = (char*)STOCK_HEAP_MALLOC(REGION_HEAP, SAVE_TEXT_ROOM);
+    if (check_text == 0) return;
+    int size = STOCK_FILE_SIZE(CHECK_PATH), got = -1;
+    int handle = size > 0 && size <= (int)SAVE_TEXT_ROOM ? STOCK_OPEN(CHECK_PATH, SAVE_READ_MODE) : -1;
+    if (handle >= 0) { got = STOCK_READ(check_text, 1, (u32)size, handle); STOCK_CLOSE(handle); }
+    int at = -1;
+    if (got != (int)n) at = 0;
+    else for (u32 i = 0; i < n; ++i) if (check_text[i] != save_text[i]) { at = (int)i; break; }
+    ++check_saves;
+    if (at >= 0) ++check_differ;
+    STOCK_LOG(3, LOG_FILE, 69, "chain check: save %u: the text %u bytes, the firmware's %d bytes: %s at %d; %u of %u differ", check_saves, n, got, at < 0 ? "the same" : "DIFFER", at, check_differ, check_saves);
+}
+#endif
+
+static void save_file() {
+    u32 t0 = cycles();
+    if (!save_file_text()) {                                                 // 22: the pack's own text, else the firmware's writer as in 21
+        save_file_json(FILE_PATH);
+        save_known = 0;                                                      // what the firmware wrote is read at the next save
+        ++sv.firmware;
+    }
+    u32 took = cycles() - t0;
+    if (took > sv.cycles_most) sv.cycles_most = took;
+#ifdef FX_TRAIN_SAVE_CHECK
+    save_check();
+#endif
     ++st.saves;
-    if (&op1f_lfo_file_chain_saved) op1f_lfo_file_chain_saved();             // R4c: the file is written: lfo's own file follows it, in this frame
+    if (&op1f_lfo_file_chain_saved) op1f_lfo_file_chain_saved();             // R4c: the file is written: lfo's own file follows it, in this frame (22: also when the file's sum and length matched and nothing was written, as every save told it before)
 }
 
 static void save_pending() {
@@ -4999,6 +5215,9 @@ static void print_lines(int why) {
     // H4b: the frame rate over the period, for the read-out (the hold no longer depends on it)
     STOCK_LOG(3, LOG_FILE, 13, "chain clock: %u frames in %u ms, %u.%u a second; the hold %d ms, the clean window %d ms; %u documents written, %u param follows (%u within 2 s of a write)",
               clock_frames, clock_ms, rate_whole, rate10 - rate_whole * 10u, (int)HOLD_MS, (int)CLEAN_MS, st.doc_writes, st.param_follows, st.early_follows);
+    if (st.saves)                                                  // 22: how the saves went
+        STOCK_LOG(3, LOG_FILE, 68, "chain file: %u saves: %u written as text (the last %u bytes), %u held the text already, %u by the firmware's writer, %u failed; the longest %u cycles",
+                  st.saves, sv.texts, sv.bytes, sv.same, sv.firmware, sv.failures, sv.cycles_most);
     if (st.quiet.silent_before)                                    // Q1: how long the lines were held back, and what brought them out
         STOCK_LOG(3, LOG_FILE, 35, "chain quiet: these lines after %u periods without (%s); %u periods printed and %u not since the start",
                   st.quiet.silent_before, quiet_why(why), st.quiet.spoken, st.quiet.skipped);
@@ -5146,7 +5365,7 @@ extern "C" void op1f_chain_frame(u16* fb) {
     st.last_cycles = now;
     for (int h = 0; h < HOSTS; ++h)
         for (u32 s = 0; s < (h == MASTER_HOST ? 1u : (u32)SLOTS); ++s) if (!initialised[CI(h, s)]) init_slot(h, s);
-    order_build();                                                 // R6b (M1): the picker's order, after the base's list is read
+    order_fazer = RD8(FAZER_SHOWN) ? 1u : 0u;                      // 21: what the picker's order needs of the frame, read where R6b made its table (order_build)
     if (master_ride_began && initialised[CI(MASTER_HOST, 0)]) {    // 20: the master put on the train: its first wagon is the effect under the layer
         master_ride_began = 0;
         reconcile(MASTER_HOST, 0, "the ride began");
