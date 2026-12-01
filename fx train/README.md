@@ -91,6 +91,18 @@ A sound that was on train plays the effect that was under the lamp, as it was sa
 
 fx train 24 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.33, and the start screen then shows `1.7.3 - open-field 0.33`.
 
+## Version 25
+
+New in 25:
+
+- **A pack's effect shows its own picture on its wagon.** Up to 23 a wagon carrying another pack's effect was drawn as the unit's effect that one stands on: boost looked like punch, gate like nitro. An effect pack can now bring a picture of its own for the wagon (open-field's docs, level 8, "Your own wagon picture"), and the train draws it in place of the borrowed one. It rides with the wagon when you move it, sways a little on the line, and goes dim grey on the siding like the others. An effect whose pack brings no picture looks as it did, and so does every effect of the unit's own.
+
+It needs the same open-field releases as 23, and your sounds and saved trains stay as they are. The picture is part of the effect's pack: with an older file of that pack, the wagon looks as it did in 23.
+
+The picture code has run on my unit as my own fx train 24 build; merged onto your 24 (auto gain) as 25 it was built and checked in the emulator only. It ran in an emulator of the unit (OS 1.7.3, base.pack 51, with the wagons pack, whose boost, freeze, gate, juneaux, rotary and tape bring pictures): each of the six drawn on a wagon; a wagon moved with shift + turn, and uncoupled; the card after a turn over the last wagon; the saved trains' list over the page and gone again; gate's own page from a tap, and T3 back. A wagon carrying beignet, which brings no picture, and the unit's own effects were drawn as 23 draws them. Not tried: the master's train, a drum sound, the base's own page that asks to confirm something lying over the train, and anything by ear.
+
+To go back, copy fx train 24 over it: [its file is at commit `33f4e77`](https://github.com/LaP0573/open-field-packs/raw/33f4e77/fx%20train.pack). Version 24 reads 25's sounds and saved trains as its own.
+
 ## Version 24
 
 New in 24: an auto gain on each train.
