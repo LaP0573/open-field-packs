@@ -1,4 +1,8 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// Step R31 (lfo 13): lfo's copy makes each of its two documents only at the first frame it is wanted (the list when
+// the LFO presets' list first opens, the save screen when it is first shown), no longer both at its first frame, and
+// its op1f_presets_available answers 1 until a document could not be made. fx train's copy compiles as before.
+//
 // Step R2: the presets' list and save screens, in the packs that show them. A sibling of Build H's presets unit,
 // which stays as it was (the base packs 17 to 19 hold it): every function that dresses the two is that unit's,
 // instruction for instruction. What changes is where their documents come from: made at the pack's first frame call
@@ -88,7 +92,13 @@ extern "C" const Op1fCard op1f_card_fx_train OP1F_NAMED("op1f_card_fx_train");
 
 #ifdef OP1F_R2_LFO_COPY
 extern "C" void op1f_lfo12_presets_view(Op1fPresetsView* out) OP1F_NAMED("op1f_lfo12_presets_view");   // R15: the LFO presets' list and save state (build_r2_lfopresets.cpp)
+extern "C" int op1f_lfo12_presets_screen() OP1F_NAMED("op1f_lfo12_presets_screen");               // R31: the save screen's id, the list's, or 0 (build_r2_lfopresets.cpp)
+extern "C" int op1f_lfopresets_key_down(int key, int shifted) OP1F_NAMED("op1f_lfopresets_key_down");   // R31: shift + T4 (9) leaves the list and the save screen
+#define LIST_MADE list_built                                                // R31: each document made when first wanted
+#define SAVE_MADE save_built
 #else
+#define LIST_MADE 1
+#define SAVE_MADE 1
 extern "C" void __attribute__((weak)) op1f_lfopresets_view(Op1fPresetsView* out) OP1F_NAMED("op1f_lfopresets_view");   // the LFO presets (I8): their list and save state, in the same view
 // J5h: the LFOs stand without the pack `fx train`, and the chain unit's view is optional here: with that unit away
 // the two documents show the LFO presets alone, and where neither unit is there nothing is made.
@@ -251,6 +261,26 @@ static void build_save() {
     save_built = 1;
 }
 
+#ifdef OP1F_R2_LFO_COPY
+// R31 (lfo 13): the document of the screen the presets unit wants (LIST_ID, SAVE_ID), made at the first frame it is
+// wanted. One that cannot be made turns the presets off as lfo 12's start did (op1f_presets_available answers 0, so
+// T4 held opens nothing), and the list or save screen that wanted it is left as shift + T4 leaves it, so that no key
+// goes to a screen that is not there.
+static void build_wanted(int id) {
+    if (screens_failed) return;
+    int list = id == (int)LIST_ID && !list_built, save = id == (int)SAVE_ID && !save_built;
+    if (!list && !save) return;
+    if (list) build_list();
+    if (save) build_save();
+    if ((list && !list_built) || (save && !save_built)) {
+        screens_failed = 1;
+        op1f_lfopresets_key_down(9, 1);
+        return;
+    }
+    STOCK_LOG(3, LOG_FILE, 6, "presets art: '%s' made its %s document when first wanted, %u labels, %u of %u nodes found so far",
+              OWN_CARD.name, list ? "list's" : "save screen's", labels_made, nodes_found, nodes_wanted);
+}
+#else
 static void build_screens() {
     if ((list_built && save_built) || screens_failed) return;
     build_list();
@@ -259,6 +289,7 @@ static void build_screens() {
     STOCK_LOG(3, LOG_FILE, 2, "presets art: the list's and the save screen's documents made from '%s''s pictures (%s, %s), %u labels, %u of %u nodes found",
               OWN_CARD.name, list_built ? "list ok" : "list off", save_built ? "save ok" : "save off", labels_made, nodes_found, nodes_wanted);
 }
+#endif
 
 // H6d/H6f: a cell's letter centred in its 14-pixel cell by the label's own origin (as seen on the unit after H6b,
 // H6c and H6e: an i and a 1 stood at the left). When a cell's letter changes, the glyph is laid out from the cell's
@@ -381,10 +412,15 @@ static void dress_save(const Op1fPresetsView& v) {
 
 // ---------------------------------------------------------------- the frame, the documents
 
-// The two documents are made (R15: in lfo's copy its own, with fx train or without).
+// The two documents are made (R15: in lfo's copy its own, with fx train or without). R31: in lfo's copy, they can
+// be: each is made when first wanted, and this answers 0 only once one could not be made.
 extern "C" int op1f_presets_available() OP1F_NAMED("op1f_presets_available");
 extern "C" int op1f_presets_available() {
+#ifdef OP1F_R2_LFO_COPY
+    return !screens_failed;
+#else
     return list_built && save_built;
+#endif
 }
 
 #ifndef OP1F_R2_LFO_COPY
@@ -401,10 +437,10 @@ extern "C" void* op1f_lfo_presets_document(int id) {
 #else
 extern "C" void* op1f_fx_presets_document(int id) OP1F_NAMED("op1f_fx_presets_document");
 extern "C" void* op1f_fx_presets_document(int id) {
-#endif
     if (!list_built || !save_built) return 0;
-    if (id == (int)LIST_ID) return (void*)list_object[1];
-    if (id == (int)SAVE_ID) return (void*)save_object[1];
+#endif
+    if (id == (int)LIST_ID && LIST_MADE) return (void*)list_object[1];          // R31: in lfo's copy each once it is made
+    if (id == (int)SAVE_ID && SAVE_MADE) return (void*)save_object[1];
     return 0;
 }
 
@@ -413,8 +449,13 @@ extern "C" void op1f_presets_frame() {
 #ifndef OP1F_R2_LFO_COPY
     if (&op1f_presets_view == 0 && &op1f_lfopresets_view == 0) return;   // J5h: neither the train's presets nor the LFOs': nothing is made, nothing is said
 #endif
+#ifdef OP1F_R2_LFO_COPY
+    build_wanted(op1f_lfo12_presets_screen());                          // R31: the document wanted, made at its first frame
+    if (!list_built && !save_built) return;
+#else
     build_screens();
     if (!list_built || !save_built) return;
+#endif
     int mode = (int)RD32(MODE_GUI);
     int host = (mode == 0 || mode == 1) ? mode : -1;
 #ifndef OP1F_R2_LFO_COPY
@@ -431,13 +472,13 @@ extern "C" void op1f_presets_frame() {
         if (&op1f_presets_view != 0) op1f_presets_view(host, &v);
         if (host == 0 && !v.open && v.save_state == OP1F_SAVE_NONE && &op1f_lfopresets_view != 0) op1f_lfopresets_view(&v);   // I8: the LFO presets show on the same two screens (no id is free below the power popup's): while the effect presets show nothing, the LFO library's view is dressed
 #endif
-        if (v.open) {
+        if (v.open && LIST_MADE) {
             dress_list(v);
             ++frames_shown;
             ++frames_period;
             last_open_host = host;
         }
-        if (v.save_state != OP1F_SAVE_NONE && v.save_host == host) {
+        if (v.save_state != OP1F_SAVE_NONE && v.save_host == host && SAVE_MADE) {
             dress_save(v);
             ++save_frames;
         }
