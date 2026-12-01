@@ -2493,7 +2493,8 @@ extern "C" int op1f_train_take_page() {
 // and each word the page changed put on the wagon as a turn's is (apply_params: the run's words and the LFOs' copy,
 // the file's save). Answers the base's answer (bits 0 to 3 the words changed, OP1F_HOSTED_PAGE_UP while the page is
 // on the screen, or less than 0), or OP1F_NOT_HERE where the place is not the one on the screen or does not ride
-// "train", or the wagon no longer carries a pack's effect whose pack is here (the page then ends). 20: `place` may be
+// "train", or the wagon no longer carries a pack's effect whose pack is here (the page then ends); 21: OP1F_NOT_NOW,
+// the base not asked, while the wagon's pick has not landed (ask again at the next frame). 20: `place` may be
 // the master's (MASTER_PLACE, its wagons at the `which` 4 to 7), which the input unit asks only on the mixer.
 extern "C" int op1f_train_hosted(int place, int knob) asm("op1f_train_hosted");
 extern "C" int op1f_train_hosted(int place, int knob) {
@@ -2506,6 +2507,12 @@ extern "C" int op1f_train_hosted(int place, int knob) {
     Wagon* w = &wagons[CI(host, slot)][knob];
     const Op1fRackEntry* e = knob == mirror[CI(host, slot)] || w->type < 0 ? 0 : rack_find(rack_name[CI(host, slot)][knob]);
     if (e == 0) return OP1F_NOT_HERE;
+    // 21: a pick not landed yet (a tap straight after a turn): the frame builds the wagon's Live at the knob's rest and
+    // rack_frame makes its effect ready over the frames after, and until then the base holds no ready instance of it
+    // at the `which`. OP1F_NOT_NOW, the base not asked: the input unit asks again at the next frame. A wagon the base
+    // refused (rk.no_room) is asked, and the base's answer ends the wish.
+    const Live* l = &live[host][knob];
+    if (!name_same(l->rack_name, rack_name[CI(host, slot)][knob]) || (l->rack == (u32)RACK_SILENT && !rk.no_room[host][knob])) return OP1F_NOT_NOW;
     int words[RACK_WORDS];
     for (int i = 0; i < RACK_WORDS; ++i) words[i] = (int)w->params[i];
     int answer = op1f_rack_page(&op1f_card_fx_train, (u32)TRAIN_ASK, rack_which(host, knob), words);   // 20: the `which` of [A]'s places

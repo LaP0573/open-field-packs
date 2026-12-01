@@ -88,7 +88,19 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 
 A sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. Your saved trains stay on the disk.
 
-fx train 22 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.31, and the start screen then shows `1.7.3 - open-field 0.31`.
+fx train 23 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.32, and the start screen then shows `1.7.3 - open-field 0.32`.
+
+## Version 23
+
+New in 23, from hooligan333's pull request [27](https://github.com/LaP0573/open-field-packs/pull/27):
+
+- **A quick tap right after a turn opens the page.** Turn a wagon's knob onto another pack's effect and tap that knob straight away, and up to 22 nothing happened: the tap came before the new effect had settled on the wagon, so it was dropped and you had to tap again. Now the tap waits for the effect to settle, a second or two at most, then opens its page. Leave the train page or open your saved trains in that moment and nothing opens. A tap on a wagon you haven't just turned works as before.
+
+It needs the same open-field releases as 22, and your sounds and saved trains stay as they are.
+
+Version 23 has run on a unit, on open-field 0.32 with 19 packs. On a synth sound with the train on, a wagon turned from TERMINAL onto VEFFBOD (another pack's effect) and tapped 32 ms after the turn: the effect settled on the wagon about 160 ms after the tap, and its own page opened then. The same turn and tap with T1 pressed straight after: nothing opened, and the effect still settled on the wagon. A tap on a wagon at rest opened its page at once. On a sound with no room left for VEFFBOD, the turn left the wagon where it was and the tap opened the unit's own page of that wagon's effect, as before. No faults in the unit's log. I haven't played 23 by ear.
+
+To go back, copy fx train 22 over it: [its file is at commit `a23a35c`](https://github.com/LaP0573/open-field-packs/raw/a23a35c6d3bbc70170ae099fdc12208c2e35d02f/fx%20train.pack). Version 22 reads 23's sounds and saved trains as its own.
 
 ## Version 22
 

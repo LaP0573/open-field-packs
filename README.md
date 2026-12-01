@@ -49,6 +49,8 @@ Saving the trains' file as text in `fx train` 22 is from [pull request 19](https
 
 The faster start of `fx train` 22 (its page's parts found in one walk) is from [pull request 20](https://github.com/LaP0573/open-field-packs/pull/20), by [atticusmas](https://github.com/atticusmas).
 
+Opening the effect's page with a tap right after a turn, in `fx train` 23, is from [pull request 27](https://github.com/LaP0573/open-field-packs/pull/27), by [hooligan333](https://github.com/hooligan333).
+
 ## For developers
 
 The sources of every pack but maestro are here: maestro is shared as its file only. [BUILDING.md](BUILDING.md) says how to build them, change them and send a change.
