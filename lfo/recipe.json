@@ -1,7 +1,7 @@
 {
   "about": "Four LFOs on a synth or drum sound, as the row UFO in the sound's own list of LFOs, their page and their presets as files. Needs the base (base.pack) and nothing else. With the effect train there, an LFO can turn any wagon; without it, the sound's one effect.",
   "name": "lfo",
-  "version": 12,
+  "version": 13,
   "interface": 3,
   "build": "build_r15_lfo",
   "sources": [

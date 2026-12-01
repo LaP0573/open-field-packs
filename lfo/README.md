@@ -53,6 +53,22 @@ T4 is stock again. A sound that was on ufo plays the LFO under the searchlight, 
 
 open-field 0.19 or later for drum sounds. On 0.17 and 0.18 it works on synth sounds only, and older releases leave it out (the start screen counts it as left out). The start screen shows the release: `1.7.3 - open-field 0.19`.
 
+## Version 13
+
+New in 13: lfo leaves more of the unit's working memory free.
+
+lfo carries three pictures: the UFO page, the list of saved sets and the save screen. Up to 12 all three were loaded at the start, so they held their share of the unit's working memory from power-on, whether you opened them or not. 13 loads each one the first time you open its page and keeps it until the next start, and a unit that never opens them never loads them. On my unit that left about 1.5 MB more free after a start. With many packs the unit can run short of that memory: since open-field 0.32 the base tops it up instead of the unit stopping, and 13 gives it more room to begin with.
+
+The first time you open the UFO page after a start, a blank page named ufo can show for a frame while the picture loads. Everything else looks and works as in 12.
+
+It needs the same open-field releases as 12, and your sounds and saved sets stay as they are.
+
+Version 13 has run on a unit with 14 packs, fx train 22 and a test build of open-field with the memory top-up that went into 0.32: after a start 8,605 KiB were free, against 7,127 KiB with 12 on the same unit. The UFO page and the saved sets list loaded their pictures the first time they were opened. No faults in the unit's log.
+
+On open-field 0.32 with fx train 23 I've run it in atticusmas's emulator, op1emu, not on a unit: the three pictures each loaded the first time their page opened, a synth and a drum sound went on ufo, a set was saved and loaded, and the synth came back on ufo after a restart. No faults in the log.
+
+To go back, copy lfo 12 over it: [its file is at commit `22c44da`](https://github.com/LaP0573/open-field-packs/raw/22c44dab04866ec1b7c69e4dc4b2827d95360843/lfo.pack). Version 12 reads 13's sounds and saved sets as its own.
+
 ## Version 12
 
 Version 12 has run on a unit, with fx train on it and without: a synth sound and a drum sound on ufo, the keys above, a save, another kind and back, a restart, and an lfo 11 sound coming back on ufo.

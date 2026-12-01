@@ -1,4 +1,8 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// Step R31 (lfo 13): lfo's copy makes the UFOs' document from its fxtrain.svg only at the first frame the UFO page is
+// wanted (op1f_lfo_ufo_frame), no longer at its first frame: a unit that never opens the page keeps the parsed tree
+// out of the firmware's heap. fx train's copy compiles as before. What follows holds but for when the document is made.
+//
 // Step R15 (lfo 12): lfo's copy (OP1F_R2_LFO_COPY) shows the UFOs as the page of its
 // LFO layer "ufo", with fx train or without: it makes the document from its own fxtrain.svg, gives it to the base once
 // with op1f_page_stand_in (ask 0), dresses it with the UFOs alone for the place build_r15_lfo_input.cpp names, and shows
@@ -1253,10 +1257,21 @@ static u32 presets_shows, presets_closes, presets_refused, presets_said[3], pres
 // Once a frame from lfo_frame: the document made once, given to the base as the page of the layer "ufo" (ask 0) until
 // it takes it, the UFO scene shown, and the UFOs dressed for the place op1f_lfo12_ufo_place names; with no place, or
 // another, the next dressing places the saucers where they stand. A line when frames were dressed in the period.
+// R31 (lfo 13): the document is made only at the first frame the UFO page is wanted: op1f_lfo12_ufo_place names a
+// place (the base says the page is up, T4 was just pressed on a riding sound, or its stock LFO page or the list of
+// LFO kinds is up, which T4 leaves for the UFOs), but not while screen 77 shows another pack's page (fx train's train
+// on T3). Until then no picture is parsed; lfo 12 made it at its first frame. Where the page comes before the
+// document, the base's blank page with the name "ufo" stands in for one frame (the stand-in takes effect at the next).
 extern "C" void op1f_lfo_ufo_frame(const Op1fFrame* now) OP1F_NAMED("op1f_lfo_ufo_frame");
 extern "C" void op1f_lfo_ufo_frame(const Op1fFrame* now) {
-    build_screen();
-    if (!screen_built) return;
+    int place = op1f_lfo12_ufo_place(now);
+    if (!screen_built) {
+        int other = now->screen == (u32)TRAIN_SCREEN_ID && now->page != 0 && now->page != &OWN_CARD;
+        if (place < 0 || other || screen_failed) return;
+        build_screen();
+        if (!screen_built) return;
+        STOCK_LOG(3, LOG_FILE, 10, "ufo page: the document made when first wanted, at frame %u (screen %u, place %d)", now->frame, now->screen, place);
+    }
     if (!stand_given) {
         stand_given = op1f_page_stand_in(&OWN_CARD, ASK_UFO, (void*)screen_object[1]);
         if (!stand_given) ++stand_refusals;
@@ -1267,7 +1282,6 @@ extern "C" void op1f_lfo_ufo_frame(const Op1fFrame* now) {
     }
     if (scene_is_ufo != 1) { show_scene(1); scene_is_ufo = 1; }
     lfo_mode = 1;
-    int place = op1f_lfo12_ufo_place(now);
     if (place >= 0) {
         if (place != dressed_place) ufo_seeded = 0;
         dressed_place = place;
