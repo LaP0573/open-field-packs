@@ -7,7 +7,8 @@
     "module/build_r1_card.h",
     "module/build_r4b_card.h",
     "module/build_r5_card.h",
-    "module/build_r6e_card.h"
+    "module/build_r6e_card.h",
+    "module/op1f_wagon_art.h"
   ],
   "packs": ["8 tracks", "fx train", "lfo", "sidechain"],
   "shared": "shared"
