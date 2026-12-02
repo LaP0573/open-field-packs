@@ -47,7 +47,7 @@ The knobs:
 
 ## Which effects
 
-All the unit's own effects except the vocoder (fazer only if you've unlocked it), plus every effect your other packs add (open-field 0.31 takes up to 128 of those in all, older releases 16). The same effect can sit on two wagons, on a sound and on the master. On the wagon under the lamp, other packs' effects are skipped: they can sit on the other three.
+All the unit's own effects except the vocoder (fazer only if you've unlocked it), plus every effect your other packs add (open-field 0.31 takes up to 128 of those in all, older releases 16), on any of the four wagons. The same effect can sit on two wagons, on a sound and on the master.
 
 The train has a processing budget. When you turn onto an effect that won't fit, the knob stops on it anyway:
 
@@ -89,7 +89,26 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 
 A sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. Your saved trains stay on the disk.
 
-fx train 24 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.33, and the start screen then shows `1.7.3 - open-field 0.33`.
+fx train 25 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.35, and the start screen then shows `1.7.3 - open-field 0.35`.
+
+## Version 25
+
+New in 25: other packs' effects on the wagon under the lamp too.
+
+Up to 24 that wagon skipped them, so an effect like footage or crush could only go on the other three. Now all four wagons offer them, on a sound and on the master.
+
+- Turn the wagon under the lamp onto another pack's effect and the sound stays on train.
+- Tap its knob, or press T3 on the train, for that pack's own page. T3 there brings you back.
+- It stays there over a restart, and in a sound or a saved train you load.
+- On the master, while another pack's effect is under the lamp, the mixer saves the master's own effect switched off. So without fx train the master plays with no effect there.
+
+And one fix, there since 17: turn the wagon under the lamp to NONE and back onto the effect it had, and it could come back uncoupled, silent until you held its knob. Now it comes back as it was.
+
+It needs the same open-field releases as 24, and your sounds and saved trains stay as they are.
+
+Version 25 has run on a unit with 29 packs, on open-field 0.35 plus a fix to the base that isn't released yet: it takes away a short flash of the unit's own effect page when the wagon under the lamp changes effect. On a synth sound on train, shiibe's footage on the wagon under the lamp played, T3 opened its page and brought me back, and it was still there after a restart. Turned to NONE and back, the wagon came back coupled. No faults in the unit's log. Not tried on a unit yet: a drum sound, and another pack's effect under the master's lamp. I haven't played 25 by ear.
+
+To go back, copy fx train 24 over it: [its file is at commit `33f4e77`](https://github.com/LaP0573/open-field-packs/raw/33f4e773f3a0ec25d65bc9cdbba229c512949863/fx%20train.pack). Version 24 reads 25's sounds and saved trains, with one difference: a sound with another pack's effect under the lamp plays that effect alone, as if you'd picked it in the sound's list, and its other wagons are kept but silent until it's back on train. On the master, 24 puts one of the unit's own effects under the lamp in its place: uncoupled if the mixer had saved, otherwise playing on the other pack's settings. Check that wagon after you go back.
 
 ## Version 24
 
