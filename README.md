@@ -51,6 +51,8 @@ The faster start of `fx train` 22 (its page's parts found in one walk) is from [
 
 Opening the effect's page with a tap right after a turn, in `fx train` 23, is from [pull request 27](https://github.com/LaP0573/open-field-packs/pull/27), by [hooligan333](https://github.com/hooligan333).
 
+The four names that let another pack read and set the maps of tracks 5 to 8, in `8 tracks` 14, are from [pull request 16](https://github.com/LaP0573/open-field-packs/pull/16), by [atticusmas](https://github.com/atticusmas).
+
 ## For developers
 
 The sources of every pack but maestro are here: maestro is shared as its file only. [BUILDING.md](BUILDING.md) says how to build them, change them and send a change.

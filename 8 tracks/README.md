@@ -31,6 +31,14 @@ One thing to watch: if you record on that tape without the pack, the firmware ma
 
 MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), importing a file onto `track_5.wav` to `track_8.wav` in disk mode, and the cassette and mini-disc tape styles with eight tracks.
 
+## Version 14
+
+Version 14 changes nothing you see or hear. It lets another pack work on tracks 5 to 8: a pack that rewrites a tape in place, like atticusmas's speedlock (not out yet), can now change 5 to 8 along with 1 to 4, through the four names in the next section. If none of your packs uses them, 14 does exactly what 13 did, and your tapes stay as they are.
+
+Version 14 has run on a unit, on open-field 0.33 with 28 packs. Picking, soloing and muting tracks 5 to 8, their levels in the mixer, a take on track 8 and its undo, and a restart all worked, with no fault in the unit's log, and the tape's tracks 5 to 8 came back as they were. No pack there called the four names; atticusmas ran them with speedlock on their own unit.
+
+To go back, copy 8 tracks 13 over it: [its file is at commit `9952736`](https://github.com/LaP0573/open-field-packs/raw/99527361725810383b410ae908679955861253ec/8%20tracks.pack).
+
 ## For other packs: tracks 5 to 8 through four names (version 14)
 
 Version 14 offers four names to every pack, so a pack that rewrites a tape in place (speedlock, which locks the tape's varispeed in) can take tracks 5 to 8 with tracks 1 to 4. Nothing of 8 tracks calls them: with no pack that asks for them, version 14 does what version 13 does. The interface stays 2: nothing that was there changed its meaning.
