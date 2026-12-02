@@ -1,4 +1,15 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// 2026-12-02: fx train 24 (R36): the autogain's card. While the chain unit's op1f_train_gain_view says the amount of the
+// place on the screen is being set (T3 held and a knob turned, and a second after the last such turn), the card after a
+// turn shows it in place of a wagon's: the card with no knob's colour (neither box nor knob of the four), the word fx
+// hidden and AUTO GAIN where it stands, the amount with a percent sign where the value's word stands ("75%"). The words
+// are texts of the picture's placeholders, in the unit's own letters: the amount in fxname_card, where it stands; AUTO
+// GAIN in two lines of dark grey on the card's light grey, in fxname_dim and fxname_d3 moved onto the card (the card's
+// own placeholders are its light grey: in a first build AUTO GAIN, in fxname_cards, was
+// invisible). Meanwhile a stand's grey name and the dark name of knob 3's wagon (parked, or its pack away) wait for
+// the card to go. The card covers the last wagon's label, as a wagon's card does. With the name away, or the amount not
+// being set, the page is fx train 23's. One line, the first time the card shows. The picture is fx train 23's.
+//
 // 2026-11-28: fx train 22 (pull request 18): a NONE label on every empty wagon. The picture held one label,
 // fxlabel_none_dim, which the dressing placed at each empty wagon in turn, so with two or more empty wagons only the
 // last was named. The picture now holds four copies of it (fxlabel_none_dim, _2, _3, _4: the same instructions, the
@@ -247,6 +258,10 @@ extern "C" void __attribute__((weak)) op1f_chain_racks(int host, Op1fChainRacks*
 struct Op1fTrainStand { int knob; const char* name; char why[32]; };
 extern "C" void __attribute__((weak)) op1f_train_stand(int host, Op1fTrainStand* out) OP1F_NAMED("op1f_train_stand");
 extern "C" int __attribute__((weak)) op1f_chain_screen_wanted(int host) OP1F_NAMED("op1f_chain_screen_wanted");
+// R36: the autogain's amount of a place's chain (the chain unit's): 0 to 100, or -1 for no such place; *showing 1 while
+// T3 is held and a knob has turned in this press, or within 1000 ms of the last such turn, else 0. The place as
+// op1f_train14_place's: 0 to 7 a synth slot, 8 + slot a drum slot, 16 the master. Away: never shown.
+extern "C" int __attribute__((weak)) op1f_train_gain_view(int place, int* showing) OP1F_NAMED("op1f_train_gain_view");
 // R2: what the presets unit of the same pack has made: the list's document for its id, the save screen's for its,
 // 0 for anything else and while they are not made (build_r2_presets.cpp). Named by copy.
 #ifdef OP1F_R2_LFO_COPY
@@ -375,6 +390,15 @@ struct NameLabel {
     int refused;                                  // the base would not make its text: not asked again
 };
 static NameLabel name_labels[NAME_LABELS];
+// R36: AUTO GAIN in two lines in the card's top strip, where the word fx stands (its middle at y 40: the
+// picture's card label at y 35, size 10), dark grey on the card's light grey (the card is LIT, #CDD0C2, as the card's own placeholders
+// are: their letters would not show there, nor would one line: "auto gain" is 89 pixels in these letters, the card 75).
+// AUTO in fxname_dim, GAIN in fxname_d3: both ten pixels tall in the palette's dark grey (#5B6670), their strokes at x
+// 35, y 78 to 88 (middle 83), moved by the translation names_apply gives every wagon's name: x to the card's middle
+// (440), y to the middles 32.5 and 47.5 (two lines of ten, five apart, about the word fx's middle).
+enum { GAIN_DX_Q = (440 - 35) * Q, GAIN_AUTO_DY_Q = -(50 * Q + Q / 2), GAIN_GAIN_DY_Q = -(35 * Q + Q / 2), GAIN_MOST = 100, GAIN_KNOB = 2 };
+static int gain_logged;                           // R36: the line of the autogain's first card written
+static int dressed_place = -1;                    // the place dressed at the last frame, -1 for none (R36: here, the dressing reads it)
 static int paint_host = -1;                       // the host the last dressing was the train's for, -1 for none (the UFOs, nothing dressed)
 static u32 paints, paint_frames;                  // texts set, frames that named a pack's effect, since the start
 
@@ -915,6 +939,35 @@ static void dress_card(int turn_knob, int turn_age, int value) {
     show(n_card, card);
 }
 
+// R36: the autogain's card: the card with no knob's colour, no value's word of the picture and the word fx hidden; its
+// two words are texts (dress). A wagon's card after it is a showing of its own.
+static void dress_gain_card() {
+    card_counted = 0;
+    for (int k = 0; k < WAGONS; ++k) {
+        show(n_cardbg[k], 0);
+        show(n_cardknob[k], 0);
+    }
+    for (int t = 0; t <= CARGOS; ++t) show(n_cardval[t], 0);
+    show(n_cardlabel, 0);
+    show(n_cardlabel_lfo, 0);
+    show(n_card, 1);
+}
+
+// R36: the amount as the card says it, "0%" to "100%" (no division: the module links no runtime).
+static void gain_text(char* out, int pct) {
+    int n = 0;
+    if (pct >= GAIN_MOST) {
+        out[n++] = '1'; out[n++] = '0'; out[n++] = '0';
+    } else {
+        int tens = 0;
+        while (pct >= 10) { pct -= 10; ++tens; }
+        if (tens) out[n++] = (char)('0' + tens);
+        out[n++] = (char)('0' + pct);
+    }
+    out[n++] = '%';
+    out[n] = 0;
+}
+
 // ---------------------------------------------------------------- I7: the LFO page, four UFOs
 //
 // The design since I6: the LFOs run side by side, so no train: four saucers, one per knob, the kind of LFO
@@ -1254,6 +1307,11 @@ static void names_hide() {
 
 static void dress(int host, const Op1fChainView& v, int running) {
     int shift = STOCK_SHIFT() != 0;
+    // R36: the autogain's amount being set for the place dressed (op1f_train_frame sets it first): its card in place of a
+    // wagon's
+    int gain_showing = 0;
+    int gain = !lfo_mode && &op1f_train_gain_view != 0 ? op1f_train_gain_view(dressed_place, &gain_showing) : -1;
+    int gain_up = gain >= 0 && gain_showing != 0;
     Op1fChainRacks racks;                                                          // R5: the packs' effects on the wagons
     for (int k = 0; k < WAGONS; ++k) { racks.name[k] = 0; racks.away[k] = 0; }
     racks.refused = 0;
@@ -1267,7 +1325,7 @@ static void dress(int host, const Op1fChainView& v, int running) {
     for (int i = 0; i < NAME_LABELS; ++i) name_labels[i].want = 0;
     // 20: the card after a turn, over the last wagon's label; for a pack's effect, in the size of its letters that holds
     // the name whole, or no card where neither does (the wagon's own label names it)
-    int card_up = v.turn_knob >= 0 && v.turn_knob < WAGONS && v.turn_age < CARD_FRAMES && v.turn_knob != stand.knob;   // [B]: none for a turn that stands
+    int card_up = !gain_up && v.turn_knob >= 0 && v.turn_knob < WAGONS && v.turn_age < CARD_FRAMES && v.turn_knob != stand.knob;   // [B]: none for a turn that stands; R36: none under the autogain's
     int card_name_at = -1;
     if (card_up && racks.name[v.turn_knob] != 0) {
         card_name_at = card_part(racks.name[v.turn_knob]);
@@ -1337,9 +1395,9 @@ static void dress(int host, const Op1fChainView& v, int running) {
         // the label: the knob's colour, its dark step on the siding (H3b), the refused effect's name in red during the flash
         // (R5: a pack's effect's name in its place, the label of the effect it stands on not shown; R6b: in the unit's
         // own letters, a placeholder's text moved as the label is)
-        if (p == WAGONS - 1 && card_up) {                                          // 20 [D]: the card covers the last wagon's label: hidden whole, never in part
+        if (p == WAGONS - 1 && (card_up || gain_up)) {                             // 20 [D]: the card covers the last wagon's label: hidden whole, never in part (R36: the autogain's too)
         } else if (k == stand.knob) {                                              // 20 [B]: the effect the turn stands on, in grey; why, under the rails
-            name_want(NAME_DIM_AT, stand.name, x, hop_q);
+            if (!gain_up) name_want(NAME_DIM_AT, stand.name, x, hop_q);           // R36: fxname_dim says AUTO on the autogain's card meanwhile
             name_want(NAME_WHY_AT, stand.why, x, 0);
         } else if (refused && racks.refused) {
             name_want(NAME_RED_AT, racks.refused, x, hop_q);
@@ -1347,7 +1405,8 @@ static void dress(int host, const Op1fChainView& v, int running) {
             place(n_label[v.refused_type][LABEL_RED], x, hop_q);
             shown_label[v.refused_type][LABEL_RED] = 1;
         } else if (rack) {
-            name_want((off || away) ? NAME_DARK_AT + k : k, rack, x, hop_q);
+            if (!(gain_up && (off || away) && k == GAIN_KNOB))                     // R36: fxname_d3 says GAIN on the autogain's card meanwhile
+                name_want((off || away) ? NAME_DARK_AT + k : k, rack, x, hop_q);
         } else if (has) {
             int colour = off ? LABEL_DARK0 + k : k;
             place(n_label[t][colour], x, hop_q);
@@ -1389,7 +1448,18 @@ static void dress(int host, const Op1fChainView& v, int running) {
     show(n_needle, !v.full);
     show(n_needlered, v.full);
     show(n_full, v.full);
-    if (!card_up) {
+    if (gain_up) {                                                                 // R36: AUTO GAIN over the amount, no knob's colour
+        char amount[8];
+        gain_text(amount, gain > GAIN_MOST ? (int)GAIN_MOST : gain);
+        dress_gain_card();
+        name_want(NAME_DIM_AT, "AUTO", GAIN_DX_Q, GAIN_AUTO_DY_Q);
+        name_want(NAME_DARK_AT + GAIN_KNOB, "GAIN", GAIN_DX_Q, GAIN_GAIN_DY_Q);
+        name_want(NAME_CARD_AT, amount, 0, 0);
+        if (!gain_logged) {
+            gain_logged = 1;
+            STOCK_LOG(3, LOG_FILE, 12, "train: the autogain's card shown, place %d at %s", dressed_place, amount);
+        }
+    } else if (!card_up) {
         dress_card(-1, 0x7fffffff, -1);                                            // 20: no card (none up, or a name it cannot hold)
     } else {
         int card_rack = card_name_at >= 0;                                         // R5: the card names a pack's effect over its word (19: in the size that holds it)
@@ -1593,7 +1663,6 @@ extern "C" int op1f_train14_up() OP1F_NAMED("op1f_train14_up");                 
 
 static int stand_given;                             // the base took the document as the page of the layer "train"
 static u32 stand_refusals, stand_lines;
-static int dressed_place = -1;                      // the place dressed at the last frame, -1 for none
 static void* presets_asked;                         // the presets' document shown over the train page, 0 for none
 static void* presets_refused_doc;                   // the document the base last refused, 0 once another is wanted
 static u32 presets_shows, presets_closes, presets_refused, presets_said[3], presets_countdown;

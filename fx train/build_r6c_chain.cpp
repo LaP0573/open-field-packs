@@ -1,4 +1,9 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// 2026-12-02: the pack `fx train` version 24 (step R36: an amount 0 to 100 % per train, set by
+// holding T3 on the train page and turning a knob): the train's autogain, its output brought toward the loudness of its
+// input. What changes in this unit is in the section "R36 (fx train 24): the train's autogain" (the audio thread, the
+// key, the files' gain tail, tag 102, and the presets' "gain"); a train at 0 runs and writes as fx train 23's.
+//
 // 2026-11-29: fx train 22 (atticusmas's fx train 21, carried onto the picker of our 21): the chain file saved as the pack's own text. Every save of user/op1f.json built the file as
 // the firmware's JSON document, one value for each of its integers, and had the firmware write it: 6 to 9 million
 // instructions in one frame call, 20 to 35 ms of a frame on a unit, at every save (a save follows every change of a
@@ -118,7 +123,7 @@
 //     the sound's own member behind the names' tail: the tag 100, then for each knob the text's length and its
 //     characters four an integer, the first in the low byte; only where a wagon has a text, so a file without one is
 //     as part 1 writes it. A preset's wagon: the member `kept`, the same integers from the length on. The room: the
-//     sound's own integers stay within OP1F_PATCH_INTS (kept_room); a text that would pass it is not kept (a line).
+//     sound's own integers stay within OP1F_PATCH_INTS (kept_room); a text that would pass it is not kept (a line); R36: the gain tail gives way to the texts.
 //     fx train 16, 17 and 18 read past the tag 100 (they read up to the names' tail) and past `kept`.
 //
 // What fx train 18's unit said follows and holds, but where these words say otherwise.
@@ -564,6 +569,7 @@ enum { PRESET_FORMAT = 1, JSON_OBJECT_KIND = 7, JSON_STRING_KIND = 4, JSON_BOOL_
 static const char KEY_FORMAT[] = "op1f_fx_preset", KEY_NAME[] = "name", KEY_ORDER[] = "order", KEY_WAGONS[] = "wagons", KEY_FX[] = "fx", KEY_ON[] = "on", KEY_PARAMS[] = "params";
 static const char KEY_RIDES[] = "rides";                                          // R5: a pack's effect's wagon: the unit's effect it stands on, behind the three
 static const char KEY_KEPT[] = "kept";                                            // 19: a pack's effect's wagon: its kept text as integers, the length first
+static const char KEY_GAIN[] = "gain";                                            // R36: the preset's autogain amount, at its top level, only above 0
 typedef int (*FileSizeFn)(const char* path);                                      // 0x8c051f9c: the file's size, -1 when it is not there
 typedef u32 (*FileMtimeFn)(const char* path);                                     // 0x8fcbc350: the file's modification time, 0 when it is not there
 typedef void (*JsonFromCstrFn)(void* json, const char* text);                     // 0x8c084430: the value becomes a string copied from the text (the kind 4)
@@ -773,6 +779,7 @@ static struct {                                                // H6: the preset
     int scanned;                                               // the folder was scanned once (the first file load)
     char rack[PRESETS][4][16];                                 // R5: per slot and knob, the pack's effect's name of a wagon whose type in `values` is 32 + the effect it stands on
     char kept[PRESETS][WAGONS][KEPT_ROOM];                     // 19: per slot and knob, the kept text of that pack's effect, "" for none
+    u8 gain[PRESETS];                                          // R36: per slot, the autogain's amount (the member "gain"), 0 for none
 } presets;
 static struct {                                                // H5: the list's state
     int open[HOSTS], cursor[HOSTS], first[HOSTS], editing[HOSTS], caret[HOSTS];
@@ -1575,6 +1582,192 @@ static void peak_of(int host, const int* bus) {                // H3: the bus's 
     if ((u32)peak > bus_peak[host]) bus_peak[host] = (u32)peak;
 }
 
+// ---------------------------------------------------------------- R36 (fx train 24): the train's autogain
+//
+// At the end of a train its output is brought toward the loudness of its input by an amount kept per chain, 0 to 100 %
+// in steps of 5 (0 at first: the audio path untouched, nothing measured, nothing multiplied). Set by holding T3 on
+// the train page and turning any knob (ag_turn).
+//
+// The files. In user/op1f.json's slot arrays, the master's element and the sound's
+// own member: the gain tail, the tag 102 (AG_TAG) then the amount, right behind the kept texts' tail when there is one,
+// else right behind the names' tail; only when the amount is above 0 (a names' tail of four empty names is then written
+// for a chain that has none), so a train at 0 writes fx train 23's integers. Read (gain_from_tail): a 102 there followed
+// by a multiple of 5 from 5 to 100 is the amount, anything else 0. Its two integers come out of the sound's room
+// after the kept texts (ag_tail_fit): when the texts leave no room for them, the amount gives way (a pack's effect's own
+// settings matter more), stays in memory, and a line says it was not saved. A preset: the member "gain" at its top level, only above 0;
+// its load sets the chain's amount, 0 when it has none. fx train 23 reads up to the kept texts' tail and past "gain".
+//
+// The bus is Q1.31 (the card's header: full scale -2^31 to 2^31 - 1). A level is the mean absolute value of the
+// block's 64 left and 64 right samples, each shifted down 8 bits before the sum, so the sum is the mean over two:
+// at most 2^30 (AG_FULL), no overflow. Two followers, the entry's and the exit's, with the same dynamics, one pole a
+// block (64 samples, 1.45 ms): up by 1/32 of the gap (46 ms), down by 1/2048 (2.97 s), so that a train whose
+// loudness builds within a note (a delay's repeats) is matched at what it builds to and the gain stays put through the
+// next notes (in a test: under 1 dB within a note after the first), while a louder effect picked
+// mid-play is matched within about 180 ms. The activity gate: a block whose entry's own level is under
+// AG_FLOOR (60.2 dB under full scale) moves nothing; one at the floor or above but more than 12 dB under the entry's
+// follower moves no gain and decays both followers by 1/1024 (1.49 s), the same factor, so their ratio and the gain
+// stay put and a player who goes on softer passes the gate again within about a second; the multiplier stays,
+// still applied. So silence, the tails after the notes and an effect's echoes never move the gain (a first
+// build let a delay's echoes pull the tail 8 dB down). While either follower is under AG_FLOOR the gain holds
+// too. Else the gap log2(entry) - log2(exit) (fixed-point log2 in 1/65536 of an
+// octave: the highest bit and a table), held to -24 .. +12 dB, times the amount (in 1/1024: no division by 100) is
+// the target; the gain moves to it by 1/32 + 1/64 a block going down (31 ms), by 1/512 going up (0.74 s); a table of
+// exp2 makes its multiplier (4096 for unity), ramped across the block from the
+// last block's, the output held to full scale. The amount back to 0 (or the ride ended) after a gain: one block more
+// ramps the last multiplier to unity (ag_fade), then nothing. No division, no long long, nothing of the firmware's,
+// nothing logged: counters for the frame's line (ag_line).
+enum { AG_STEP = 5, AG_MOST = 100, AG_SHOW_MS = 1000, AG_FULL = 1 << 30, AG_FLOOR = 1 << 20, AG_UNITY = 4096, AG_DETENTS_MOST = 20 };
+enum { AG_TAG = 102, AG_TAIL_INTS = 2 };                       // the files' gain tail: the tag, then the amount
+enum { AG_DOWN_MOST = -261247, AG_UP_MOST = 130624 };          // -24 dB and +12 dB in 1/65536 of an octave (dB / 6.0206 x 65536)
+static const int AG_LOG2[33] = {                               // log2(1 + i/32) x 65536
+    0, 2909, 5732, 8473, 11136, 13727, 16248, 18704, 21098, 23433, 25711, 27936, 30109, 32234, 34312, 36346, 38336,
+    40286, 42196, 44068, 45904, 47705, 49472, 51207, 52911, 54584, 56229, 57845, 59434, 60997, 62534, 64047, 65536 };
+static const int AG_EXP2[33] = {                               // 2^(i/32) x 16384
+    16384, 16743, 17109, 17484, 17867, 18258, 18658, 19066, 19484, 19911, 20347, 20792, 21247, 21713, 22188, 22674, 23170,
+    23678, 24196, 24726, 25268, 25821, 26386, 26964, 27554, 28158, 28774, 29405, 30048, 30706, 31379, 32066, 32768 };
+static u8 ag_amount[CHAINS];                                   // by CI(host, slot): 0 to 100, steps of 5 (the key thread writes, the audio thread reads)
+static struct {
+    int entry, exit;                                           // the followers: the mean |sample| over two (AG_FULL full scale)
+    int gain;                                                  // the applied gain, log2 in 1/65536 of an octave (0 unity)
+    int mult;                                                  // its multiplier in the last block, 1/4096
+    u32 chain;                                                 // the chain it follows (CI)
+    int on;                                                    // it ran on `chain` and was not reset since (else it starts anew: the followers at 0, the gain unity); the master's paused blocks keep it
+    int entered;                                               // the master: part 0 measured the entry this block
+    int active;                                                // this block passed the activity gate (ag_enter)
+} ag[HOSTS];
+static volatile u32 ag_blocks[HOSTS], ag_held[HOSTS], ag_active[HOSTS], ag_no_stage;   // the audio thread's counts, read and cleared by ag_line
+static u8 ag_unsaved[CHAINS];                                  // the chain's amount was left out of its last write (the room short): its line said
+static int ag_press_turned[HOSTS], ag_turn_seen[HOSTS], ag_turn_ms[HOSTS];   // the key thread's: a turn while T3 is down, when
+static int ag_hold_list[HOSTS];                                // the list open by this press's T3 hold, no key nor turn on it since (list_frame sets it)
+
+static int ag_level(const int* left, const int* right) {
+    u32 sum = 0;
+    for (int i = 0; i < BUS_SAMPLES; ++i) {
+        int l = left[i], r = right[i];
+        u32 a = l < 0 ? 0u - (u32)l : (u32)l;
+        u32 b = r < 0 ? 0u - (u32)r : (u32)r;
+        sum += (a >> 8) + (b >> 8);
+    }
+    return (int)sum;
+}
+
+static int ag_follow(int y, int x) {                           // x and y from 0 to AG_FULL; the answer too (the shifts of a negative gap round down: held at 0)
+    int d = x - y;
+    if (d > 0) return y + (d >> 5);
+    y += d >> 11;
+    return y < 0 ? 0 : y;
+}
+
+static int ag_log2(u32 x) {                                    // log2(x) x 65536, any x (0 answers 0)
+    if (x == 0) return 0;
+    int p = 0;
+    u32 t = x;
+    if (t >> 16) { t >>= 16; p += 16; }
+    if (t >> 8) { t >>= 8; p += 8; }
+    if (t >> 4) { t >>= 4; p += 4; }
+    if (t >> 2) { t >>= 2; p += 2; }
+    if (t >> 1) p += 1;
+    u32 m = (p <= 30 ? x << (30 - p) : x >> 1) - (1u << 30);   // the fraction under the highest bit, 30 bits
+    int i = (int)(m >> 25);
+    int rest = (int)((m >> 9) & 0xffffu);
+    return p * 65536 + AG_LOG2[i] + (((AG_LOG2[i + 1] - AG_LOG2[i]) * rest) >> 16);
+}
+
+static int ag_exp2(int g) {                                    // 2^(g / 65536) x 4096, g from AG_DOWN_MOST to AG_UP_MOST
+    int n = g >> 16;                                           // -4 to 1
+    int f = g & 0xffff;
+    int i = f >> 11, rest = f & 0x7ff;
+    int m = AG_EXP2[i] + (((AG_EXP2[i + 1] - AG_EXP2[i]) * rest) >> 11);
+    int s = 2 - n;                                             // 1 to 6
+    return (m + (1 << (s - 1))) >> s;
+}
+
+static int ag_mul(int v, int m) {                              // v x m / 4096 held to full scale, m under 2^14
+    int hi = v >> 16;
+    u32 lo = (u32)v & 0xffffu;
+    int p = hi * m;
+    if (p >= (1 << 27)) return 0x7fffffff;
+    if (p < -(1 << 27)) return (int)0x80000000u;
+    int r = (int)((lo * (u32)m) >> 12);
+    int s = p * 16;
+    if (s > 0x7fffffff - r) return 0x7fffffff;
+    return s + r;
+}
+
+// The multiplier ramped across the block from `from` to `to` (1/4096), reaching `to` at the last sample; at unity both
+// ends, the samples as they are.
+static void ag_ramp(int from, int to, int* left, int* right) {
+    if (from == AG_UNITY && to == AG_UNITY) return;
+    int g = from * 64, step = to - from;
+    for (int i = 0; i < BUS_SAMPLES; ++i) {
+        g += step;
+        int m = g >> 6;
+        left[i] = ag_mul(left[i], m);
+        right[i] = ag_mul(right[i], m);
+    }
+}
+
+// Before the wagons: the follower of the entry (the state starts anew for another chain or after a reset: ag_fade).
+// The activity gate: the block is active when its entry's own level is at the floor or above and no more than 12 dB
+// under the entry's follower (4 x level >= follower, as level >= follower / 4); else (silence, the tails after the
+// notes, the echoes of an effect while nothing is played) nothing moves: the followers and the gain hold.
+static void ag_enter(int host, u32 ci, const int* left, const int* right) {
+    if (!ag[host].on || ag[host].chain != ci) {
+        ag[host].entry = 0; ag[host].exit = 0; ag[host].gain = 0; ag[host].mult = AG_UNITY;
+        ag[host].chain = ci;
+        ag[host].on = 1;
+    }
+    int level = ag_level(left, right);
+    ag[host].active = level >= (int)AG_FLOOR && level >= (ag[host].entry >> 2);
+    if (ag[host].active) ag[host].entry = ag_follow(ag[host].entry, level);
+    else if (level >= (int)AG_FLOOR) {                         // sound, but more than 12 dB under: both followers decay together (the lock-in's way out)
+        ag[host].entry -= ag[host].entry >> 10;
+        ag[host].exit -= ag[host].exit >> 10;
+    }
+}
+
+// After them: on an active block the follower of the exit and the gain moved (held while a follower is under the
+// floor); the multiplier ramped across the block (flat when nothing moved).
+static void ag_leave(int host, int amount, int* left, int* right) {
+    ag_blocks[host] = ag_blocks[host] + 1;
+    if (ag[host].active) {
+        ag[host].exit = ag_follow(ag[host].exit, ag_level(left, right));
+        ag_active[host] = ag_active[host] + 1;
+    }
+    if (!ag[host].active || ag[host].entry < (int)AG_FLOOR || ag[host].exit < (int)AG_FLOOR) ag_held[host] = ag_held[host] + 1;
+    else {
+        int diff = ag_log2((u32)ag[host].entry) - ag_log2((u32)ag[host].exit);
+        if (diff < (int)AG_DOWN_MOST) diff = AG_DOWN_MOST;
+        if (diff > (int)AG_UP_MOST) diff = AG_UP_MOST;
+        int target = (diff * (int)(((u32)amount * 1311u) >> 7)) >> 10;   // the amount in 1/1024 (100 % 1024)
+        int d = target - ag[host].gain;
+        if (d < 0) ag[host].gain += (d >> 5) + (d >> 6);
+        else ag[host].gain += d >> 9;
+    }
+    int from = ag[host].mult, to = ag_exp2(ag[host].gain);
+    ag[host].mult = to;
+    ag_ramp(from, to, left, right);
+}
+
+// The amount gone to 0 (or the ride ended) after a block that applied a gain: one block more, the multiplier ramped
+// from the last block's to unity (nothing measured), so that the gain ends without a step; then nothing, as at 0.
+static void ag_fade(int host, int* left, int* right) {
+    int from = ag[host].mult;
+    ag[host].on = 0;
+    ag[host].gain = 0;
+    ag[host].mult = AG_UNITY;
+    ag_ramp(from, AG_UNITY, left, right);
+}
+
+// The master's part 1 with an amount but no entry this block (its stage dropped for a block or more, or its word a
+// frame late): the multiplier ramped to unity as ag_fade does, the followers, the gain and the chain kept (`on`
+// stays), so that the entry back on the same chain resumes from them (ag_leave ramps unity back to the gain).
+static void ag_pause(int host, int* left, int* right) {
+    int from = ag[host].mult;
+    ag[host].mult = AG_UNITY;
+    ag_ramp(from, AG_UNITY, left, right);
+}
+
 extern "C" void op1f_fx_chain_run(int host) asm("op1f_fx_chain_run");
 extern "C" void op1f_fx_chain_run(int host) {
     if (&op1f_lfo4_block) op1f_lfo4_block(host);               // I5: the second LFO's fx-side call, before any wagon reads the scratch
@@ -1584,10 +1777,18 @@ extern "C" void op1f_fx_chain_run(int host) {
     if (chain_ready[host]) {
         u32 rides = op1f_train_rides;                             // R14: read once a call
         int extras = (int)((rides >> ((u32)host * (u32)SLOTS + slot)) & 1u);   // the other wagons play only while the place rides "train"
+        u32 ci = CI(host, slot);
+        int amount = extras ? (int)ag_amount[ci] : 0;          // R36: the autogain, while the place rides "train"
+        int fade = !amount && ag[host].on && ag[host].mult != (int)AG_UNITY;   // the first block at 0 after a gain: its ramp to unity
+        if (amount) ag_enter(host, ci, (const int*)L_BUS, (const int*)R_BUS);
+        else if (!fade) ag[host].on = 0;
         run_positions(host, slot, 0, WAGONS, 1, extras);
+        if (amount) ag_leave(host, amount, (int*)L_BUS, (int*)R_BUS);
+        else if (fade) ag_fade(host, (int*)L_BUS, (int*)R_BUS);
     } else {                                                   // as stock: the slot's producer while fx_active
         void* obj = (void*)RD32(FX_PRODUCER);
         if (obj && RD8(HOST[host].fx_active + slot)) run_one(host, mirror[CI(host, slot)], obj, (void*)STOCK_CTX);
+        if (ag[host].on) ag_fade(host, (int*)L_BUS, (int*)R_BUS);   // R36: a gain of before ramped to unity (the chain not ready: a build under way)
     }
     for (int k = 0; k < WAGONS; ++k) fx_mod[host][k].valid = 0;   // I2: the turned words were this block's
     peak_of(host, (const int*)L_BUS);                          // H3: the train runs while the instrument sounds
@@ -1613,17 +1814,30 @@ static volatile u32 master_stage_ok;                            // the frame's o
 extern "C" void op1f_train_master_run(int part, int* left, int* right) asm("op1f_train_master_run");
 extern "C" void op1f_train_master_run(int part, int* left, int* right) {
     const int host = MASTER_HOST;
-    if (!chain_ready[host] || !place_rides(host, 0)) return;
+    if (!chain_ready[host] || !place_rides(host, 0)) {         // R36: a gain applied at the block before ends with part 1's ramp to unity (ag_fade)
+        if (part != 0 && ag[host].on) ag_fade(host, left, right);
+        ag[host].entered = 0;
+        return;
+    }
     u32 t0 = cycles();
     run_left = left;
     run_right = right;
     int split = position_of(host, 0, mirror[CI(host, 0)]);
+    int amount = (int)ag_amount[CI(host, 0)];                  // R36: the autogain spans both parts, the master's effect between: only with the stage
     if (part == 0) {
+        if (amount && master_stage_ok) { ag_enter(host, CI(host, 0), left, right); ag[host].entered = 1; }
+        else ag[host].entered = 0;                             // `on` stays for part 1's pause or fade
         if (split > 0) { run_positions(host, 0, 0, split, 0, 1); master_stat.before = master_stat.before + 1; }
     } else {
         if (!master_stage_ok && split > 0) { run_positions(host, 0, 0, split, 0, 1); master_stat.no_stage = master_stat.no_stage + 1; }
         run_positions(host, 0, split, WAGONS, 0, 1);
         master_stat.after = master_stat.after + 1;
+        if (amount && master_stage_ok && ag[host].entered && ag[host].on) ag_leave(host, amount, left, right);
+        else if (amount) {                                     // the stage gone or no entry this block: the multiplier to unity, the followers and the gain kept for the entry's return
+            if (!master_stage_ok) ag_no_stage = ag_no_stage + 1;
+            if (ag[host].on) ag_pause(host, left, right);
+        } else if (ag[host].on) ag_fade(host, left, right);   // the amount at 0: a gain of before ramped to unity, then anew
+        ag[host].entered = 0;
         peak_of(host, left);
     }
     u32 total = cycles() - t0;
@@ -2357,6 +2571,7 @@ static void list_release(int host, int knob);
 static void list_click(int host, int knob, int shifted);
 static void list_turn(int host, int knob, int delta);
 static int list_key(int host, int key, int shifted);
+static void list_close(int host);
 static void presets_leave(int host);
 static void list_frame(int host);
 
@@ -2457,16 +2672,53 @@ extern "C" int op1f_train_key(int place, int key, int what) {
     return answer;
 }
 
+// R36: any knob turned while T3 is down on the train page: the autogain's amount of the place's chain, 5 a detent, 0 to
+// 100; T3's release then wishes no page and the hold opens no list. A list the hold of this same press opened, used by
+// no key nor turn since, closes at such a turn (op1f_train_turn, op1f_train_master_turn): T3 held and turned works
+// however long it was held. The host's file marked to be written as a pick's change marks it (the gain tail).
+static void ag_turn(int host, u32 slot, int steps) {
+    if (steps > (int)AG_DETENTS_MOST) steps = AG_DETENTS_MOST;
+    if (steps < -(int)AG_DETENTS_MOST) steps = -(int)AG_DETENTS_MOST;
+    u32 ci = CI(host, slot);
+    int a = (int)ag_amount[ci] + (int)AG_STEP * steps;
+    if (a < 0) a = 0;
+    if (a > (int)AG_MOST) a = AG_MOST;
+    ls.t3_acted[host] = 1;
+    ag_press_turned[host] = 1;
+    ag_turn_seen[host] = 1;
+    ag_turn_ms[host] = (int)st.ms;
+    if (a == (int)ag_amount[ci]) return;
+    ag_amount[ci] = (u8)a;
+    mark_dirty(host);
+}
+
+// R36, for the train page (the display thread): the autogain's amount of the chain at `place` (MASTER_PLACE the
+// master's), 0 to 100, or -1 for no such place; *showing 1 while T3 is down and a knob has turned during this press,
+// or within AG_SHOW_MS after the last such turn.
+extern "C" int op1f_train_gain_view(int place, int* showing) asm("op1f_train_gain_view");
+extern "C" int op1f_train_gain_view(int place, int* showing) {
+    int master = place == (int)MASTER_PLACE;
+    if (showing) *showing = 0;
+    if (!master && !valid_place(place)) return -1;
+    int host = master ? (int)MASTER_HOST : host_of_place(place);
+    u32 slot = master ? 0u : (u32)place & 7u;
+    if (showing) *showing = (ls.t3_pressed[host] && ag_press_turned[host]) || (ag_turn_seen[host] && (int)st.ms - ag_turn_ms[host] < (int)AG_SHOW_MS) ? 1 : 0;
+    return (int)ag_amount[CI(host, slot)];
+}
+
 // A knob turned (knob 0 to 3; shifted: shift held, the wagon moves), on the key thread: the list's scroll, caret and
-// letter while it shows, else the wagon's effect before or after. 1.
+// letter while it shows, else the wagon's effect before or after. 1. R36: T3 down, no shift: the autogain's amount.
 extern "C" int op1f_train_turn(int place, int knob, int steps, int shifted) asm("op1f_train_turn");
 extern "C" int op1f_train_turn(int place, int knob, int steps, int shifted) {
     if (!valid_place(place) || knob < 0 || knob >= WAGONS) return 0;
     int host = host_of_place(place);
     if (steps == 0) return 1;
+    if (ls.open[host] && ag_hold_list[host] && ls.t3_pressed[host] && !shifted) list_close(host);   // R36: T3 still down: the list its hold opened goes, the turn is the amount's
     if (ls.open[host]) { list_turn(host, knob, steps); return 1; }            // H5
-    if (st.pressed[host][knob]) st.acted[host][knob] = 1;                   // a turn while pressed: no hold (stock sends no click either)
+    if (st.pressed[host][knob]) st.acted[host][knob] = 1;                   // a turn while pressed: no hold (stock sends no click either); R36: the amount's turn too
     st.last_turn_ms[host][knob] = (int)st.ms;                               // H3b: a press in the next 120 ms arms no hold (H4b)
+    if (ls.t3_pressed[host] && !shifted) { ag_turn(host, (u32)place & 7u, steps); return 1; }   // R36
+    ag_turn_seen[host] = 0;                                                 // R36: a wagon's turn or move: the page's card is the wagon's again
     if (shifted || browse_knob[host] != knob) browse_end(host);              // 20: a move, or a turn of another knob, ends a stand
     if (shifted) move_wagon(host, knob, steps);
     else pick(host, knob, steps);
@@ -2917,9 +3169,12 @@ extern "C" int op1f_train_master_turn(int index, int delta) {
     const int host = MASTER_HOST;
     if (delta == 0) return 1;
     int knob = index & 3;
+    if (ls.open[host] && ag_hold_list[host] && ls.t3_pressed[host] && index < 4) list_close(host);   // R36: as op1f_train_turn
     if (ls.open[host]) { list_turn(host, knob, delta); return 1; }
     if (st.pressed[host][knob]) st.acted[host][knob] = 1;
     st.last_turn_ms[host][knob] = (int)st.ms;
+    if (ls.t3_pressed[host] && index < 4) { ag_turn(host, 0u, delta); return 1; }   // R36: T3 down (master_down's page_key), no shift
+    ag_turn_seen[host] = 0;                                                 // R36: as op1f_train_turn
     if (index >= 4) move_wagon(host, knob, delta);
     else pick(host, knob, delta);
     st.turn_knob[host] = knob;
@@ -3004,7 +3259,7 @@ static void names_from_tail(const int* in, char (*names)[RACK_NAME]) {
 
 // R5: the most integers a slot holds (the chain's, the two pairs, the LFO unit's block, the names' tail), and a place to
 // read them into, the file's reader's alone (one thread at a time: the start's, or the display thread).
-enum { SLOT_INTS_MOST = CHAIN_INTS_V2 + 4 + 1 + LFO4_INTS + RACK_INTS + KEPT_INTS_MOST };   // 19: the kept texts' tail too
+enum { SLOT_INTS_MOST = CHAIN_INTS_V2 + 4 + 1 + LFO4_INTS + RACK_INTS + KEPT_INTS_MOST + AG_TAIL_INTS };   // 19: the kept texts' tail too; R36: the gain tail
 static int slot_ints[SLOT_INTS_MOST];
 
 // R5: where the names' tail stands in a slot's integers, behind every block an older reader reads (the LFOs' wagons'
@@ -3021,8 +3276,12 @@ static int names_at(const int* v, int n, int host) {
 // takes no more, and 160 numbers of eleven characters stay under OP1F_VALUE_MOST and the slot's 4 KiB); what the
 // chain's 48, the two pairs, the LFO unit's block (the synth's, counted whether the sound has it or not) and the names'
 // tail leave is the texts' tail's: 40 integers for a synth sound, 91 for a drum sound. A text that would pass it is
-// not kept. The same integers go into user/op1f.json, so the file and the member agree.
-static int kept_room(int host) { return (int)OP1F_PATCH_INTS - (CHAIN_INTS_V2 + 4 + (host == 0 ? 1 + LFO4_INTS : 0) + RACK_INTS); }   // 20: the master as a drum sound (its element holds no LFO block)
+// not kept. The same integers go into user/op1f.json, so the file and the member agree. R36: the gain tail's two
+// integers come out of the same room, after the texts: when they would pass it, the amount gives way (ag_tail_fit).
+static int kept_room_at(int host) {                                            // 20: the master as a drum sound (its element holds no LFO block)
+    return (int)OP1F_PATCH_INTS - (CHAIN_INTS_V2 + 4 + (host == 0 ? 1 + LFO4_INTS : 0) + RACK_INTS);
+}
+static int kept_room(int host, u32 slot) { (void)slot; return kept_room_at(host); }
 static int text_len(const char* t) { int n = 0; while (n < KEPT_BYTES && t[n]) ++n; return n; }
 static int kept_words(const char* t) { return (text_len(t) + 3) >> 2; }
 static void text_put(char* to, const char* from) {                           // at most KEPT_BYTES characters
@@ -3079,7 +3338,7 @@ static int kept_tail(int host, u32 slot, int* out) {
     int any = 0;
     for (int k = 0; k < WAGONS; ++k) { texts[k] = kept_of(host, slot, k); if (texts[k][0]) any = 1; }
     if (!any) return 0;
-    int n = 0, used = 1 + WAGONS, room = kept_room(host);
+    int n = 0, used = 1 + WAGONS, room = kept_room_at(host);
     out[n++] = KEPT_TAG;
     for (int k = 0; k < WAGONS; ++k) {
         int words = kept_words(texts[k]);
@@ -3106,6 +3365,58 @@ static void kept_from_tail(const int* v, int n, int at, char (*texts)[KEPT_ROOM]
         if (took < 0) { texts[k][0] = 0; broken = 1; continue; }
         p += took;
     }
+}
+
+// R36: an amount as the files may hold it: a multiple of AG_STEP from AG_STEP to AG_MOST, else 0 (no division).
+static int ag_valid(int a) {
+    for (int m = AG_STEP; m <= (int)AG_MOST; m += AG_STEP) if (a == m) return a;
+    return 0;
+}
+
+// R36: the amount of a slot's integers (`at` the index of the names' tail's tag, -1 none): the gain tail right behind
+// the names' tail, or behind the kept texts' tail when one is there (walked as kept_read_one takes each text); 0 when
+// there is none, or when what stands there is not one (another number, cut short, a kept tail that cannot be walked).
+static int gain_from_tail(const int* v, int n, int at) {
+    if (at < 0) return 0;
+    int p = at + RACK_INTS;
+    if (p < n && v[p] == KEPT_TAG) {
+        if (n < p + 1 + WAGONS) return 0;                                        // not a kept tail (kept_at), nor a gain tail
+        ++p;
+        for (int k = 0; k < WAGONS; ++k) {
+            if (v[p] < 0 || v[p] > KEPT_BYTES) return 0;
+            int took = 1 + ((v[p] + 3) >> 2);
+            if (p + took > n) return 0;
+            p += took;
+            if (k < WAGONS - 1 && p >= n) return 0;
+        }
+    }
+    return (p + AG_TAIL_INTS <= n && v[p] == AG_TAG) ? ag_valid(v[p + 1]) : 0;
+}
+
+// R36: the gain tail of the amount `a` (the writer's one read of it) in `out`: the tag, the amount; 0 integers for 0.
+static int gain_tail(int a, int* out) {
+    if (a <= 0) return 0;
+    out[0] = AG_TAG;
+    out[1] = a;
+    return AG_TAIL_INTS;
+}
+
+// R36: the gain tail behind a texts' tail of `kept` integers, when both fit the sound's room; else none: the amount
+// gives way to the texts (a pack's effect's own settings matter more), stays in memory, and a line says so once
+// until a write holds it again (a writer, on the display thread: the frame's save, a patch's member).
+static int ag_tail_fit(int host, u32 slot, int amount, int kept, int* out) {
+    if (amount <= 0) { ag_unsaved[CI(host, slot)] = 0; return 0; }   // at 0 nothing to save: an amount again with the room short says line 71 again
+    u32 ci = CI(host, slot);
+    if (kept + (int)AG_TAIL_INTS <= kept_room_at(host)) {
+        ag_unsaved[ci] = 0;
+        return gain_tail(amount, out);
+    }
+    if (!ag_unsaved[ci]) {
+        ag_unsaved[ci] = 1;
+        STOCK_LOG(2, LOG_FILE, 71, "chain gain: %s s%u: its autogain amount %d%% not saved: the kept texts take %d of the %d integers of the sound's room, and they come first",
+                  host_word(host), slot, amount, kept, kept_room_at(host));
+    }
+    return 0;
 }
 
 static void chain_values(int host, u32 slot, int* values, int riding) {     // CHAIN_INTS_V2 integers (R5: a pack's wagon as RACK_TYPE + the effect it stands on)
@@ -3191,7 +3502,7 @@ static void chain_from_values(int host, u32 slot, const int* values, char (*name
         w->coupled = (u8)coupled;
         for (int i = 0; i < PARAMS; ++i) w->params[i] = type >= 0 ? word_of(clamp_param(host, slot, k, type, i, stored[i])) : 0;
     }
-    int used = 1 + WAGONS, room = kept_room(host);                         // 19: each pack's effect's text, in the knobs' order, while the room holds
+    int used = 1 + WAGONS, room = kept_room(host, slot);                   // 19: each pack's effect's text, in the knobs' order, while the room holds (R36: the amount set before)
     for (int k = 0; k < WAGONS; ++k) {
         kept_drop(host, slot, k);
         if (!texts || !texts[k][0] || !rack_name[CI(host, slot)][k][0] || wagons[CI(host, slot)][k].type < 0) continue;
@@ -3252,7 +3563,7 @@ static void load_file() {
                 for (int i = 0; i < CHAIN_INTS_V2; ++i) values[i] = i < count ? int_at(e, i) : 0;
                 char names[WAGONS][RACK_NAME];                                // R5: the names' tail, behind every other block
                 static char texts[WAGONS][KEPT_ROOM];                         // 19: the kept texts' tail, behind the names' (the reader's alone, as slot_ints)
-                int with_names = 0, with_texts = 0;
+                int with_names = 0, with_texts = 0, amount = 0;
                 if (count == CHAIN_INTS_V2) {
                     int size = STOCK_JSON_SIZE(e);
                     int seen = size < (int)SLOT_INTS_MOST ? size : (int)SLOT_INTS_MOST;
@@ -3263,8 +3574,10 @@ static void load_file() {
                         with_names = 1;
                         int kat = kept_at(slot_ints, seen, h);
                         if (kat >= 0) { kept_from_tail(slot_ints, seen, kat, texts); with_texts = 1; }
+                        amount = gain_from_tail(slot_ints, seen, at);          // R36: the gain tail, behind those
                     }
                 }
+                ag_amount[CI(h, sl)] = (u8)amount;                            // R36: before the texts, whose room it shares
                 chain_from_values(h, sl, values, with_names ? names : 0, with_texts ? texts : 0);
                 if (count == CHAIN_INTS_V2 && STOCK_JSON_SIZE(e) >= CHAIN_INTS_V2 + 2 && int_at(e, CHAIN_INTS_V2) == LFOFX_TAG) {   // I2: the LFO's effect wagon
                     int pick = int_at(e, CHAIN_INTS_V2 + 1);
@@ -3310,6 +3623,7 @@ static void load_file() {
                 if (!presets.name[s][0]) default_name(presets.name[s], s);
                 for (int v = 0; v < CHAIN_INTS_V2; ++v) presets.values[s][v] = int_at(e, NAME_CHARS + v);
                 for (int k = 0; k < WAGONS; ++k) presets.kept[s][k][0] = 0;          // 19: an H5 preset keeps no text
+                presets.gain[s] = 0;                                                // R36: nor an amount
                 presets.used[s] = 1;
                 if (fx_write_slot(s)) ++migrated;                                   // H6b: counted only when the file landed
                 else { presets.used[s] = 0; ++failed; }
@@ -3340,6 +3654,7 @@ static void load_file() {
             static char texts[WAGONS][KEPT_ROOM];
             int kat = at >= 0 && seen >= at + RACK_INTS + 1 + WAGONS && slot_ints[at + RACK_INTS] == KEPT_TAG ? at + RACK_INTS : -1;
             if (kat >= 0) kept_from_tail(slot_ints, seen, kat, texts);
+            ag_amount[CI(MASTER_HOST, 0)] = (u8)gain_from_tail(slot_ints, seen, at);   // R36: the gain tail, behind those (before the texts' room)
             chain_from_values(MASTER_HOST, 0, slot_ints, at >= 0 ? names : 0, kat >= 0 ? texts : 0);
             u32 ci = CI(MASTER_HOST, 0);
             rack_name[ci][mirror[ci]][0] = 0;
@@ -3357,7 +3672,7 @@ static void load_file() {
 // (its 48 integers, the LFOs' pair or two pairs, the LFO unit's tag and integers, the names' tag and names, the kept
 // texts' tag and texts), or -1 for a chain not known (the file holds null there). The same calls in the same order as
 // the save of 20 made them while it built the document, so a pack it calls (lfo) sees the same.
-enum { ELEMENT_INTS_MOST = SLOT_INTS_MOST, MASTER_ELEMENT_INTS = 2 + CHAIN_INTS_V2 + RACK_INTS + KEPT_INTS_MOST };
+enum { ELEMENT_INTS_MOST = SLOT_INTS_MOST, MASTER_ELEMENT_INTS = 2 + CHAIN_INTS_V2 + RACK_INTS + KEPT_INTS_MOST + AG_TAIL_INTS };
 static int chain_element(int h, u32 sl, int* out) {
     if (!known[CI(h, sl)]) return -1;
     int n = 0;
@@ -3369,13 +3684,16 @@ static int chain_element(int h, u32 sl, int* out) {
     int have = h != 0 ? 0 : (&op1f_lfo4_store_save ? op1f_lfo4_store_save((int)sl, more) : lfo4_carried(sl, more));   // I6: nothing for a sound that has only stock's LFO, on the first wagon; J5f: what was read, while the LFO unit is away
     char names[WAGONS][RACK_NAME];
     int named = chain_names(h, sl, names, 0);                         // R5: a pack's wagon: its names' tail, behind every block an older image reads
-    int extra = (tail[3] || have || named) ? 4 : 2;                   // I4: the midi LFO's four choices ride after I2's pair only when one is made; I6: both pairs stand before the tag 98
+    int amount = (int)ag_amount[CI(h, sl)];                           // R36: read once; a gain tail, behind a names' tail (four empty names when the chain has none)
+    int extra = (tail[3] || have || named || amount) ? 4 : 2;         // I4: the midi LFO's four choices ride after I2's pair only when one is made; I6: both pairs stand before the tag 98
     for (int i = 0; i < CHAIN_INTS_V2 + extra; ++i) out[n++] = i < CHAIN_INTS_V2 ? values[i] : tail[i - CHAIN_INTS_V2];   // I2: after the 48 integers the tag 96 and the LFO's effect wagon
     for (int i = 0; have && i < 1 + LFO4_INTS; ++i) out[n++] = i == 0 ? (int)LFO4_TAG : more[i - 1];   // I6: the tag 98 and the LFO unit's integers
-    if (named) {                                                       // R5: the tag 99 and the names
+    if (named || amount) {                                             // R5: the tag 99 and the names
         names_tail(names, out + n);
         n += RACK_INTS;
-        n += kept_tail(h, sl, out + n);                                // 19: the tag 100 and the kept texts, behind the names (none: nothing)
+        int kn = kept_tail(h, sl, out + n);                            // 19: the tag 100 and the kept texts, behind the names (none: nothing)
+        n += kn;
+        n += ag_tail_fit(h, sl, amount, kn, out + n);                  // R36: the tag 102 and the amount (0, or no room behind the texts: nothing)
     }
     return n;
 }
@@ -3390,10 +3708,14 @@ static int master_element(int* ints) {
         chain_values(MASTER_HOST, 0, ints + n, 0);
         n += CHAIN_INTS_V2;
         char names[WAGONS][RACK_NAME];
-        if (chain_names(MASTER_HOST, 0, names, 0)) {
+        int named = chain_names(MASTER_HOST, 0, names, 0);
+        int amount = (int)ag_amount[CI(MASTER_HOST, 0)];                 // R36: read once; a gain tail, behind a names' tail (four empty names when it has none)
+        if (named || amount) {
             names_tail(names, ints + n);
             n += RACK_INTS;
-            n += kept_tail(MASTER_HOST, 0, ints + n);                     // 20: the tag 100 and the kept texts, as a sound's (none: nothing)
+            int kn = kept_tail(MASTER_HOST, 0, ints + n);                 // 20: the tag 100 and the kept texts, as a sound's (none: nothing)
+            n += kn;
+            n += ag_tail_fit(MASTER_HOST, 0, amount, kn, ints + n);       // R36: the tag 102 and the amount (0, or no room: nothing)
         }
     }
     return n;
@@ -3830,6 +4152,7 @@ static int fx_write_slot(int slot) {
         }
         STOCK_JSON_ASSIGN(STOCK_JSON_LOOKUP(&root, KEY_WAGONS), &wagons);
         STOCK_JSON_DTOR(&wagons);
+        if (presets.gain[slot]) set_int(&root, KEY_GAIN, presets.gain[slot]);   // R36: the autogain's amount (an older train reads past it)
     }
     char path[PATH_ROOM];
     int written = 0;
@@ -3920,6 +4243,12 @@ static void fx_read_slot(int slot) {
             name_trim(name);
             if (!name[0]) default_name(name, slot);
             name_copy(presets.name[slot], name);
+            presets.gain[slot] = 0;                                                // R36: the member "gain", a number that is an amount, else none
+            if (STOCK_JSON_HAS(&root, KEY_GAIN)) {
+                void* g = STOCK_JSON_GET(&root, KEY_GAIN);
+                u8 kind = g ? *((u8*)g + 4) : 0;
+                if (kind >= 1 && kind <= 3) presets.gain[slot] = (u8)ag_valid(STOCK_JSON_INT(g));   // an integer, unsigned or float (the integer getter's kinds)
+            }
             presets.used[slot] = 1;
         }
     }
@@ -4059,6 +4388,7 @@ static void list_open(int host) {
 static void list_close(int host) {
     ls.open[host] = 0;
     ls.editing[host] = 0;
+    ag_hold_list[host] = 0;                                                  // R36
 }
 
 // The mirrored wagon onto stock's slot with the wagon authoritative (a preset load): mirror_push reads the slot back
@@ -4096,6 +4426,7 @@ static void preset_save(int host) {
     chain_values(host, slot, presets.values[s], 1);                          // R5: the first wagon's ride kept by its name
     chain_names(host, slot, presets.rack[s], 1);
     for (int k = 0; k < WAGONS; ++k) text_put(presets.kept[s][k], kept_of(host, slot, k));   // 19: each pack's effect's kept text
+    presets.gain[s] = ag_amount[CI(host, slot)];                             // R36: the autogain's amount
     presets.used[s] = 1;
     fx_write_slot(s);
     rebuild_order();
@@ -4123,6 +4454,7 @@ static void preset_load(int host, int row) {
     for (int n = 0; n < CHAIN_INTS_V2; ++n) values[n] = presets.values[s][n];
     values[1] = mirror[CI(host, slot)];                                            // the mirror stays on its knob
     values[2] = doc_type[CI(host, slot)];                                          // the document has not changed: the next reconcile finds the chain standing
+    ag_amount[CI(host, slot)] = presets.gain[s];                                   // R36: the preset's amount, 0 when it has none (before the texts, whose room it shares)
     chain_from_values(host, slot, values, presets.rack[s], presets.kept[s]);  // R5: a pack's effect by its name; 19: with its kept text
     int moved_from = -1;
     int riding = place_rides(host, slot), m = mirror[CI(host, slot)];
@@ -4217,19 +4549,23 @@ static void t3_press(int host) {
     ls.t3_pressed[host] = 1;
     ls.t3_ms[host] = (int)st.ms;
     ls.t3_acted[host] = 0;
+    ag_press_turned[host] = 0;                                               // R36: no turn of the amount in this press yet
+    ag_hold_list[host] = 0;                                                  // nor a list of its hold
 }
 
 // R14: T3 let go on the train page before the hold opened the list: the tap, the stock page of the first wagon's
-// effect wished (fx train 17: shift + T3's tap opened or closed the list, its hold saved).
+// effect wished (fx train 17: shift + T3's tap opened or closed the list, its hold saved). R36: a list its hold opened
+// is the list's own from now on (a turn scrolls it).
 static void t3_release(int host) {
     ls.t3_pressed[host] = 0;
+    ag_hold_list[host] = 0;
     if (ls.t3_acted[host] || ls.open[host]) return;
     unit_page(host);                                                         // 20
 }
 
 // R14: the list, T3's hold and the save screen go (shift + T3, T1, T2, T4, the train page left).
 static void presets_leave(int host) {
-    list_close(host);
+    list_close(host);                                                        // R36: and the hold's flag (ag_hold_list)
     ls.t3_pressed[host] = 0;
     if (ls.save_host == host) ls.save_state = SAVE_NONE;
 }
@@ -4262,6 +4598,7 @@ static void list_click(int host, int knob, int shifted) {
 }
 
 static void list_turn(int host, int knob, int delta) {
+    ag_hold_list[host] = 0;                                                 // R36: the list used in this press
     int step = delta > 0 ? 1 : -1;
     if (ls.editing[host]) {
         if (knob == KNOB_BLUE) {
@@ -4285,6 +4622,7 @@ static void list_turn(int host, int knob, int delta) {
 // A key-down while the list shows over the train page (shift + T3 is the caller's): 1 taken, 0 stock's. T3 keeps the
 // rename or loads, and closes the list; T1, T2 and T4 close it and are stock's; shift + another key does nothing.
 static int list_key(int host, int key, int shifted) {
+    ag_hold_list[host] = 0;                                                 // R36: the list used in this press
     if (key >= KEY_PRESS0 && key < KEY_PRESS0 + WAGONS) { list_press(host, key - KEY_PRESS0); return 1; }
     if (key >= KEY_CLICK0 && key < KEY_CLICK0 + WAGONS) { list_click(host, key - KEY_CLICK0, shifted); return 1; }
     if (key == KEY_T3 && !shifted) {
@@ -4301,6 +4639,7 @@ static void list_frame(int host) {
     if (ls.t3_pressed[host] && !ls.t3_acted[host] && now - ls.t3_ms[host] >= HOLD_MS) {   // R14: T3 held on the train page: the list (the input unit's frame shows it over the page)
         ls.t3_acted[host] = 1;
         if (st.train_open[host]) list_open(host);
+        ag_hold_list[host] = ls.open[host];                                   // R36: a turn while T3 stays down closes it and sets the amount
     }
     if (ls.save_state == SAVE_SAVED && ls.save_host == host && now - ls.save_ms >= SAVED_MS) ls.save_state = SAVE_NONE;   // H5b: the confirmation ends, the list is back
     if (ls.open[host] && ls.pressed[host][KNOB_RED] && !ls.acted[host][KNOB_RED] && now - ls.press_ms[host][KNOB_RED] >= HOLD_MS) {
@@ -4451,6 +4790,7 @@ static void instrument_event(int host, u32 slot) {
         static char texts[WAGONS][KEPT_ROOM];                           // 19: the kept texts' tail, behind the names' (the GUI thread only)
         int kat = at >= 0 ? kept_at(v, n, host) : -1;
         if (kat >= 0) kept_from_tail(v, n, kat, texts);
+        ag_amount[CI(host, slot)] = (u8)gain_from_tail(v, n, at);          // R36: the member's amount, 0 when it has none (before the texts' room)
         chain_from_values(host, slot, v, at >= 0 ? names : 0, kat >= 0 ? texts : 0);
         if (n >= CHAIN_INTS_V2 + 2 && v[CHAIN_INTS_V2] == LFOFX_TAG) {
             int pick = v[CHAIN_INTS_V2 + 1];
@@ -4474,6 +4814,7 @@ static void instrument_event(int host, u32 slot) {
         known[CI(host, slot)] = 1;
     } else {
         known[CI(host, slot)] = 0;                                          // the reconcile below: chain_defaults
+        ag_amount[CI(host, slot)] = 0;                                      // R36: an instrument with none of this unit's integers: no autogain
     }
     if (host == 0 && !lfos && !&op1f_lfo4_store_load) lfo4_drop(slot);  // J5f: the LFO unit is away and the instrument brings no LFOs of ours: nothing is carried for the slot
     if (host == 0 && !lfos && &op1f_lfo4_store_load) {                  // the LFO page as stock alone has it: the sound's own LFO on the blue knob, the three others empty, the knobs' own order
@@ -4676,7 +5017,8 @@ extern "C" int op1f_chain_slot_values(int host, int slot, int* out) {
     int plain = !have && tail[1] == 0 && tail[3] == 0 && mirror[CI(host, slot)] == 0;
     for (int p = 0; p < WAGONS; ++p) if (knob_at(host, (u32)slot, p) != p) plain = 0;
     for (int k = 1; k < WAGONS; ++k) if (wagons[CI(host, slot)][k].type >= 0) plain = 0;
-    if (named) plain = 0;
+    int amount = (int)ag_amount[CI(host, slot)];                        // R36: read once; a gain tail, behind a names' tail (four empty names when it has none)
+    if (named || amount) plain = 0;
     if (plain) return 0;
     int n = 0;
     for (int i = 0; i < CHAIN_INTS_V2; ++i) out[n++] = values[i];
@@ -4685,10 +5027,12 @@ extern "C" int op1f_chain_slot_values(int host, int slot, int* out) {
         out[n++] = (int)LFO4_TAG;
         for (int i = 0; i < LFO4_INTS; ++i) out[n++] = more[i];
     }
-    if (named) {                                                        // R5: the tag 99 and the names, behind every other block
+    if (named || amount) {                                              // R5: the tag 99 and the names, behind every other block
         names_tail(names, out + n);
         n += RACK_INTS;
-        n += kept_tail(host, (u32)slot, out + n);                       // 19: the tag 100 and the kept texts (the room keeps n within OP1F_PATCH_INTS)
+        int kn = kept_tail(host, (u32)slot, out + n);                   // 19: the tag 100 and the kept texts (the room keeps n within OP1F_PATCH_INTS)
+        n += kn;
+        n += ag_tail_fit(host, (u32)slot, amount, kn, out + n);         // R36: the tag 102 and the amount, when the room holds it behind the texts
     }
     return n;
 }
@@ -4854,12 +5198,12 @@ static void kept_frame(int host, u32 slot, int k, const char* name) {
     if (text_equal(kept_of(host, slot, k), text)) return;
     int used = 1 + WAGONS;
     for (int j = 0; j < WAGONS; ++j) used += kept_words(j == k ? text : kept_of(host, slot, j));
-    if (used > kept_room(host)) {
+    if (used > kept_room(host, slot)) {
         ++kp.refused;
         if (kp.refused_lines < (u32)KEPT_LINES) {
             ++kp.refused_lines;
             STOCK_LOG(2, LOG_FILE, 63, "chain kept: %s s%u knob %d '%s': its kept text of %d bytes would pass the room of the sound's own integers (%d of %d for the texts): not kept, the wagon keeps its %d bytes",
-                      host_word(host), slot, k, name, got, used, kept_room(host), text_len(kept_of(host, slot, k)));
+                      host_word(host), slot, k, name, got, used, kept_room(host, slot), text_len(kept_of(host, slot, k)));
         }
         return;
     }
@@ -5127,6 +5471,69 @@ static u32 lines_signature(u32 rate_whole) {
     s = quiet_mix(s, rk.builds); s = quiet_mix(s, rk.rides); s = quiet_mix(s, rk.converts); s = quiet_mix(s, rk.hold_offs);   // R5
     s = quiet_mix(s, rate_whole >> 3);
     return s;
+}
+
+// R36: a level or a gain, log2 x 65536 (`level` 1: of a follower against AG_FULL), as tenths of a dB with its sign.
+static char* ag_put_db(char* p, int log2, int level) {
+    if (level && log2 == 0) return put_text(p, "silence");
+    int l = level ? log2 - 30 * 65536 : log2;
+    int t = ((l >> 4) * 3853) >> 18;                           // 6.0206 dB an octave, in tenths
+    if (t < 0) { *p++ = '-'; t = -t; }
+    u32 whole = udiv((u32)t, 10u);
+    p = put_u32(p, whole);
+    *p++ = '.';
+    p = put_u32(p, (u32)t - whole * 10u);
+    return put_text(p, " dB");
+}
+
+// R36: at the periodic lines' period (PRINT_FRAMES, and the power popup's `why`), through a gate of its own
+// (build_q_quiet.h: the signature the place and the amount, the activity the blocks that passed the activity gate):
+// while the place on the screen (the master's while its train is up) rides "train" with an amount, the followers, the
+// gain and the counts of the period.
+static QuietGate ag_quiet;
+static void ag_line(int why) {
+    int host, place;
+    u32 slot;
+    if (st.train_open[MASTER_HOST]) { host = MASTER_HOST; slot = 0; place = MASTER_PLACE; }
+    else {
+        place = op1f_train_place();
+        if (place < 0) return;
+        host = host_of_place(place);
+        slot = (u32)place & 7u;
+    }
+    u32 blocks = ag_blocks[host], held = ag_held[host], active = ag_active[host], no_stage = ag_no_stage;
+    if (!why) {                                                // the period's counts (the popup's line reads them as they stand)
+        ag_blocks[host] = 0; ag_held[host] = 0; ag_active[host] = 0;
+        if (host == MASTER_HOST) ag_no_stage = 0;
+    }
+    int amount = (int)ag_amount[CI(host, slot)];
+    if (!amount || !place_rides(host, slot)) return;
+    u32 sig = quiet_mix(quiet_mix(quiet_start(), (u32)place), (u32)amount);
+    if (!why && !quiet_period(&ag_quiet, sig, active != 0)) return;
+    int entry = ag[host].entry, leaving = ag[host].exit, gain = ag[host].gain;
+    char text[200];
+    char* p = put_text(text, "train gain: ");
+    p = put_text(p, host_word(host));
+    p = put_text(p, " s");
+    p = put_u32(p, slot);
+    p = put_text(p, " at ");
+    p = put_u32(p, (u32)amount);
+    p = put_text(p, "%: in ");
+    p = ag_put_db(p, ag_log2((u32)entry), 1);
+    p = put_text(p, ", out ");
+    p = ag_put_db(p, ag_log2((u32)leaving), 1);
+    p = put_text(p, ", gain ");
+    p = ag_put_db(p, gain, 0);
+    p = put_text(p, ", held ");
+    p = put_u32(p, held);
+    p = put_text(p, " of ");
+    p = put_u32(p, blocks);
+    p = put_text(p, " blocks, ");
+    p = put_u32(p, active);
+    p = put_text(p, " active");
+    if (host == MASTER_HOST) { p = put_text(p, ", "); p = put_u32(p, no_stage); p = put_text(p, " without the stage"); }
+    *p = 0;
+    STOCK_LOG(3, LOG_FILE, 70, "%s", text);
 }
 
 // The periodic lines. Q1: the wagons' and the section's statistics are read and cleared at every call as before;
@@ -5402,10 +5809,11 @@ extern "C" void op1f_chain_frame(u16* fb) {
     if (&op1f_patch_frame) op1f_patch_frame();                     // I9: an instrument loaded from a file that stock did not apply, and that unit's counts (Build I's patch unit)
     rows_frame();                                                  // H6j: the descriptor rows, once
     r2_lines();                                                    // R2: what a shut store did not write
-    if (quiet_popup(&st.quiet, RD8(POWER_POPUP_SHOWN) != 0)) print_lines(QUIET_WHY_POPUP);   // Q1: the lines once more before the unit is off
+    if (quiet_popup(&st.quiet, RD8(POWER_POPUP_SHOWN) != 0)) { print_lines(QUIET_WHY_POPUP); ag_line(QUIET_WHY_POPUP); }   // Q1: the lines once more before the unit is off
     if (--st.print_countdown <= 0) {
         st.print_countdown = PRINT_FRAMES;
         print_lines(0);                                            // Q1: printed when the gate says so (build_q_quiet.h)
+        ag_line(0);                                                // R36: the autogain's line, at the same period, through its own gate
     }
     rd.in_frame = 0;
 }

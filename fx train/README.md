@@ -32,6 +32,7 @@ The master's train has a budget of its own, a bit smaller than a sound's: spring
 
 - **T3**: the effect page of the wagon under the lamp, with all its knobs. T3 there brings you back to the train.
 - **Hold T3** (about half a second): your saved trains (below).
+- **Hold T3 and turn any knob**: the train's auto gain (see version 24 below).
 - **Shift + T3**: the list of effects, as on any sound.
 - T1, T2 and T4 leave the page.
 
@@ -88,7 +89,27 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 
 A sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. Your saved trains stay on the disk.
 
-fx train 23 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.32, and the start screen then shows `1.7.3 - open-field 0.32`.
+fx train 24 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.33, and the start screen then shows `1.7.3 - open-field 0.33`.
+
+## Version 24
+
+New in 24: an auto gain on each train.
+
+Some effects come out a lot louder or quieter than the sound that goes into them, and you end up fixing it on the mixer. 24 can do that for you. Hold **T3** on the train page and turn any knob: the card shows AUTO GAIN and the amount while you turn, 5 % a click, from 0 to 100 %. If your saved trains come up while you're still holding T3, keep turning: it's still the auto gain.
+
+- At 100 % the train comes out as loud as the sound going in. In between, it goes that part of the way.
+- At 0 % it's off, and that's where every train starts. With it at 0 the pack plays and saves exactly as 23 does.
+- Each train has its own amount: every sound's, and the master's too.
+- It only moves while sound is going into the train. When you stop, echo tails and silence leave it where it is, so a delay still fades out the way it should.
+- When the train gets louder it comes down within about a fifth of a second. When it gets quieter it comes back up more slowly, over a few seconds, so it doesn't pump with every note. It never goes more than 24 dB down or 12 dB up.
+- The amount is saved with the train, so it's back after a restart, in a sound when you save it, and in your saved trains.
+- A sound file only has so much room for what the packs keep in it. If a sound has none left (say, a train of effects that keep a lot of their own settings), that sound's amount isn't kept, neither in the sound file nor over a restart, and the unit's log says so.
+
+It needs the same open-field releases as 23, and your sounds and saved trains stay as they are.
+
+I've run 24 in atticusmas's emulator, op1emu, on open-field 0.33 (base 51). It hasn't run on a real unit yet. The card showed AUTO GAIN and the amount while I turned. A synth sound with DELAY on its train and the auto gain at 75 % went in at -17.6 dB and came out at -17.5 dB. The amount was back after a restart. No faults in the log.
+
+To go back, copy fx train 23 over it: [its file is at commit `4640408`](https://github.com/LaP0573/open-field-packs/raw/46404082fa3d945d690e61604cf140e659e88c9d/fx%20train.pack). Version 23 reads 24's sounds and saved trains and only leaves out the amounts.
 
 ## Version 23
 
