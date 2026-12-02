@@ -1,4 +1,55 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// 2026-12-02: the pack `fx train` version 25 (step R38): the first wagon of a train (the synth's, the drum's and the
+// master's) offers and plays the packs' effects while its place rides "train", as the other wagons
+// do: every wagon. 18 to 24 shut them out there (R14), since a pack's effect
+// on the first wagon was a wish the frame turned into a ride of that effect, which ended the train. What changes, and
+// nothing else (each place says "R38"):
+//
+//   * The turn (pick) walks the other wagons' order on the first wagon of a place that rides "train"; its pick of a
+//     pack's effect is carried by the wagon (rack_name, its type the effect it stands on), pushed to the unit's slot as
+//     any first-wagon pick of that type (mirror_push), and asks no ride: the place keeps riding "train".
+//   * mirror_in_train: such a wagon is the train's while its place rides "train" or a ride of it is due (a load). Then
+//     the first wagon's Live is a rack's (mirror_live, build_rack), rack_frame makes it ready at the train's place for
+//     that knob, and run_positions runs it there in place of the unit's object, on the unit's scratch words (so an LFO
+//     aimed at the first wagon turns it, by the type it stands on, as I2's fx_mod does on the others); silent while not
+//     ready, never the unit's object of the type it stands on. Its cost is the effect's declared one (cargo_name).
+//   * A knob's click on it and T3's tap want its own page (TAKE_HOSTED + knob), as a click on another wagon with one.
+//   * Loads (the chain file, a sound's own member, a preset) with one on the first wagon and no flag "kept, not riding"
+//     make a ride of "train" due (24: none), and keep it on the first wagon; wish_frame turns it into a ride of the
+//     pack's effect only for a place that neither rides "train" nor has a ride of it due (24's path, kept).
+//   * The files' integers and members are 24's: no new tag. fx train 24 reading such a file (the way back) makes no
+//     ride of "train" due (a pack's effect on the first wagon) and its frame turns the wagon's wish into a ride of
+//     that effect: the sound plays the pack's effect alone, its other wagons kept but silent, and the flag "kept, not
+//     riding" is written at its next save.
+//   * The master (its ride is the base's: no load makes one due, mirror_in_train is its riding "train"). Its first
+//     wagon is the master's own effect, which the firmware runs between the train's two parts: with a pack's effect
+//     there, the master's effect takes the type the pack's stands on and the wagon's words, switched off at the
+//     firmware's switch (mirror_push; mirror_live holds it off), so the firmware runs nothing there, and the rack plays
+//     at the first wagon's position in part 0 or 1 (run_positions, on the master's eight words), at the `which` 4 to 7
+//     as the master's other wagons, silent while not ready; its `on` the wagon's coupling. A click and T3's tap want
+//     its own page (PLACE_MASTER, build_r14_train_input.cpp). The master's element of user/op1f.json keeps its name
+//     (24 dropped it at the load). The mixer's own save writes the master's effect as it stands: that type, the
+//     wagon's words, off; so without the pack, or on the original firmware, the master plays dry there once the
+//     mixer has saved it so. A master taken off "train" with one there (a pick in its list) has the unit's effect it
+//     stands on (master_left_train). fx train 24 reading such a master's element drops the name at the load (the
+//     unit's effect it stands on, the type and words the file has). Where the mixer saved its own effect switched
+//     off, 24 finds it so and takes the first wagon uncoupled: the master rides on, its other wagons play, the first
+//     wagon is silent until a hold couples it. Where the unit was switched off before the mixer saved it so, 24 puts
+//     the first wagon back with its stored coupling: the master plays the unit's effect it stands on, on the pack's
+//     words (the way back is then not dry).
+//   * And (R38): a click that makes another wagon the first pushes that wagon's own words and switch
+//     where the slot held the pack's effect (mirror_push's `whole`); a sound taken off "train" by a pick in the unit's
+//     list with one on its first wagon has the unit's effect it stands on (sound_left_train, as the master's), so the
+//     list's pick stands, and one taken off otherwise keeps it waiting (left_wait, left_frame: a ride of "train" again plays
+//     it); the unit's object never runs on its words (mirror_held, in both audio paths: the rack or silence, but
+//     before a turn's rest the effect of before, as 24), make_live builds its rack at once, mirror_push ends the rack
+//     only after the slot's writes; its cost is its declared one at a turn too. The limit: a pick in the unit's list
+//     of the very type the first wagon's pack's effect stands on counts only when the ride of "train" ends within 9
+//     frames of its apply (PICK_FRAMES), which is the base's own order (op1f_fx_pick_do ends a ride in the same call,
+//     before the firmware applies the record). And an older fault (17 to 24): the "off" a push or load of an empty
+//     first wagon writes is owed back to the next effect (switch_owed, in mirror_push and mirror_write), never read
+//     back as an uncoupling, so a turn through NONE no longer leaves the first wagon and the effects after it off.
+//
 // 2026-12-02: the pack `fx train` version 24 (step R36: an amount 0 to 100 % per train, set by
 // holding T3 on the train page and turning a knob): the train's autogain, its output brought toward the loudness of its
 // input. What changes in this unit is in the section "R36 (fx train 24): the train's autogain" (the audio thread, the
@@ -1519,7 +1570,8 @@ extern "C" void op1f_lfofx_extra_counts(u32* out) {
 // its coupling says (an effect with tails rings out while the wagon is uncoupled; the base calls nothing for one
 // without), fresh until a run has reached the effect. Timed into the wagon's own measure. A run the base refuses leaves
 // the buses as they were: the wagon is silent. No line, no division, nothing of the firmware's.
-static void run_rack(int host, int knob, const Wagon* w, Live* l, u32 id) {
+// R38: `values` the words to run on where given (the first wagon's: the unit's scratch, which stock's LFOs turn).
+static void run_rack(int host, int knob, const Wagon* w, Live* l, u32 id, const int* values) {
     void* obj = l->obj;
     FxMod* m = &fx_mod[host][knob];
     Op1fRackRun run;
@@ -1529,7 +1581,7 @@ static void run_rack(int host, int knob, const Wagon* w, Live* l, u32 id) {
     run.frames = BUS_SAMPLES;
     run.left = run_left;
     run.right = run_right;
-    run.values = (const int*)((m->valid && m->obj == obj) ? m->words : l->ctx);
+    run.values = values ? values : (const int*)((m->valid && m->obj == obj) ? m->words : l->ctx);
     run.on = w->coupled ? 1u : 0u;
     run.fresh = l->fresh ? 1u : 0u;
     u32 t = cycles();
@@ -1550,6 +1602,7 @@ static void run_rack(int host, int knob, const Wagon* w, Live* l, u32 id) {
 // 20: the wagons at the positions [from, to) of the slot's train, on run_left and run_right: the first wagon through
 // stock's object while `lamp` (a sound's: the master's own effect runs in the firmware, between the master's two
 // parts), every other wagon while `extras` (the place rides "train"). 18's loop, for a range of positions.
+static int mirror_held(int host, u32 slot);
 static void run_positions(int host, u32 slot, int from, int to, int lamp, int extras) {
     Wagon* ws = wagons[CI(host, slot)];
     u32 ord = order_word[CI(host, slot)];
@@ -1559,6 +1612,12 @@ static void run_positions(int host, u32 slot, int from, int to, int lamp, int ex
         Wagon* w = &ws[knob];
         if (w->type < 0) continue;
         if (knob == mir) {
+            u32 rack = live[host][knob].rack;                     // R38: a pack's effect on the first wagon of a place in the train: its run at the train's place (on the scratch's words), or silence; never the unit's object it stands on
+            if (rack) {                                           // R38: the master's on its own eight words (no LFO turns them; its effect is switched off)
+                if (extras && rack != (u32)RACK_SILENT) run_rack(host, knob, w, &live[host][knob], rack, (const int*)(host == MASTER_HOST ? HOST[host].param_block : STOCK_CTX));
+                continue;
+            }
+            if (mirror_held(host, slot)) continue;                // R38: its rack not ready while the slot holds its words: silence, never the unit's object on them
             if (!lamp || !RD8(HOST[host].fx_active + slot)) continue;
             void* obj = (void*)RD32(FX_PRODUCER);
             if (obj) run_one(host, knob, obj, (void*)STOCK_CTX);
@@ -1566,7 +1625,7 @@ static void run_positions(int host, u32 slot, int from, int to, int lamp, int ex
             if (!extras) continue;
             u32 rack = live[host][knob].rack;                     // R5: a pack's effect on this wagon: its run, or silence
             if (rack) {
-                if (rack != (u32)RACK_SILENT) run_rack(host, knob, w, &live[host][knob], rack);
+                if (rack != (u32)RACK_SILENT) run_rack(host, knob, w, &live[host][knob], rack, 0);
                 continue;
             }
             if (!w->coupled) continue;
@@ -1787,7 +1846,7 @@ extern "C" void op1f_fx_chain_run(int host) {
         else if (fade) ag_fade(host, (int*)L_BUS, (int*)R_BUS);
     } else {                                                   // as stock: the slot's producer while fx_active
         void* obj = (void*)RD32(FX_PRODUCER);
-        if (obj && RD8(HOST[host].fx_active + slot)) run_one(host, mirror[CI(host, slot)], obj, (void*)STOCK_CTX);
+        if (obj && RD8(HOST[host].fx_active + slot) && !mirror_held(host, slot)) run_one(host, mirror[CI(host, slot)], obj, (void*)STOCK_CTX);   // R38: not on a first wagon's pack's effect's words (silence until its rack is ready)
         if (ag[host].on) ag_fade(host, (int*)L_BUS, (int*)R_BUS);   // R36: a gain of before ramped to unity (the chain not ready: a build under way)
     }
     for (int k = 0; k < WAGONS; ++k) fx_mod[host][k].valid = 0;   // I2: the turned words were this block's
@@ -1989,16 +2048,106 @@ static void switch_leave(int host, u32 slot) {
     document_give(host, slot, knob);
 }
 
+// R38: whether a pack's effect on the first wagon is the train's (played by the rack at the train's place, no ride of
+// it): a sound's place that rides "train", or whose ride of it a load made due; the master while it rides "train" (its
+// ride is the base's: no load makes one due).
+static int mirror_in_train(int host, u32 slot) {
+    if (host == MASTER_HOST) return place_rides(host, 0);
+    return place_rides(host, slot) || rd.due[host * SLOTS + (int)slot];
+}
+
+// R38: the first wagon carries a pack's effect that is the train's (mirror_in_train): the unit's object of the type it
+// stands on never runs for it (run_positions, op1f_fx_chain_run: its rack, or silence while that is not ready), and it
+// counts its declared cost (wagon_cost). Any thread: a name's first byte and the rides' word.
+static int mirror_carries(int host, u32 slot) {
+    int m = mirror[CI(host, slot)];
+    return rack_name[CI(host, slot)][m][0] && wagons[CI(host, slot)][m].type >= 0 && mirror_in_train(host, slot);
+}
+
+// R38: the unit's slot holds the first wagon's pack's effect's words (set where mirror_push
+// writes them for the train; cleared once a push, a load, an adoption or the end of the train has written another
+// effect's words, after those writes); and a sound's place that left "train" with one on its first wagon, no pick of
+// the unit's list seen yet (rides_frame, record_applied, left_frame): its wagon is kept as it is, no ride of it asked.
+static volatile u8 slot_pack_words[CHAINS];
+static u8 left_wait[CHAINS];
+static u32 applied_at[CHAINS];                                                       // the frame + 1 of the slot's last apply (record_applied), 0 none
+
+// R38: the unit's object of the type the first wagon's pack's effect stands on is skipped (run_positions,
+// op1f_fx_chain_run: the rack plays, or silence while it is not ready) only while the slot holds that effect's words, in
+// the train or waiting for a pick after it: before a turn's rest the effect of before plays, as fx train 24 had it.
+static int mirror_held(int host, u32 slot) {
+    u32 ci = CI(host, slot);
+    int m = mirror[ci];
+    return slot_pack_words[ci] && rack_name[ci][m][0] && wagons[ci][m].type >= 0 && (mirror_in_train(host, slot) || left_wait[ci]);
+}
+
+// R38: the first wagon's Live: a rack's (build_rack, made ready by rack_frame, run by run_positions in place of the
+// unit's object) while it carries a pack's effect in the train; else none, the unit's object plays it. At the knob's
+// rest (the frame without a push waiting, and mirror_push): before it the wagon plays what it played. The master's
+// effect, which the firmware runs itself, is held off meanwhile at the firmware's switch (another switch: MIDI).
+static void mirror_live(int host, u32 slot) {
+    int m = mirror[CI(host, slot)];
+    Live* l = &live[host][m];
+    const Wagon* w = &wagons[CI(host, slot)][m];
+    const char* name = rack_name[CI(host, slot)][m];
+    if (mirror_in_train(host, slot) && name[0] && w->type >= 0) {
+        if (!l->rack || l->type != w->type || !name_same(l->rack_name, name)) build_rack(host, m, w->type, name);
+        if (host == MASTER_HOST && RD8(HOST[host].fx_active)) STOCK_ON_MASTER(0u);
+        return;
+    }
+    if (!l->rack && !l->rack_name[0]) return;
+    l->rack = 0;                                                                   // the audio thread meets the unit's object from now on
+    asm volatile("" ::: "memory");
+    l->obj = 0;
+    l->rack_name[0] = 0;
+    l->type = NONE;
+}
+
 static void mirror_silent(int host, u32 slot);
-static void mirror_push(int host, u32 slot) {
+// R38: `whole` where the slot held another wagon's pack's effect until now (a click that made this wagon the first):
+// the wagon's own words and switch go to the slot, never read from it.
+static void mirror_push(int host, u32 slot, int whole = 0) {
     int knob = mirror[CI(host, slot)];
     Wagon* w = &wagons[CI(host, slot)][knob];
+    if (rack_name[CI(host, slot)][knob][0] && w->type >= 0 && mirror_in_train(host, slot)) {
+        // R38: a pack's effect on the first wagon in the train: the rack plays it (its Live first, so that no block meets
+        // the unit's object of the type it stands on), and the slot takes that type with the wagon's words and coupling,
+        // as a pick of that type would, the wagon's words kept (the pick's start values, not the slot's)
+        mirror_live(host, slot);
+        if (host == MASTER_HOST) {
+            // R38: the master's effect, which the firmware runs between the train's two parts: that type with the
+            // wagon's words, switched off at the firmware's switch, so that it runs nothing there (the rack's `on` is
+            // the wagon's coupling); what the mixer's own save writes
+            if (slot_type(host, slot) != w->type) slot_put(host, slot, w->type, w->params, 0);
+            else {
+                slot_write_params(host, slot, w->params);
+                if (RD8(HOST[host].fx_active)) STOCK_ON_MASTER(0u);
+            }
+            doc_type[CI(host, slot)] = w->type;
+        } else if (slot_type(host, slot) == w->type) {
+            slot_write_params(host, slot, w->params);
+            doc_params(host, slot, w->params);
+            WR8(HOST[host].fx_active + slot, w->coupled ? 1 : 0);
+            if (w->coupled != doc_fx_active((void*)(patch_record(host, slot) + 8))) doc_active(host, slot, w->coupled);
+        } else {
+            slot_put(host, slot, w->type, w->params, w->coupled);
+            mirror_document(host, slot, w, "push");
+        }
+        switch_owed[CI(host, slot)] = 0;
+        stock_type_seen[CI(host, slot)] = slot_type(host, slot);
+        slot_pack_words[CI(host, slot)] = 1;                                     // R38: the slot holds its words now (mirror_held)
+        return;
+    }
     if (rack_name[CI(host, slot)][knob][0] && w->type >= 0) {                     // R5: a pack's effect wished on the first wagon: the frame rides it
         mirror_silent(host, slot);
         return;
     }
+    // R38: the first wagon played a pack's effect in the train until this pick: its rack ends before the unit's object
+    // plays, and the slot (which held that effect's words and, on the master, its switch off) takes the wagon's pick
+    // whole, as another type would, even where the unit's effect picked is the type the pack's stood on
+    int was_rack = whole || live[host][knob].rack != 0 || live[host][knob].rack_name[0] != 0;   // R38: or the slot held the first wagon of before's (open_wagon_page)
     if (w->type >= 0) {
-        if (slot_type(host, slot) == w->type) {
+        if (slot_type(host, slot) == w->type && !was_rack) {
             slot_read_params(host, slot, w->params);
             if (switch_owed[CI(host, slot)] == knob + 1 && w->coupled) switch_give(host, slot);   // 17: the switch a hold left to this rest, not read back as off
             w->coupled = RD8(HOST[host].fx_active + slot) ? 1 : 0;
@@ -2010,7 +2159,13 @@ static void mirror_push(int host, u32 slot) {
     } else {
         WR8(HOST[host].fx_active + slot, 0);
         if (host < INSTRUMENTS && doc_fx_active((void*)(patch_record(host, slot) + 8))) doc_active(host, slot, 0);   // H6c: an empty mirror wagon is an inactive effect in the document as well (19: the master has none)
+        if (w->coupled) switch_owed[CI(host, slot)] = (u8)(knob + 1);            // R38: that "off" is the empty wagon's own, not an uncoupling: the next effect brings the wagon's coupling (17's switch owed; a push of the slot's own type read our 0 back, 17 to 24)
     }
+    // R38: the rack ends only now, after the slot's writes (slot_put clears the producer's word first, then the type and
+    // the words): until here the rack plays, so that no block runs the unit's object of the type the pack's effect stood
+    // on, on its words; then the slot holds another effect's words
+    mirror_live(host, slot);
+    slot_pack_words[CI(host, slot)] = 0;
     stock_type_seen[CI(host, slot)] = slot_type(host, slot);
 }
 
@@ -2050,7 +2205,7 @@ static u8 wish_from_pick[CHAINS];                              // R5: the first 
 // the train's keeps the wagon's), and, where `keep`, its own four words, which the base writes over with the effect's
 // start values at its next frame: put back now and at the frames that follow (restore). Nothing while the pack is away.
 static void mirror_ride(int host, u32 slot, int keep) {
-    if (host == MASTER_HOST) return;                                       // 20: the master has no record to pick on (its first wagon carries none of the packs' effects)
+    if (host == MASTER_HOST) return;                                       // 20: the master has no record to pick on (R38: a pack's effect on its first wagon is the train's, mirror_in_train)
     int knob = mirror[CI(host, slot)];
     const Op1fRackEntry* e = rack_find(rack_name[CI(host, slot)][knob]);
     if (e == 0) return;
@@ -2121,6 +2276,8 @@ static void restore_frame(int host, u32 slot) {
 // it is on), the wagon's own coupling kept.
 static void wish_frame(int host, u32 slot) {
     if (host == MASTER_HOST) return;                                       // 20: as mirror_ride
+    if (mirror_in_train(host, slot)) return;                               // R38: the train's (mirror_push, mirror_live): no ride of it
+    if (left_wait[CI(host, slot)]) return;                                 // R38: the train left, no pick seen yet: kept as it is (left_frame)
     int knob = mirror[CI(host, slot)];
     if (!rack_name[CI(host, slot)][knob][0] || wagons[CI(host, slot)][knob].type < 0) return;
     if (rack_find(rack_name[CI(host, slot)][knob])) { mirror_ride(host, slot, wish_from_pick[CI(host, slot)] ? 0 : 1); return; }
@@ -2167,7 +2324,7 @@ static u32 mirror_runs(int host, u32 slot) {
 static u32 wagon_cost(int host, u32 slot, int k, int at_turn) {
     const Wagon* w = &wagons[CI(host, slot)][k];
     u32 cost = cargo_cost(w->type, cargo_name(host, slot, k), w->coupled);
-    if (at_turn && k == mirror[CI(host, slot)]) {                                // 17
+    if (at_turn && k == mirror[CI(host, slot)] && !mirror_carries(host, slot)) {   // 17; R38: not a pack's effect in the train (the unit's object never runs for it): its declared cost
         u32 runs = mirror_runs(host, slot);
         if (runs > cost) cost = runs;
     }
@@ -2336,6 +2493,7 @@ static void refuse(int host, int knob, int type, const char* name) {
 // the knob's rest. R5: past the unit's own eleven, every registered effect, in the list's order: the wagon takes the
 // effect it stands on as its type and the pack's start values as its four words (a stock effect's remembered words are
 // for that effect alone); on the first wagon the pack's effect is a wish the frame turns into a ride after the rest.
+// R38: but on the first wagon of a place in the train (mirror_in_train) it is the train's, as on the others: no ride.
 static void pick(int host, int knob, int delta) {
     u32 slot = gui_slot(host);
     Wagon* w = &wagons[CI(host, slot)][knob];
@@ -2343,7 +2501,8 @@ static void pick(int host, int knob, int delta) {
     if (browse_knob[host] == knob && browse_slot[host] == slot && order_holds(browse_item[host], ORDER_ALL))
         item = browse_item[host];                                            // 20: on from the effect the turn stands on
     int step = delta > 0 ? 1 : -1;
-    int packs = knob == mirror[CI(host, slot)] ? ORDER_NO_PACKS : ORDER_RIDEABLE;   // 21: the walk passes what the checks below would (one scan an item tried)
+    int first_only = knob == mirror[CI(host, slot)] && !mirror_in_train(host, slot);   // R38: the first wagon of a place in the train walks the others' order
+    int packs = first_only ? ORDER_NO_PACKS : ORDER_RIDEABLE;   // 21: the walk passes what the checks below would (one scan an item tried)
     const Op1fRackEntry* riding = knob == mirror[CI(host, slot)] ? mirror_riding(host, slot) : 0;
     if ((int)st.frames - st.pending_since[host][knob] >= REST_FRAMES) turn_passed[host][knob] = 0;
     for (;;) {
@@ -2351,7 +2510,7 @@ static void pick(int host, int knob, int delta) {
         if (item == ORDER_END) break;                                        // the ends of the list
         const Op1fRackEntry* e = 0;
         int type = item;
-        if (type >= ORDER_RACK && knob == mirror[CI(host, slot)]) continue;    // R14: no pack's effect on the first wagon: its pick would make the place ride it and end the train
+        if (type >= ORDER_RACK && first_only) continue;                      // R14: no pack's effect on the first wagon: its pick would make the place ride it and end the train (R38: but in the train, where the rack plays it)
         if (type >= ORDER_RACK) {
             e = rack_entry((u32)(type - ORDER_RACK));
             if (e == 0) return;
@@ -2533,6 +2692,7 @@ static void open_wagon_page(int host, int knob) {
     u32 slot = gui_slot(host);
     int old = mirror[CI(host, slot)];
     if (old != knob) {
+        int held = mirror_carries(host, slot);                               // R38: the slot holds the first wagon's pack's effect (the type it stands on, its words; the master's switch off)
         // R5: the wagon that was first, where its place rode a pack's effect, keeps that effect and plays it on the
         // train; but not where the new first wagon carries the very effect of the unit's the ride stands on: then the
         // place goes on riding, the new first wagon plays and is named by the pack's effect, and the old one plays the
@@ -2552,8 +2712,8 @@ static void open_wagon_page(int host, int knob) {
         live[host][knob].type = NONE;
         st.pending_type[host][knob] = NONE;
         st.push_pending[host] = 0;
-        if (rack_name[CI(host, slot)][knob][0] && rack_find(rack_name[CI(host, slot)][knob])) mirror_ride(host, slot, 1);   // R5: a pack's effect with its own words, ridden now, before the page's key asks for its screen
-        else mirror_push(host, slot);
+        if (rack_name[CI(host, slot)][knob][0] && rack_find(rack_name[CI(host, slot)][knob]) && !mirror_in_train(host, slot)) mirror_ride(host, slot, 1);   // R5: a pack's effect with its own words, ridden now, before the page's key asks for its screen
+        else mirror_push(host, slot, held);                                  // R38: in the train, a pack's effect too (its rack plays it); after one, the new first wagon's own words and switch
         st.pending_type[host][old] = wagons[CI(host, slot)][old].type;          // the former mirror needs a module instance now
         st.pending_since[host][old] = (int)st.frames - REST_FRAMES;
         mark_dirty(host);
@@ -2614,7 +2774,7 @@ static int knob_click(int host, int knob, int shifted) {
     if (shifted) randomize(host, knob);
     else if (wagons[CI(host, slot)][knob].type >= 0) {
         if (!cargo_name(host, slot, knob)) { ++st.taps; open_wagon_page(host, knob); }
-        else if (knob != mirror[CI(host, slot)] && rack_find(rack_name[CI(host, slot)][knob])) { ++hp.clicks; take_page = TAKE_HOSTED + knob; }   // 20: the master's too
+        else if ((knob != mirror[CI(host, slot)] || mirror_in_train(host, slot)) && rack_find(rack_name[CI(host, slot)][knob])) { ++hp.clicks; take_page = TAKE_HOSTED + knob; }   // 20: the master's too; R38: the first wagon's in the train too
     }
     return 1;
 }
@@ -2757,7 +2917,7 @@ extern "C" int op1f_train_hosted(int place, int knob) {
     if (gui_slot(host) != slot || !place_rides(host, slot)) return OP1F_NOT_HERE;
     if (!master && (int)RD32(MODE_AUDIO) != host) return OP1F_NOT_HERE;     // 20: the synth and the drum share their `which`: only the playing one's instance is its wagon's (the master always plays)
     Wagon* w = &wagons[CI(host, slot)][knob];
-    const Op1fRackEntry* e = knob == mirror[CI(host, slot)] || w->type < 0 ? 0 : rack_find(rack_name[CI(host, slot)][knob]);
+    const Op1fRackEntry* e = w->type < 0 ? 0 : rack_find(rack_name[CI(host, slot)][knob]);   // R38: the first wagon's too (the place rides "train": its pack's effect is the train's)
     if (e == 0) return OP1F_NOT_HERE;
     // 21: a pick not landed yet (a tap straight after a turn): the frame builds the wagon's Live at the knob's rest and
     // rack_frame makes its effect ready over the frames after, and until then the base holds no ready instance of it
@@ -3529,7 +3689,10 @@ static void chain_from_values(int host, u32 slot, const int* values, char (*name
     int m = mirror[CI(host, slot)], extra = 0;
     for (int k = 0; k < WAGONS; ++k) if (k != m && wagons[CI(host, slot)][k].type >= 0 && wagons[CI(host, slot)][k].coupled) extra = 1;
     int flagged = ((u32)values[CHAIN_INTS] & (u32)FLAG_NOT_RIDING) != 0;
-    if (extra && !flagged && !rack_name[CI(host, slot)][m][0]) {
+    // R38: a pack's effect on the first wagon no longer holds the start back (it is the train's: mirror_in_train), and
+    // makes one due even with no other wagon (a train of it alone was riding when written, the flag says otherwise)
+    int first_rack = rack_name[CI(host, slot)][m][0] && wagons[CI(host, slot)][m].type >= 0;
+    if ((extra || first_rack) && !flagged) {
         rd.due_at[place] = rd.first_due[place] = st.frames + (u32)RIDE_DELAY_FRAMES + (rd.in_frame ? 0u : 1u);
         rd.due[place] = 1;
     }
@@ -3639,8 +3802,9 @@ static void load_file() {
     }
     // 20: the eighteenth element, the master's (a reader of 18 stops at the seventeenth): the tag 101, a 1, then the
     // master's chain as a sound's (its 48 integers and the names' tail). The fork `train` writes the same element, so the
-    // file moves between the two. The master's first wagon carries none of the packs' effects: one there (a file of that
-    // fork) is the unit's effect it stands on.
+    // file moves between the two. 20 to 24: the master's first wagon carries none of the packs' effects: one there (a
+    // file of that fork) is the unit's effect it stands on. R38: it keeps it, the train's while the master rides "train"
+    // (mirror_in_train); master_left_train makes it the unit's effect it stands on where the master no longer does.
     if (shape && tag == ROOT_TAG_V3 && STOCK_JSON_SIZE(&root) >= 3 + INSTRUMENTS * SLOTS) {
         void* e = STOCK_JSON_AT(&root, 2 + INSTRUMENTS * SLOTS);
         int size = is_array(e) ? STOCK_JSON_SIZE(e) - 2 : 0;
@@ -3656,9 +3820,7 @@ static void load_file() {
             if (kat >= 0) kept_from_tail(slot_ints, seen, kat, texts);
             ag_amount[CI(MASTER_HOST, 0)] = (u8)gain_from_tail(slot_ints, seen, at);   // R36: the gain tail, behind those (before the texts' room)
             chain_from_values(MASTER_HOST, 0, slot_ints, at >= 0 ? names : 0, kat >= 0 ? texts : 0);
-            u32 ci = CI(MASTER_HOST, 0);
-            rack_name[ci][mirror[ci]][0] = 0;
-            kept_drop(MASTER_HOST, 0, mirror[ci]);                                // 20: and its text
+            u32 ci = CI(MASTER_HOST, 0);                                          // R38: the first wagon's pack's effect kept (20 dropped it and its text here)
             known[ci] = 1;
             ++st.loads;
         }
@@ -4397,7 +4559,8 @@ static void mirror_write(int host, u32 slot) {
     int knob = mirror[CI(host, slot)];
     Wagon* w = &wagons[CI(host, slot)][knob];
     if (rack_name[CI(host, slot)][knob][0] && w->type >= 0) {                     // R5: a pack's effect on the first wagon: ridden with the preset's words, or held off while its pack is away
-        if (rack_find(rack_name[CI(host, slot)][knob])) mirror_ride(host, slot, 1);
+        if (mirror_in_train(host, slot)) mirror_push(host, slot);                // R38: in the train (riding, or a ride of it due): the rack plays it, the slot takes the type it stands on
+        else if (rack_find(rack_name[CI(host, slot)][knob])) mirror_ride(host, slot, 1);
         else mirror_silent(host, slot);
         return;
     }
@@ -4413,7 +4576,9 @@ static void mirror_write(int host, u32 slot) {
         }
     } else {
         WR8(HOST[host].fx_active + slot, 0);
+        if (w->coupled) switch_owed[CI(host, slot)] = (u8)(knob + 1);            // R38: the empty wagon's "off", owed back to the next effect (as mirror_push)
     }
+    slot_pack_words[CI(host, slot)] = 0;                                         // R38: the wagon's own effect's words (mirror_held)
     stock_type_seen[CI(host, slot)] = slot_type(host, slot);
 }
 
@@ -4457,15 +4622,17 @@ static void preset_load(int host, int row) {
     ag_amount[CI(host, slot)] = presets.gain[s];                                   // R36: the preset's amount, 0 when it has none (before the texts, whose room it shares)
     chain_from_values(host, slot, values, presets.rack[s], presets.kept[s]);  // R5: a pack's effect by its name; 19: with its kept text
     int moved_from = -1;
-    int riding = place_rides(host, slot), m = mirror[CI(host, slot)];
+    int m = mirror[CI(host, slot)];
     char* first = rack_name[CI(host, slot)][m];
-    // R14: riding "train", the mirror takes no pack's effect (its pick would end the train): it goes to the first wagon in signal order with one of the unit's own, else to the first empty one, else (four packs' effects) its wagon is loaded empty.
-    if (wagons[CI(host, slot)][m].type < 0 || (riding && first[0])) {               // H6g: a file whose wagons leave the mirrored knob empty (a two- or three-effect chain made on the PC fills the
+    // R14 moved the mirror off a pack's effect while the place rode "train" (its pick would have ended the train). R38: no
+    // more: there a pack's effect on the first wagon is the train's (mirror_write pushes it, the rack plays it), so the
+    // mirror moves only off an empty wagon, to the first effect in signal order, a pack's too.
+    if (wagons[CI(host, slot)][m].type < 0) {                                   // H6g: a file whose wagons leave the mirrored knob empty (a two- or three-effect chain made on the PC fills the
         int to = -1, empty = -1;                                                  // blue, ochre and grey knobs): the mirror moves to the first effect in signal order, so stock's page shows an
         for (int p = 0; p < WAGONS && to < 0; ++p) {                              // effect of the chain, on, instead of the previous effect switched off (as first heard on the unit)
             int k = knob_at(host, slot, p);
             if (wagons[CI(host, slot)][k].type < 0) { if (empty < 0) empty = k; }
-            else if (!riding || !rack_name[CI(host, slot)][k][0]) to = k;
+            else to = k;
         }
         if (to < 0 && first[0]) to = empty;
         if (to < 0 && first[0]) {
@@ -4560,6 +4727,11 @@ static void t3_release(int host) {
     ls.t3_pressed[host] = 0;
     ag_hold_list[host] = 0;
     if (ls.t3_acted[host] || ls.open[host]) return;
+    {                                                                        // R38: a pack's effect on the first wagon in the train: its own page, as a click on it (the master's: PLACE_MASTER)
+        u32 slot = gui_slot(host);
+        int m = mirror[CI(host, slot)];
+        if (mirror_in_train(host, slot) && wagons[CI(host, slot)][m].type >= 0 && rack_find(rack_name[CI(host, slot)][m])) { ++hp.clicks; take_page = TAKE_HOSTED + m; return; }
+    }
     unit_page(host);                                                         // 20
 }
 
@@ -4872,6 +5044,8 @@ static void reconcile(int host, u32 slot, const char* why, int told = 0) {
         remember(host, slot, m, mw);
         rack_name[CI(host, slot)][m][0] = 0;                             // R5: the document brought an effect: a pack's wished on the first wagon is let go
         kept_drop(host, slot, m);                                    // 19: and its text
+        slot_pack_words[CI(host, slot)] = 0;                         // R38: the slot holds the document's effect's words (mirror_held)
+        left_wait[CI(host, slot)] = 0;                               // R38: a pick of another effect (sound_left_train)
         mw->type = dt;
         mw->coupled = doc_fx_active(doc);
         document_owed[CI(host, slot)] = (switch_owed[CI(host, slot)] || document_owed[CI(host, slot)]) && !mw->coupled ? (u8)(m + 1) : 0;   // 17: the empty wagon's "off" still stands in it, from pick to pick
@@ -4910,9 +5084,12 @@ extern "C" void op1f_fx_patch_apply(void* descriptor) {
 // The records' apply virtual (vtable + 0x10; the words 0x8401f894 and 0x8401f870, H1b): every application of a
 // record's document to its slot passes here: the boot's applies of all sixteen records (1.8 s in, after the slots
 // files are loaded and the documents rebuilt), the slot switch, the browser's pick, the preset jobs.
+static void sound_left_train(int host, u32 slot);
 static void record_applied(int host, void* record) {
     u32 slot = *(u32*)((u8*)record + 4) & 7u;
     ((ApplyFn)(host ? STOCK_APPLY_DRUM : STOCK_APPLY_SYNTH))(record);
+    applied_at[CI(host, slot)] = st.frames + 1u;                     // R38: a pick of the unit's list passes here (left_frame)
+    if (left_wait[CI(host, slot)] && !mirror_in_train(host, slot)) sound_left_train(host, slot);   // R38: the pick after the ride of "train" ended: the list's pick stands (the slot's words, the apply's)
     reconcile(host, slot, "apply");
 }
 
@@ -4988,6 +5165,85 @@ static void master_reconcile(const char* why) {
         STOCK_LOG(3, LOG_FILE, 6, "chain reconcile: master (%s): the master's %s -> %s; mirror %d order %d%d%d%d: %s, %s, %s, %s; %s",
                   why, fx_name(t), action, mirror[ci], knob_at(host, 0, 0), knob_at(host, 0, 1), knob_at(host, 0, 2), knob_at(host, 0, 3),
                   wagon_word(host, 0, 0), wagon_word(host, 0, 1), wagon_word(host, 0, 2), wagon_word(host, 0, 3), place_rides(host, 0) ? "on the train" : "a plain effect");
+    }
+}
+
+// R38: the master taken off "train" (a pick in its list) with a pack's effect on its first wagon: that wagon becomes the
+// unit's effect it stands on, with its words, coupled as the master's switch now says (the list's pick switches it on),
+// as fx train 24 reads such a file; its rack ends. A pick of another effect changes the type word after: reconcile.
+static void master_left_train() {
+    const int host = MASTER_HOST;
+    u32 ci = CI(host, 0);
+    int m = mirror[ci];
+    if (!rack_name[ci][m][0]) return;
+    Wagon* w = &wagons[ci][m];
+    rack_name[ci][m][0] = 0;
+    kept_drop(host, 0, m);
+    mirror_live(host, 0);
+    slot_pack_words[ci] = 0;                                                     // R38: the unit's effect's own words now
+    if (w->type >= 0 && slot_type(host, 0) == w->type) w->coupled = RD8(HOST[host].fx_active) ? 1 : 0;
+    mark_dirty(host);
+    STOCK_LOG(3, LOG_FILE, 53, "chain master: off the train: its first wagon (knob %d) now the unit's %s, %s", m, fx_name(w->type), w->coupled ? "coupled" : "uncoupled");
+}
+
+// R38: a sound's place taken off "train" by a pick in the unit's list (of an effect of the unit's or another pack's)
+// with a pack's effect on its first wagon: that wagon becomes what the unit now holds, as the master's does
+// (master_left_train): the unit's effect it stands on, with the slot's words and switch where the slot has that type;
+// its rack ends. So the list's pick stands: fx train 24's frame would take the name for a wish and ride that effect again. A
+// pick of another effect changes the type after (reconcile). Only for a pick (left_frame): a ride of "train" ended
+// otherwise keeps the wagon as it is (left_wait), and one begun again plays it as before.
+static u8 ride_ended[INSTRUMENTS];                                                   // bit s: the sound's slot s left "train" at this frame (rides_frame)
+enum { PICK_FRAMES = REST_FRAMES };                                                  // R38: an apply this close before a ride's end was its pick
+static const Op1fRackEntry* rack_entry_of_id(u32 id) {
+    for (u32 i = 0; id && i < rack_entry_count; ++i) {
+        const Op1fRackEntry* e = rack_entry(i);
+        if (e && e->id == id) return e;
+    }
+    return 0;
+}
+static void sound_left_train(int host, u32 slot) {
+    u32 ci = CI(host, slot);
+    int m = mirror[ci];
+    left_wait[ci] = 0;
+    if (!rack_name[ci][m][0]) return;
+    // R38: the place that now rides that very effect (picked in the unit's list: the base's ride, asked here and not
+    // from mirror_ride_id, which the last rack_frame left at 0 while the place rode "train") keeps its name and text
+    const Op1fRackEntry* now = rack_entry_of_id(op1f_rack_at(&op1f_card_fx_train, place_of(host, slot)));
+    if (now && name_same(rack_name_of(now), rack_name[ci][m])) return;
+    Wagon* w = &wagons[ci][m];
+    rack_name[ci][m][0] = 0;
+    kept_drop(host, slot, m);
+    if (st.current_slot[host] == (int)slot) mirror_live(host, slot);            // the audio thread meets the unit's object from now on
+    if (w->type >= 0 && slot_type(host, slot) == w->type) {
+        slot_read_params(host, slot, w->params);
+        w->coupled = RD8(HOST[host].fx_active + slot) ? 1 : 0;
+    }
+    slot_pack_words[ci] = 0;                                                     // the unit's effect's own words now (mirror_held)
+    mark_dirty(host);
+    STOCK_LOG(3, LOG_FILE, 72, "chain train: %s s%u off the train: its first wagon (knob %d) now the unit's %s, %s", host_word(host), slot, m, fx_name(w->type), w->coupled ? "coupled" : "uncoupled");
+}
+
+// R38: once a frame, the sounds' places that left "train" with a pack's effect on the first wagon: an apply of the slot
+// just before the ride's end (the unit's list applies its pick before our frame sees the ride end) is its pick; else
+// the wagon waits as it is (left_wait) until a pick (record_applied: the unit's own effect, also one of the same type;
+// op1f_rack_at not 0: another pack's effect) or a ride of "train" again, which plays it as before.
+static void left_frame() {
+    for (int h = 0; h < INSTRUMENTS; ++h) {
+        u32 ended = ride_ended[h];
+        ride_ended[h] = 0;
+        for (u32 s = 0; s < (u32)SLOTS; ++s) {
+            u32 ci = CI(h, s);
+            if (!initialised[ci] || !known[ci]) continue;
+            int named = rack_name[ci][mirror[ci]][0] != 0;
+            if (((ended >> s) & 1u) && named && !mirror_in_train(h, s)) {
+                if (applied_at[ci] && st.frames + 1u - applied_at[ci] <= (u32)PICK_FRAMES) sound_left_train(h, s);
+                else left_wait[ci] = 1;
+                continue;
+            }
+            if (!left_wait[ci]) continue;
+            if (mirror_in_train(h, s) || !named) { left_wait[ci] = 0; continue; }
+            if (op1f_rack_at(&op1f_card_fx_train, place_of(h, s)) != 0) sound_left_train(h, s);
+        }
     }
 }
 
@@ -5251,7 +5507,7 @@ static void rack_frame(int host, u32 slot) {
         u32 which = rack_which(host, k);                                    // 20
         rk.no_room[host][k] = 0;                                            // 20
         if (playing) kept_left(host, slot, k);                              // 20: before this chain's place is told at the `which`
-        if (k == mirror[CI(host, slot)] || !l->rack_name[0]) {
+        if ((k == mirror[CI(host, slot)] && !mirror_in_train(host, slot)) || !l->rack_name[0]) {   // R38: the first wagon's Live in the train is a rack's as another wagon's (mirror_live)
             if (playing) place_told(host, k, (u32)OP1F_PLACE_NONE, "", ""); // 20: the playing instrument's alone
             continue;
         }
@@ -5302,6 +5558,11 @@ static void make_live(int host, u32 slot, int drop_push) {
     chain_ready[host] = 0;
     for (int k = 0; k < WAGONS; ++k) {
         Wagon* w = &wagons[CI(host, slot)][k];
+        if (k == mirror[CI(host, slot)] && mirror_carries(host, slot)) {      // R38: a pack's effect in the train: its rack at once (no block runs meanwhile), not a Live left empty until the knob's rest
+            build_rack(host, k, w->type, rack_name[CI(host, slot)][k]);
+            st.pending_type[host][k] = NONE;
+            continue;
+        }
         if (k == mirror[CI(host, slot)]) { live[host][k].obj = 0; live[host][k].rack = 0; live[host][k].rack_name[0] = 0; live[host][k].type = NONE; st.pending_type[host][k] = NONE; continue; }
         build_wagon(host, k, w, rack_name[CI(host, slot)][k]);                   // R5: a pack's effect, or the wagon's own object
         for (int i = 0; i < PARAMS; ++i) live[host][k].ctx[i] = w->params[i];
@@ -5354,6 +5615,8 @@ static void frame_host(int host) {
     if (!st.push_pending[host]) {                                           // R5: the first wagon's wish given or held; what the unit's pick set put back
         wish_frame(host, slot);
         restore_frame(host, slot);
+        mirror_live(host, slot);                                            // R38: its pack's effect in the train a rack's Live (or none): a ride begun or ended, a slot made live
+
         m = mirror[CI(host, slot)];
         mw = &wagons[CI(host, slot)][m];
     }
@@ -5675,10 +5938,12 @@ static void allocate_master_regions() {
 // (lfo 12's PC test found that fault); a place that begins to ride lets its flag follow its ride again.
 // 20: the master's bit too (16), the stage's being called, and a ride of the master begun, for the frame.
 static volatile u32 master_ride_began;
+static u32 master_ride_ended;                                     // R38: the master's ride of "train" ended at this frame
 static void rides_frame() {
     u32 rides = op1f_riding(&op1f_card_fx_train, (unsigned)TRAIN_ASK);
     u32 turned = (rides ^ op1f_train_rides) & ((1u << PLACES) - 1u);
     if ((((rides & ~op1f_train_rides) >> MASTER_PLACE) & 1u) != 0) master_ride_began = 1;   // 20
+    if ((((op1f_train_rides & ~rides) >> MASTER_PLACE) & 1u) != 0) master_ride_ended = 1;   // R38
     op1f_train_rides = rides;
     master_stage_ok = op1f_stage(&op1f_card_fx_train, TRAIN_STAGE_ASK) ? 1u : 0u;          // 20
     for (int p = 0; p < PLACES; ++p) {
@@ -5687,7 +5952,7 @@ static void rides_frame() {
         if ((rides >> p) & 1u) {
             rd.no_flag[p] = 0;
             ride_began[host] = (u8)(ride_began[host] | (1u << (p & 7)));   // frame_host makes the extra wagons anew where it is the slot on the screen
-        }
+        } else if (host < INSTRUMENTS) ride_ended[host] = (u8)(ride_ended[host] | (1u << (p & 7)));   // R38: sound_left_train, at this frame
         if (!file_loaded || !known[CI(host, p & 7)]) continue;         // the base's rides at the start, before the file is read: nothing to write (a write now would put empty chains over the file)
         st.dirty[host] = 1;                                        // not mark_dirty: the chain did not change, the presets' lamp stays
         st.dirty_since[host] = (int)st.frames;
@@ -5780,6 +6045,11 @@ extern "C" void op1f_chain_frame(u16* fb) {
     for (int h = 0; h < HOSTS; ++h)
         for (u32 s = 0; s < (h == MASTER_HOST ? 1u : (u32)SLOTS); ++s) if (!initialised[CI(h, s)]) init_slot(h, s);
     order_fazer = RD8(FAZER_SHOWN) ? 1u : 0u;                      // 21: what the picker's order needs of the frame, read where R6b made its table (order_build)
+    if (master_ride_ended) {                                       // R38: the master taken off the train
+        master_ride_ended = 0;
+        if (initialised[CI(MASTER_HOST, 0)] && !place_rides(MASTER_HOST, 0)) master_left_train();
+    }
+    left_frame();                                                  // R38: the sounds taken off the train by a pick (no ride of it due: a load's keeps its name)
     if (master_ride_began && initialised[CI(MASTER_HOST, 0)]) {    // 20: the master put on the train: its first wagon is the effect under the layer
         master_ride_began = 0;
         reconcile(MASTER_HOST, 0, "the ride began");
