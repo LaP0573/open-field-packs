@@ -157,6 +157,15 @@ extern "C" i32 __attribute__((weak)) op1f_duck_gain[EXT_TRACKS] asm("op1f_duck_g
 // Step R6g (build_r6g_solo.cpp): the hold-to-solo of tracks 5-8, LaP0573/open-field#6. Weak, so a link without that unit is as before.
 extern "C" i32 __attribute__((weak)) op1f_ext_solo_gain(u32 t) asm("op1f_ext_solo_gain");          // 0 for a track soloed out in this block, else 0x7fffffff
 extern "C" int __attribute__((weak)) op1f_ext_solo_heard(u32 t) asm("op1f_ext_solo_heard");        // not 0 while the track is held: its mute is passed over
+// 8 tracks 15: a stage for each tape track, offered to one other pack (an effect on tape tracks), weak, so a link
+// without such a pack is as before. op1f_tapetrain_block: at the start of the mixer's call, tracks 1-4 stand in the
+// firmware's own per-track buffers and may be changed there (their change is the pack's to add into the sums).
+// op1f_tapetrain_ext_block(shares): tracks 5-8's shares of the tape's sums, 128 words a track (64 left, 64 right, Q31,
+// after the strip and the tape level), zeros for a silent track, changed in place; 8 tracks adds them into the sums
+// after the call. Both run on the audio thread, every block, also while the tape stands (a tail goes on ringing).
+extern "C" void __attribute__((weak)) op1f_tapetrain_block() asm("op1f_tapetrain_block");
+extern "C" void __attribute__((weak)) op1f_tapetrain_ext_block(i32* shares) asm("op1f_tapetrain_ext_block");
+static i32 ext_share[EXT_TRACKS][2 * BLOCK_SAMPLES];
 
 static inline i32 mult_t(i32 a, i32 b) {                            // R = Ra * Rb (T): fraction multiply, truncated
     i32 r;
@@ -346,6 +355,11 @@ extern "C" int op1f_read_block_ext(int speed, void* state, int rolling) {
 // filter the result.
 extern "C" void op1f_mixer_ext(int speed, void* state) asm("op1f_mixer_ext");
 extern "C" void op1f_mixer_ext(int speed, void* state) {
+    if (&op1f_tapetrain_block != 0) op1f_tapetrain_block();
+    const int staged = &op1f_tapetrain_ext_block != 0;
+    if (staged)
+        for (u32 t = 0; t < EXT_TRACKS; ++t)
+            for (u32 i = 0; i < 2 * BLOCK_SAMPLES; ++i) ext_share[t][i] = 0;
     if (ext_count) {
         u32 track_of[EXT_TRACKS];                                      // the active tracks, in job order
         u32 count = 0;
@@ -399,6 +413,11 @@ extern "C" void op1f_mixer_ext(int speed, void* state) {
                         u32 magnitude_right = (u32)(out_right < 0 ? -out_right : out_right);
                         if (magnitude_right > magnitude) magnitude = magnitude_right;
                         if (magnitude > peak[t]) peak[t] = magnitude;
+                        if (staged) {                                 // 15: the track's share, added after the stage
+                            ext_share[t][i] = mult_t(gain, out_left);
+                            ext_share[t][BLOCK_SAMPLES + i] = mult_t(gain, out_right);
+                            continue;
+                        }
                         sum_left = add_s(sum_left, mult_t(gain, out_left));
                         sum_right = add_s(sum_right, mult_t(gain, out_right));
                     }
@@ -424,6 +443,20 @@ extern "C" void op1f_mixer_ext(int speed, void* state) {
             ++op1f_ext_play_blocks;
             op1f_ext_play_tracks += count;
             if (active) ++op1f_ext_play_active;
+        }
+    }
+    if (staged) {                                                      // 15: the stage, then the shares into the sums
+        op1f_tapetrain_ext_block(&ext_share[0][0]);
+        for (u32 i = 0; i < BLOCK_SAMPLES; ++i) {
+            i32 sum_left = 0, sum_right = 0;
+            for (u32 t = 0; t < EXT_TRACKS; ++t) {
+                sum_left = add_s(sum_left, ext_share[t][i]);
+                sum_right = add_s(sum_right, ext_share[t][BLOCK_SAMPLES + i]);
+            }
+            if (sum_left | sum_right) {
+                SUM_LEFT[i] = add_s(SUM_LEFT[i], sum_left);
+                SUM_RIGHT[i] = add_s(SUM_RIGHT[i], sum_right);
+            }
         }
     }
     STOCK_MIXER(speed, state);
