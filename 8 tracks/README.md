@@ -31,6 +31,23 @@ One thing to watch: if you record on that tape without the pack, the firmware ma
 
 MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), importing a file onto `track_5.wav` to `track_8.wav` in disk mode, and the cassette and mini-disc tape styles with eight tracks.
 
+## Version 15
+
+Version 15 changes nothing you see or hear either. It lets one other pack put effects on each tape track, tracks 5 to 8 included, through the two names in the section below. If none of your packs offers them, 15 does what 14 does.
+
+Version 15 has not run on a unit yet.
+
+## For other packs: a stage for each tape track (version 15)
+
+The tape has no place where a pack can work on one track's sound: the firmware mixes tracks 1 to 4 into the tape's sums, and 8 tracks adds 5 to 8 to them, all in one call. Version 15 opens that call to one other pack, which offers either name or both. 8 tracks calls them only when some pack offers them (weak names), so with no such pack nothing changes, not even the cost.
+
+| Name | When and what |
+| --- | --- |
+| `op1f_tapetrain_block()` | Every block, first in the tape mixer's call. Tracks 1 to 4 stand in the firmware's own per-track buffers, after their level, pan and mute: the pack may change them there, and adds what it changed into the tape's sums itself |
+| `op1f_tapetrain_ext_block(shares)` | Every block, after 8 tracks has made tracks 5 to 8. `shares`: 4 tracks of 128 words (64 left, then 64 right, Q31), each track's share of the tape's sums after its strip and the tape level, zeros for a silent track. The pack changes them in place; 8 tracks then adds the four into the sums |
+
+Both run on the audio thread, in every block, also while the tape stands still, so an echo's tail rings on. Nothing there may wait: no log, no file, no division. Only one pack may offer each name. The names are the ones tape train already offers, so it and other packs that use them work as they are.
+
 ## Version 14
 
 Version 14 changes nothing you see or hear. It lets another pack work on tracks 5 to 8: a pack that rewrites a tape in place, like atticusmas's speedlock (not out yet), can now change 5 to 8 along with 1 to 4, through the four names in the next section. If none of your packs uses them, 14 does exactly what 13 did, and your tapes stay as they are.
