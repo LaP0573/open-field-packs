@@ -9,7 +9,7 @@ I want them to feel stock. Each one should look and play like something Teenage 
 | Pack | What it does | |
 | --- | --- | --- |
 | 8 tracks | Eight tape tracks instead of four. | [manual](8%20tracks/README.md) |
-| fx train | Up to four effects in a row on each synth and drum sound and on the master, picked as "train" in the sound's or the master's own list of effects, with presets. | [manual](fx%20train/README.md) |
+| fx train | Up to four effects in a row on each synth and drum sound and on the master, picked as "train" in the sound's or the master's own list of effects, with presets and an auto gain that can keep the train as loud as the sound going in. | [manual](fx%20train/README.md) |
 | lfo | Four LFOs on each synth and drum sound, picked as "ufo" in the sound's own LFO list, with presets. | [manual](lfo/README.md) |
 | maestro | A sequencer that plays a whole chord from one key, with the next chords or a melody on the right half of the keyboard. | [manual](maestro/README.md) |
 | more sounds | No limit of 500 on your own sounds: saving keeps working past it. | [manual](more%20sounds/README.md) |
