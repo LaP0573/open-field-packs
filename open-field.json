@@ -1,13 +1,14 @@
 {
   "about": "What of open-field the packs here are built with, and nothing else of it: its tools, its linker scripts and the headers named below, at this commit. build.py takes them from a checkout's history. The headers are the base's: what a pack by anyone includes to use a card's levels, and the small gate for log lines.",
   "repository": "https://github.com/LaP0573/open-field",
-  "commit": "185deda7687bf2aa071ccc5b00bfffd2cd0f9e84",
+  "commit": "3ced39e9435a6f980cce0c66501ca63826678a9f",
   "headers": [
     "module/build_q_quiet.h",
     "module/build_r1_card.h",
     "module/build_r4b_card.h",
     "module/build_r5_card.h",
-    "module/build_r6e_card.h"
+    "module/build_r6e_card.h",
+    "module/op1f_wagon_art.h"
   ],
   "packs": ["8 tracks", "fx train", "lfo", "sidechain"],
   "shared": "shared"

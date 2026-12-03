@@ -1,4 +1,14 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// 2026-12-02: fx train 26: a wagon carrying a pack's effect is drawn as that effect's own picture, where the effect
+// offers one (module/op1f_wagon_art.h, open-field's pull request 54: an Op1fWagonArt named by the effect's ask, at
+// most 80 by 64 pixels of one byte each, an index into up to 256 RGB565 colours, 0 see-through). The page is a
+// document the firmware draws, and such a picture is no part of it: the dressing leaves out the character of the
+// effect the pack's effect stands on and keeps where the wagon stands (art_wagons), and op1f_train_paint, which
+// painted nothing since R6b, lays the picture on the frame's canvas at the next frame (op1f_paint_block), a column at
+// a time. It moves as the wagon does (the slide, the hop, the sag, the siding), leans and bobs a little on the line, and
+// is dim grey on the siding. An effect without a picture, a pack away, or a picture out of the header's limits: the
+// wagon is drawn as the effect it stands on, as up to 25, and nothing is painted. The chain unit hands the pictures
+// in op1f_chain_racks, read from the entry it already finds for each wagon.
 // 2026-12-02: fx train 24 (R36): the autogain's card. While the chain unit's op1f_train_gain_view says the amount of the
 // place on the screen is being set (T3 held and a knob turned, and a second after the last such turn), the card after a
 // turn shows it in place of a wagon's: the card with no knob's colour (neither box nor knob of the four), the word fx
@@ -217,6 +227,7 @@
 
 typedef unsigned int u32;
 typedef unsigned char u8;
+typedef unsigned short u16;
 typedef int i32;
 
 typedef void (*LogFn)(int level, const char* file, int line, const char* format, ...);
@@ -251,7 +262,10 @@ extern "C" int __attribute__((weak)) op1f_presets_available() OP1F_NAMED("op1f_p
 extern "C" void __attribute__((weak)) op1f_chain_view(int host, Op1fChainView* out) OP1F_NAMED("op1f_chain_view");
 // R5: the packs' effects on the wagons of the slot on the screen (fx train 14's chain unit, which holds the same
 // structure): per knob the effect's name or 0, whether its pack is away; the pack's effect a refused pick named, or 0.
-struct Op1fChainRacks { const char* name[4]; int away[4]; const char* refused; };
+// 26: and the picture that effect offers for its wagon, or 0 (module/op1f_wagon_art.h; the chain unit holds it to the
+// header's limits).
+#include "op1f_wagon_art.h"
+struct Op1fChainRacks { const char* name[4]; int away[4]; const char* refused; const Op1fWagonArt* art[4]; };
 extern "C" void __attribute__((weak)) op1f_chain_racks(int host, Op1fChainRacks* out) OP1F_NAMED("op1f_chain_racks");
 // 20: a turn that stands on an effect over the ceiling (the chain unit's op1f_train_stand): the knob or -1, the effect's
 // name, what it needs beside what the rest of the train leaves it
@@ -377,7 +391,7 @@ static int lfo_mode;                              // this frame dresses the LFO 
 // the centre of its placeholder, as the labels'; a wagon's translation moves it).
 // 20 [A]: one more, the host's word at the top right ("master" on the master's train), where it stands in the picture.
 enum { NAME_LABELS = 2 * WAGONS + 6, NAME_DARK_AT = WAGONS, NAME_RED_AT = 2 * WAGONS, NAME_CARD_AT = 2 * WAGONS + 1, NAME_CARDS_AT = 2 * WAGONS + 2,
-       NAME_DIM_AT = 2 * WAGONS + 3, NAME_WHY_AT = 2 * WAGONS + 4, NAME_HOST_AT = 2 * WAGONS + 5, NAME_CHARS = 23, NAME_WIDTH = PITCH - 2, CARD_WIDTH = 68, WHY_X = 35, SCREEN_W = 480 };
+       NAME_DIM_AT = 2 * WAGONS + 3, NAME_WHY_AT = 2 * WAGONS + 4, NAME_HOST_AT = 2 * WAGONS + 5, NAME_CHARS = 23, NAME_WIDTH = PITCH - 2, CARD_WIDTH = 68, WHY_X = 35, SCREEN_W = 480, CARD_LEFT = 402 };   // 26: the card's left edge, its soft pixel included (the unit's own popup's picture, at 403)
 static const char NAME_PART[NAME_LABELS][16] = { "fxname_1", "fxname_2", "fxname_3", "fxname_4", "fxname_d1", "fxname_d2", "fxname_d3", "fxname_d4",
                                                  "fxname_red", "fxname_card", "fxname_cards", "fxname_dim", "fxname_why", "fxname_host" };
 struct NameLabel {
@@ -400,6 +414,14 @@ enum { GAIN_DX_Q = (440 - 35) * Q, GAIN_AUTO_DY_Q = -(50 * Q + Q / 2), GAIN_GAIN
 static int gain_logged;                           // R36: the line of the autogain's first card written
 static int dressed_place = -1;                    // the place dressed at the last frame, -1 for none (R36: here, the dressing reads it)
 static int paint_host = -1;                       // the host the last dressing was the train's for, -1 for none (the UFOs, nothing dressed)
+// 26: the wagons whose pack's effect offers its own picture, as the last dressing placed them (the wagon's translation,
+// its lean on the line in Q10 degrees, on its siding or not), painted at the next frame (op1f_train_paint) over the
+// picture that dressing drew, where the character of the effect it stands on is not shown.
+struct ArtWagon { const Op1fWagonArt* art; i32 x_q, y_q, lean_q; int off; };
+static ArtWagon art_wagons[WAGONS];
+static int art_count, art_clip;                   // how many; the first column the card after a turn covers, the screen's width with no card
+static int art_lamp = -1;                         // 26: the wagon of the list the lamp stands on, -1 for none (no lamp shown, or its wagon has no picture)
+static i32 art_lamp_x_q, art_lamp_y_q;            // 26: the lamp's translation as the last dressing placed it (fxlamp), the wagon's own
 static u32 paints, paint_frames;                  // texts set, frames that named a pack's effect, since the start
 
 // A name wanted in a placeholder at this dressing: in small letters, as the unit's own labels' texts are (the font draws
@@ -1313,7 +1335,7 @@ static void dress(int host, const Op1fChainView& v, int running) {
     int gain = !lfo_mode && &op1f_train_gain_view != 0 ? op1f_train_gain_view(dressed_place, &gain_showing) : -1;
     int gain_up = gain >= 0 && gain_showing != 0;
     Op1fChainRacks racks;                                                          // R5: the packs' effects on the wagons
-    for (int k = 0; k < WAGONS; ++k) { racks.name[k] = 0; racks.away[k] = 0; }
+    for (int k = 0; k < WAGONS; ++k) { racks.name[k] = 0; racks.away[k] = 0; racks.art[k] = 0; }
     racks.refused = 0;
     if (&op1f_chain_racks != 0) op1f_chain_racks(host, &racks);
     Op1fTrainStand stand;                                                          // 20: a turn that stands on an effect over the ceiling
@@ -1333,6 +1355,9 @@ static void dress(int host, const Op1fChainView& v, int running) {
     }
     if (host == MASTER_HOST) name_want(NAME_HOST_AT, "master", 0, 0);         // 20: which train this is, top right in the sky
     paint_host = host;
+    art_count = 0;                                                                 // 26
+    art_lamp = -1;
+    art_clip = (card_up || gain_up) ? (int)CARD_LEFT : (int)SCREEN_W;            // 26: no picture under fx train 24's auto gain card either (the same card, fxcard)
     int shown_label[CARGOS][LABEL_VARIANTS];
     for (int t = 0; t < CARGOS; ++t) for (int c = 0; c < LABEL_VARIANTS; ++c) shown_label[t][c] = 0;
     int shown_car[CARGOS][COPIES], shown_dim[CARGOS][COPIES], shown_none[COPIES], used[CARGOS], used_none = 0;   // H4: a type's copies handed out in position order
@@ -1382,8 +1407,17 @@ static void dress(int host, const Op1fChainView& v, int running) {
             rotate_about(n_wheel[k][w], wheel_deg, cx_q, WHEEL_Y_Q, 0, 0);
             rotate_about(n_wheeld[k][w], wheel_deg, cx_q, WHEEL_Y_Q, 0, 0);
         }
-        // the character: the effect's, dim on the siding, the tumbleweed on an empty wagon
-        if (has) {
+        // the character: the effect's, dim on the siding, the tumbleweed on an empty wagon (26: a pack's effect's own
+        // picture in its place, painted at the next frame; on the line it leans and bobs a little, as a load does)
+        if (has && racks.art[k] != 0) {
+            ArtWagon* a = &art_wagons[art_count++];
+            a->art = racks.art[k]; a->x_q = x; a->y_q = y; a->lean_q = 0; a->off = off;
+            if (!off) {
+                int d = phase_deg(ph08) + 97 * k;
+                a->lean_q = 2 * sin_q(d + 108);
+                a->y_q += (3 * sin_q(2 * d)) >> 1;
+            }
+        } else if (has) {
             int c = used[t] < COPIES ? used[t]++ : COPIES - 1;
             if (off) { place(n_dim[t][c], x, y); shown_dim[t][c] = 1; }
             else { place(n_car[t][c], x, y); shown_car[t][c] = 1; }
@@ -1426,7 +1460,11 @@ static void dress(int host, const Op1fChainView& v, int running) {
             prev_right = x + WAGON_W * Q;
             prev_y = this_y;
         }
-        if (k == v.mirror) { place(n_lamp, x, y); lamp_placed = 1; }
+        if (k == v.mirror) {
+            place(n_lamp, x, y);
+            lamp_placed = 1;
+            if (has && racks.art[k] != 0) { art_lamp = art_count - 1; art_lamp_x_q = x; art_lamp_y_q = y; }   // 26: its picture, added above, leaves the lamp in front
+        }
         place(n_hint[k], x, 0);
         show(n_hint[k], shift);
     }
@@ -1487,13 +1525,6 @@ extern "C" int op1f_train_available() {
 // R2: for lfo's copy, which answers by it while this pack runs.
 extern "C" int op1f_fx_train_page_ready() OP1F_NAMED("op1f_fx_train_page_ready");
 extern "C" int op1f_fx_train_page_ready() { return screen_built; }
-#endif
-
-#ifndef OP1F_R2_LFO_COPY
-// R5's paint of the names, from the pack's frame function: R6b sets them as texts of the picture (names_apply), so
-// nothing is painted; the frame function still calls it first.
-extern "C" void op1f_train_paint(const Op1fFrame* now) OP1F_NAMED("op1f_train_paint");
-extern "C" void op1f_train_paint(const Op1fFrame* now) { (void)now; }
 #endif
 
 // ---------------------------------------------------------------- 19: the master's train page, over the mixer
@@ -1779,3 +1810,81 @@ extern "C" void op1f_train_page_frame(const Op1fFrame* now) {
     presets_said[2] = presets_refused;
     STOCK_LOG(3, LOG_FILE, 7, "train page: the effect presets shown over it %u times, closed %u, refused by the base %u; at frame %u", presets_shows, presets_closes, presets_refused, now->frame);
 }
+
+#ifndef OP1F_R2_LFO_COPY
+// R5's paint, from the pack's frame function, first, before anything is dressed again. R6b set the names as texts of
+// the picture, and it painted nothing until 26.
+// 26: the pictures of the packs' effects that offer one (module/op1f_wagon_art.h), over the picture the last dressing
+// drew, and only while the train is the page on the screen: the frame names this pack's page and hands a canvas (the
+// base hands none under its own top page or the unit's notice), and neither the presets' list nor the save screen is
+// asked over it, nor was in the last ART_WAIT frames (the base takes a page closed at its next frame and the GUI shows
+// that at the frame after). Left of the card after a turn while it is up (art_clip): the card lies over the wagons,
+// as it does over the document's own characters.
+// A column at a time (op1f_paint_block, one pixel wide, index 0 see-through): the canvas keeps a column's pixels side
+// by side, so a column is written where a row of the same pixels would touch as many lines of the cache as it is
+// wide. On the line each row is moved by the wagon's lean about y 140 (a turn of two degrees at the most, as a
+// shear): a column takes each row's pixel from the column that row's move names. On the siding every colour is the
+// dim grey of the page's dim characters by how light it is, the near-black fills black. No division. Nothing is
+// painted, and nothing more is done than before 26, where no wagon has a picture.
+enum { ART_KEY = 0xf81f, ART_PIVOT_Y = 140, TAN_DEGREE_Q = 18, DIM_R = 11, DIM_G = 25, DIM_B = 14, ART_WAIT = 3 };   // tan 1 degree in 1024ths; #5B6670
+static u16 art_colours[256], art_column[OP1F_WAGON_ART_TALL];
+static signed char art_shift[OP1F_WAGON_ART_TALL];
+static u32 art_wait;
+
+static u16 art_colour(u32 c, int dim) {
+    if (!dim) return c == (u32)ART_KEY ? (u16)(ART_KEY ^ 1) : (u16)c;
+    u32 r = (c >> 11) * 2, g = (c >> 5) & 63, b = (c & 31) * 2;                   // each part out of 63
+    u32 w = r > g ? r : g;
+    w = w > b ? w : b;
+    w = w > 32 ? 32 : w;                                                           // a stroke's full grey and more: all dim; a soft edge: less
+    return (u16)((((DIM_R * w) >> 5) << 11) | (((DIM_G * w) >> 5) << 5) | ((DIM_B * w) >> 5));
+}
+
+// 26: the lamp (fxlamp) about its translation, Q10: the left ray's end at 55.343 and the right's at 68.657, the top ray's
+// at 120 and the pole's foot at 138, each widened by its round cap's half pixel
+enum { LAMP_X0_Q = 56159, LAMP_X1_Q = 70817, LAMP_Y0_Q = 122368, LAMP_Y1_Q = 141824 };
+
+static void paint_art(void* canvas, const ArtWagon& w, int lamp) {
+    const Op1fWagonArt* a = w.art;
+    const u32 count = a->count;
+    const int wide = a->width, tall = a->height;
+    for (u32 i = 1; i < count; ++i) art_colours[i] = art_colour(a->colours[i], w.off);
+    i32 x0 = ((w.x_q + Q / 2) >> 10) + a->x, y0 = ((w.y_q + Q / 2) >> 10) + a->y;
+    // 26: the lamp stays in front: on its wagon the picture leaves out the lamp's box on the screen (the pixels its
+    // strokes touch where the dressing placed it, one more round them), in the picture's columns and rows; none elsewhere
+    int lamp_c0 = 1, lamp_c1 = 0, lamp_r0 = 1, lamp_r1 = 0;
+    if (lamp) {
+        lamp_c0 = ((art_lamp_x_q + LAMP_X0_Q) >> 10) - 1 - x0;
+        lamp_c1 = ((art_lamp_x_q + LAMP_X1_Q + Q - 1) >> 10) - x0;
+        lamp_r0 = ((art_lamp_y_q + LAMP_Y0_Q) >> 10) - 1 - y0;
+        lamp_r1 = ((art_lamp_y_q + LAMP_Y1_Q + Q - 1) >> 10) - y0;
+    }
+    int least = 0, most = 0;
+    for (int r = 0; r < tall; ++r) {
+        int move = ((ART_PIVOT_Y - (a->y + r)) * w.lean_q * TAN_DEGREE_Q + (1 << 19)) >> 20;
+        art_shift[r] = (signed char)move;
+        if (move < least) least = move;
+        if (move > most) most = move;
+    }
+    for (int c = least; c < wide + most && x0 + c < art_clip; ++c) {
+        const u8* px = a->pixels;
+        const int cut = c >= lamp_c0 && c <= lamp_c1;
+        for (int r = 0; r < tall; ++r, px += wide) {
+            u32 from = (u32)(c - art_shift[r]), index = from < (u32)wide ? px[from] : 0u;
+            if (cut && r >= lamp_r0 && r <= lamp_r1) index = 0;
+            art_column[r] = index != 0 && index < count ? art_colours[index] : (u16)ART_KEY;
+        }
+        op1f_paint_block(canvas, x0 + c, y0, 1, tall, art_column, 1, ART_KEY);
+    }
+}
+
+extern "C" void op1f_train_paint(const Op1fFrame* now) OP1F_NAMED("op1f_train_paint");
+extern "C" void op1f_train_paint(const Op1fFrame* now) {
+    int host = paint_host;
+    if (host < 0 || art_count == 0) return;
+    if (host == MASTER_HOST ? page_asked != (void*)screen_object[1] : presets_asked != 0) { art_wait = ART_WAIT; return; }
+    if (art_wait != 0) { --art_wait; return; }
+    if (now->bytes < 40u || now->canvas == 0 || now->popup || now->page != &OWN_CARD) return;
+    for (int i = 0; i < art_count; ++i) paint_art(now->canvas, art_wagons[i], i == art_lamp);
+}
+#endif

@@ -1,4 +1,7 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// 2026-12-01: fx train 26: op1f_train_paint, still first, paints again: the pictures of the packs' effects that offer
+// one for their wagon (build_r6b_train.cpp).
+//
 // 2026-11-27: fx train 20 [A]: one call more, last: the master's frame step (op1f_train_master_frame,
 // build_r16_master.cpp: the effect screens read once, the first wagon's page left with the mixer). op1f_train14_rides
 // no longer ends the master's ride, and op1f_train_page_frame now runs the master's page step first.
@@ -58,7 +61,7 @@ extern "C" void op1f_train_master_frame(const Op1fFrame* now) OP1F_NAMED("op1f_t
 
 extern "C" void fx_train_frame(const Op1fFrame* now) OP1F_NAMED("fx_train_frame");
 extern "C" void fx_train_frame(const Op1fFrame* now) {
-    op1f_train_paint(now);                                                  // R5: the names of the packs' effects on the frame's picture
+    op1f_train_paint(now);                                                  // R5; 26: the packs' effects' own wagon pictures on the frame's picture
     if (op1f_r2_move_step(&op1f_card_fx_train, "user/fx/", op1f_fx_holds_preset, now)) op1f_fx_presets_owed();
     op1f_fx_frame();
     op1f_train14_see(now);                                                  // R14: the train's page up, before the chain reads it

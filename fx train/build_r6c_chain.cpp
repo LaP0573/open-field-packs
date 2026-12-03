@@ -1,4 +1,7 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// 2026-12-02: fx train 26: op1f_chain_racks also hands the picture a wagon's effect offers for itself (rack_art:
+// module/op1f_wagon_art.h, the word at +180 of an ask's table of 184 bytes or more, held to the header's limits), for
+// the train's page to paint. It is read from the entry the wagon's name was already found by.
 // 2026-12-02: the pack `fx train` version 25 (step R38): the first wagon of a train (the synth's, the drum's and the
 // master's) offers and plays the packs' effects while its place rides "train", as the other wagons
 // do: every wagon. 18 to 24 shut them out there (R14), since a pack's effect
@@ -494,6 +497,7 @@
 #include "build_i_lfo4.h"
 #include "build_i_patch.h"
 #include "build_q_quiet.h"
+#include "op1f_wagon_art.h"                                 // 26: the picture a pack's effect offers for its wagon
 #include "build_r6e_card.h"                                 // R5: level 8's list and runs beside levels 1 to 7's words; R14: base 35's layers (op1f_riding, the layer helpers)
 
 typedef unsigned int u32;
@@ -5359,19 +5363,32 @@ extern "C" int op1f_chain_train_open(int host) {
 // holds the same structure), beside op1f_chain_view: per knob the name of the pack's effect its wagon carries (the
 // first wagon's ride included), or 0 for one of the unit's own; whether that effect's pack is away (the wagon is
 // silent); the pack's effect a refused pick named, or 0. From the frame function (the display thread).
-struct Op1fChainRacks { const char* name[4]; int away[4]; const char* refused; };
+// 26: and the picture that effect offers for its wagon (module/op1f_wagon_art.h: its ask's table 184 bytes or more, the
+// picture's address at +180), held to the header's limits; 0 for none, for a pack away or a picture out of the limits:
+// the wagon is then drawn as the effect it stands on, as before. Read from the entry the name was found by: no search more.
+struct Op1fChainRacks { const char* name[4]; int away[4]; const char* refused; const Op1fWagonArt* art[4]; };
+static const Op1fWagonArt* rack_art(const Op1fRackEntry* e) {
+    if (e == 0 || e->effect->head.bytes < (u32)OP1F_EFFECT_WAGON_BYTES) return 0;
+    const Op1fWagonArt* a = *(const Op1fWagonArt* const*)((const char*)e->effect + OP1F_WAGON_ART_AT);
+    if (a == 0 || a->bytes < (u32)OP1F_WAGON_ART_BYTES || a->width == 0 || a->width > OP1F_WAGON_ART_WIDE || a->height == 0 ||
+        a->height > OP1F_WAGON_ART_TALL || a->count < 2 || a->count > 256 || a->colours == 0 || a->pixels == 0 ||
+        a->x < -8 || a->x > 72 || a->y < 80 || a->y > 144) return 0;
+    return a;
+}
 extern "C" void op1f_chain_racks(int host, Op1fChainRacks* out) asm("op1f_chain_racks");
 extern "C" void op1f_chain_racks(int host, Op1fChainRacks* out) {
-    for (int k = 0; k < WAGONS; ++k) { out->name[k] = 0; out->away[k] = 0; }
+    for (int k = 0; k < WAGONS; ++k) { out->name[k] = 0; out->away[k] = 0; out->art[k] = 0; }
     out->refused = 0;
     if (host < 0 || host >= HOSTS) return;
     u32 slot = gui_slot(host);
     for (int k = 0; k < WAGONS; ++k) {
         if (wagons[CI(host, slot)][k].type < 0) continue;
         const char* name = cargo_name(host, slot, k);
+        const Op1fRackEntry* e = rack_find(name);
         out->name[k] = name;
-        out->away[k] = name && !rack_find(name);
+        out->away[k] = name && !e;
         if (name && !out->away[k] && rk.no_room[host][k]) out->away[k] = 1;   // 20: refused by the base: silent, as a pack away is
+        if (!out->away[k]) out->art[k] = rack_art(e);                          // 26
     }
     if ((int)st.frames < st.flash_until[host] && rk.refused_name[host][0]) out->refused = rk.refused_name[host];
 }

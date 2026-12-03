@@ -6,8 +6,8 @@
    "sha256": "09ffae6d29aa08ddf309c57b04085062d6fbe11cf0f08b64cbc7d9e7cd8c52d7"
   },
   "fx train.pack": {
-   "bytes": 437845,
-   "sha256": "16dd3be963d25b577e531a8a7505b3052daf3b45ffbc5fc3b18c31193b0fcf91"
+   "bytes": 441389,
+   "sha256": "9363aea00b11c6a1ac1869a0f08f321dccf2e2a03b2c56cef031e52b1af0e85f"
   },
   "lfo.pack": {
    "bytes": 430750,
