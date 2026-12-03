@@ -47,7 +47,7 @@ The knobs:
 
 ## Which effects
 
-All the unit's own effects except the vocoder (fazer only if you've unlocked it), plus every effect your other packs add (open-field 0.31 takes up to 128 of those in all, older releases 16). The same effect can sit on two wagons, on a sound and on the master. On the wagon under the lamp, other packs' effects are skipped: they can sit on the other three.
+All the unit's own effects except the vocoder (fazer only if you've unlocked it), plus every effect your other packs add (open-field 0.31 takes up to 128 of those in all, older releases 16), on any of the four wagons. The same effect can sit on two wagons, on a sound and on the master.
 
 The train has a processing budget. When you turn onto an effect that won't fit, the knob stops on it anyway:
 
@@ -89,19 +89,40 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 
 A sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. Your saved trains stay on the disk.
 
-fx train 24 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.33, and the start screen then shows `1.7.3 - open-field 0.33`.
+fx train 26 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.36, and the start screen then shows `1.7.3 - open-field 0.36`.
+
+## Version 26
+
+New in 26: a pack's effect shows its own picture on its wagon.
+
+Up to 25 a wagon carrying another pack's effect was drawn as the unit's effect that one stands on: boost looked like punch, gate like nitro. An effect pack can now bring a picture of its own for the wagon (open-field's docs, level 8, "Custom wagon artwork"), and the train draws it instead. It rides with the wagon when you move it, sways a little on the line, and goes dim grey on the siding like the others. An effect whose pack brings no picture looks as it did, and so does every effect of the unit's own. The picture stays out from under the auto gain card, as it does under the card after a turn, and the lamp that marks the wagon T3 opens stays in front of it.
+
+It needs the same open-field releases as 25, and your sounds and saved trains stay as they are. The picture is part of the effect's pack: with an older file of that pack, the wagon looks as it did in 25.
+
+hasis ran the picture code on their own unit, and checked it in an emulator of the unit (OS 1.7.3, base.pack 51, with the wagons pack, whose boost, freeze, gate, juneaux, rotary and tape bring pictures): each of the six drawn on a wagon, a wagon moved with shift + turn and uncoupled, the card after a turn over the last wagon, the saved trains' list over the page and gone again, gate's own page from a tap and T3 back. Beignet, which brings no picture, and the unit's own effects looked as before. Not tried: the master's train, a drum sound, the base's own page that asks to confirm something lying over the train, and anything by ear.
+
+Version 26 has run on a unit with 31 packs, on open-field 0.36, with the wagons pack put on for the test. On a synth sound on train, boost showed its own picture on its wagon, and with the lamp on that wagon (a tap moved it there while the wagon carried delay, before I turned it to boost), the lamp stayed in front of the picture. The card after a turn, the auto gain card and the saved trains' list came up with nothing drawn over them, and after a restart the train was as I'd left it. No faults in the unit's log. Not tried on a unit yet: a drum sound and the master's train. I haven't played 26 by ear.
+
+To go back, copy fx train 25 over it: [its file is at commit `a07e7c0`](https://raw.githubusercontent.com/LaP0573/open-field-packs/a07e7c09dc8d69d03858c75ba84fbd75a208d018/fx%20train.pack). Version 25 reads 26's sounds and saved trains as its own.
 
 ## Version 25
 
-New in 25:
+New in 25: other packs' effects on the wagon under the lamp too.
 
-- **A pack's effect shows its own picture on its wagon.** Up to 23 a wagon carrying another pack's effect was drawn as the unit's effect that one stands on: boost looked like punch, gate like nitro. An effect pack can now bring a picture of its own for the wagon (open-field's docs, level 8, "Your own wagon picture"), and the train draws it in place of the borrowed one. It rides with the wagon when you move it, sways a little on the line, and goes dim grey on the siding like the others. An effect whose pack brings no picture looks as it did, and so does every effect of the unit's own.
+Up to 24 that wagon skipped them, so an effect like footage or crush could only go on the other three. Now all four wagons offer them, on a sound and on the master.
 
-It needs the same open-field releases as 23, and your sounds and saved trains stay as they are. The picture is part of the effect's pack: with an older file of that pack, the wagon looks as it did in 23.
+- Turn the wagon under the lamp onto another pack's effect and the sound stays on train.
+- Tap its knob, or press T3 on the train, for that pack's own page. T3 there brings you back.
+- It stays there over a restart, and in a sound or a saved train you load.
+- On the master, while another pack's effect is under the lamp, the mixer saves the master's own effect switched off. So without fx train the master plays with no effect there.
 
-The picture code has run on my unit as my own fx train 24 build; merged onto your 24 (auto gain) as 25 it was built and checked in the emulator only. It ran in an emulator of the unit (OS 1.7.3, base.pack 51, with the wagons pack, whose boost, freeze, gate, juneaux, rotary and tape bring pictures): each of the six drawn on a wagon; a wagon moved with shift + turn, and uncoupled; the card after a turn over the last wagon; the saved trains' list over the page and gone again; gate's own page from a tap, and T3 back. A wagon carrying beignet, which brings no picture, and the unit's own effects were drawn as 23 draws them. Not tried: the master's train, a drum sound, the base's own page that asks to confirm something lying over the train, and anything by ear.
+And one fix, there since 17: turn the wagon under the lamp to NONE and back onto the effect it had, and it could come back uncoupled, silent until you held its knob. Now it comes back as it was.
 
-To go back, copy fx train 24 over it: [its file is at commit `33f4e77`](https://github.com/LaP0573/open-field-packs/raw/33f4e77/fx%20train.pack). Version 24 reads 25's sounds and saved trains as its own.
+It needs the same open-field releases as 24, and your sounds and saved trains stay as they are.
+
+Version 25 has run on a unit with 29 packs, on open-field 0.35 plus a fix to the base that isn't released yet: it takes away a short flash of the unit's own effect page when the wagon under the lamp changes effect. On a synth sound on train, shiibe's footage on the wagon under the lamp played, T3 opened its page and brought me back, and it was still there after a restart. Turned to NONE and back, the wagon came back coupled. No faults in the unit's log. Not tried on a unit yet: a drum sound, and another pack's effect under the master's lamp. I haven't played 25 by ear.
+
+To go back, copy fx train 24 over it: [its file is at commit `33f4e77`](https://github.com/LaP0573/open-field-packs/raw/33f4e773f3a0ec25d65bc9cdbba229c512949863/fx%20train.pack). Version 24 reads 25's sounds and saved trains, with one difference: a sound with another pack's effect under the lamp plays that effect alone, as if you'd picked it in the sound's list, and its other wagons are kept but silent until it's back on train. On the master, 24 puts one of the unit's own effects under the lamp in its place: uncoupled if the mixer had saved, otherwise playing on the other pack's settings. Check that wagon after you go back.
 
 ## Version 24
 

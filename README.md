@@ -9,7 +9,7 @@ I want them to feel stock. Each one should look and play like something Teenage 
 | Pack | What it does | |
 | --- | --- | --- |
 | 8 tracks | Eight tape tracks instead of four. | [manual](8%20tracks/README.md) |
-| fx train | Up to four effects in a row on each synth and drum sound and on the master, picked as "train" in the sound's or the master's own list of effects, with presets and an auto gain that can keep the train as loud as the sound going in. | [manual](fx%20train/README.md) |
+| fx train | Up to four effects in a row, the unit's own or other packs', on each synth and drum sound and on the master, picked as "train" in the sound's or the master's own list of effects, with presets and an auto gain that can keep the train as loud as the sound going in. | [manual](fx%20train/README.md) |
 | lfo | Four LFOs on each synth and drum sound, picked as "ufo" in the sound's own LFO list, with presets. | [manual](lfo/README.md) |
 | maestro | A sequencer that plays a whole chord from one key, with the next chords or a melody on the right half of the keyboard. | [manual](maestro/README.md) |
 | more sounds | No limit of 500 on your own sounds: saving keeps working past it. | [manual](more%20sounds/README.md) |
@@ -52,6 +52,8 @@ The faster start of `fx train` 22 (its page's parts found in one walk) is from [
 Opening the effect's page with a tap right after a turn, in `fx train` 23, is from [pull request 27](https://github.com/LaP0573/open-field-packs/pull/27), by [hooligan333](https://github.com/hooligan333).
 
 The four names that let another pack read and set the maps of tracks 5 to 8, in `8 tracks` 14, are from [pull request 16](https://github.com/LaP0573/open-field-packs/pull/16), by [atticusmas](https://github.com/atticusmas).
+
+A pack's effect drawn as its own picture on its wagon, in `fx train` 26, is from [pull request 29](https://github.com/LaP0573/open-field-packs/pull/29), by [hasis](https://github.com/hasis).
 
 ## For developers
 
