@@ -1,6 +1,19 @@
 {
   "changes": [
     {
+      "version": 11,
+      "date": "2026-12-04",
+      "items": [
+        "Chord + bass: a new play mode, the chord with its bass line under it.",
+        "11th and 13th chords on shift + grey.",
+        "Hold a left key and press blue to clear it.",
+        "Hold a left key, then shift + an arrow, to move that chord alone an octave.",
+        "Hold shift and a left key, then press a right key, to give that chord the right key's note as its root.",
+        "Five melody layouts for the black keys, on shift + a grey press in melody mode: melody, extend, blues, approach, hybrid.",
+        "A setting, GREY CONFIRM: storing onto a key that already holds a chord waits for a grey press."
+      ]
+    },
+    {
       "version": 10,
       "date": "2026-11-25",
       "items": [
