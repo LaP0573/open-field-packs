@@ -1,4 +1,8 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// 2026-12-04: fx train 27 (step R40): a tap that moves the lamp off a wagon carrying a pack's effect in the train
+// gives that wagon's rack its own words first (open_wagon_page). Since 25 the rack kept running there on its Live's
+// words, last set for another effect on that knob or never (its rack ran on the unit's words while the wagon was the
+// first): it played on them, zeros where none were set, and its page showed them until a knob was turned on it.
 // 2026-12-02: fx train 26: op1f_chain_racks also hands the picture a wagon's effect offers for itself (rack_art:
 // module/op1f_wagon_art.h, the word at +180 of an ask's table of 184 bytes or more, held to the header's limits), for
 // the train's page to paint. It is read from the entry the wagon's name was already found by.
@@ -2708,6 +2712,11 @@ static void open_wagon_page(int host, int knob) {
             kept_drop(host, slot, old);                                          // 19: a new pack's effect on that wagon: no text yet
             ++rk.converts;
         }
+        // R40: the wagon that was first keeps its Live where it carried a pack's effect in the train (its rack: the frame
+        // builds nothing at the knob's rest, the type and the name being the same), and that rack ran on the unit's
+        // words until now, never on its own (run_positions). Its own are given before it leaves the first place, so its
+        // next block runs on the wagon's words (25 and 26 ran it on the Live's last words: another effect's, or zeros).
+        for (int i = 0; i < PARAMS; ++i) live[host][old].ctx[i] = wagons[CI(host, slot)][old].params[i];
         mirror[CI(host, slot)] = (u8)knob;
         if (switch_owed[CI(host, slot)]) switch_owed[CI(host, slot)] = (u8)(knob + 1);   // 17: the slot's "off" was the empty wagon's: the one tapped brings its own switch
         live[host][knob].obj = 0;                                            // the mirror runs through stock's producer

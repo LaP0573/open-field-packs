@@ -89,7 +89,19 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 
 A sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. Your saved trains stay on the disk.
 
-fx train 26 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.36, and the start screen then shows `1.7.3 - open-field 0.36`.
+fx train 27 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.36, and the start screen then shows `1.7.3 - open-field 0.36`.
+
+## Version 27
+
+New in 27: another pack's effect keeps playing on its settings when the lamp leaves its wagon.
+
+Since 25, when the wagon under the lamp carried another pack's effect and a tap on a different wagon moved the lamp there, the effect left behind stopped using its own settings. It went on playing on settings that weren't its own (left over from an earlier effect on that knob, or all at zero), and a tap on it showed its page with them, until you turned a knob on that page or restarted the unit. Its own settings were kept all along, in the sound and in saved trains. In 27 it keeps playing on them, and its page shows them.
+
+It needs the same open-field releases as 26, and your sounds and saved trains stay as they are.
+
+Version 27 has run on a unit with 30 packs, on open-field 0.36. On a synth sound on train, crush on the second wagon under the lamp, then a tap on delay on the third wagon moved the lamp there, and a tap on crush opened its page at 8 bits, 11025, x1 and 100, its own settings. Similar steps with 26 in an emulator of the unit (crush on the first wagon under the lamp, delay on the third, a tap on delay, then on crush) showed crush at 2 bits, 44100, x1 and 0. With everything put back and a restart, the train was as before. No faults in the unit's log. Not tried on a unit yet: the master's train. I haven't played 27 by ear.
+
+To go back, copy fx train 26 over it: [its file is at commit `26511f6`](https://raw.githubusercontent.com/LaP0573/open-field-packs/26511f6902c6395e4116fde2d5d26cd5db62e9c5/fx%20train.pack). Version 26 reads 27's sounds and saved trains as its own.
 
 ## Version 26
 
