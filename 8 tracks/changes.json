@@ -1,0 +1,32 @@
+{
+  "changes": [
+    {
+      "version": 14,
+      "date": "2026-12-02",
+      "items": [
+        "For pack makers: other packs can read and set the maps of tracks 5 to 8."
+      ]
+    },
+    {
+      "version": 13,
+      "date": "2026-11-29",
+      "items": [
+        "Shift + a knob's click centres the pan of tracks 5 to 8 on the mixer's held page."
+      ]
+    },
+    {
+      "version": 12,
+      "date": "2026-11-27",
+      "items": [
+        "A knob's click mutes tracks 5 to 8 on the mixer's held page."
+      ]
+    },
+    {
+      "version": 11,
+      "date": "2026-11-23",
+      "items": [
+        "Hold the tape key with a track key to solo tracks 5 to 8, as a held track key solos tracks 1 to 4."
+      ]
+    }
+  ]
+}

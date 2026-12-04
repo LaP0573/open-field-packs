@@ -1,0 +1,18 @@
+{
+  "changes": [
+    {
+      "version": 13,
+      "date": "2026-12-01",
+      "items": [
+        "The UFO pages are made when you first open them, so a start leaves more memory free."
+      ]
+    },
+    {
+      "version": 12,
+      "date": "2026-11-24",
+      "items": [
+        "The four LFOs are in the sound's own LFO list, as \"ufo\", on synth and drum sounds."
+      ]
+    }
+  ]
+}

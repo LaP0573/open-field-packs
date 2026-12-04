@@ -1,0 +1,11 @@
+{
+  "changes": [
+    {
+      "version": 10,
+      "date": "2026-11-21",
+      "items": [
+        "The version for OS 1.7.3 and open-field 0.12."
+      ]
+    }
+  ]
+}
