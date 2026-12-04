@@ -89,7 +89,11 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 
 A sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. Your saved trains stay on the disk.
 
-fx train 26 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.36, and the start screen then shows `1.7.3 - open-field 0.36`.
+fx train 27 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.36, and the start screen then shows `1.7.3 - open-field 0.36`.
+
+## Version 27
+
+New in 27: the effects you hide with the pack tidyTE leave the wagons' picker too. tidyTE (a pack by atticusmas, not public yet) takes the unit's own effects you never use (CWO, DELAY, FAZER ...) out of the unit's effect lists; a wagon's knob now passes them by as well. A wagon that already carries a hidden effect keeps it, plays it, and its knob turns on from it. Without tidyTE nothing changes. FAZER stays out while the unit keeps it locked, whatever tidyTE says.
 
 ## Version 26
 
