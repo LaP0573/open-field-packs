@@ -1,61 +1,107 @@
-# Faust's packs for open-field
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="readme/banner-dark.svg">
+    <img src="readme/banner-light.svg" alt="Faust's packs for open-field" width="830">
+  </picture>
+</p>
 
 These are my packs for [open-field](https://github.com/LaP0573/open-field), for an OP-1 Field on OS 1.7.3.
 
 I want them to feel stock. Each one should look and play like something Teenage Engineering could have shipped: the same screens, the same keys, the same habits. They don't change what the Field is. They fill in the places where I kept wishing it did a little more.
 
-## The packs
+<p align="center">
+  <a href="https://lap0573.github.io/open-field/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="readme/install-dark.svg">
+      <img src="readme/install-light.svg" alt="Open the install page: lap0573.github.io/open-field" width="330">
+    </picture>
+  </a>
+</p>
 
-| Pack | What it does | |
-| --- | --- | --- |
-| 8 tracks | Eight tape tracks instead of four. | [manual](8%20tracks/README.md) |
-| fx train | Up to four effects in a row, the unit's own or other packs', on each synth and drum sound and on the master, picked as "train" in the sound's or the master's own list of effects, with presets and an auto gain that can keep the train as loud as the sound going in. | [manual](fx%20train/README.md) |
-| lfo | Four LFOs on each synth and drum sound, picked as "ufo" in the sound's own LFO list, with presets. | [manual](lfo/README.md) |
-| maestro | A sequencer that plays a whole chord from one key, with the next chords or a melody on the right half of the keyboard. | [manual](maestro/README.md) |
-| more sounds | No limit of 500 on your own sounds: saving keeps working past it. | [manual](more%20sounds/README.md) |
-| sidechain | One tape track ducks another, or ducks to the beat. | [manual](sidechain/README.md) |
+<p align="center">Tick the packs you want. The page always offers the latest version from this repository.</p>
+
+> [!WARNING]
+> **At your own risk.** open-field changes your unit's firmware. That can leave a unit unable to start ("bricked"), and it voids the warranty.
+
+> [!NOTE]
+> **Unofficial.** Not made, endorsed or supported by Teenage Engineering, and not affiliated with them.
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="readme/pack-8-tracks-dark.svg"><img src="readme/pack-8-tracks-light.svg" alt="" width="150"></picture><br>
+      <b>8 tracks</b><br>
+      <sub>Eight tape tracks instead of four.</sub><br>
+      <a href="8%20tracks/README.md">manual</a>
+    </td>
+    <td align="center" width="33%">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="readme/pack-fx-train-dark.svg"><img src="readme/pack-fx-train-light.svg" alt="" width="150"></picture><br>
+      <b>fx train</b><br>
+      <sub>Up to four effects in a row on each synth and drum sound and on the master, with presets.</sub><br>
+      <a href="fx%20train/README.md">manual</a>
+    </td>
+    <td align="center" width="33%">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="readme/pack-lfo-dark.svg"><img src="readme/pack-lfo-light.svg" alt="" width="150"></picture><br>
+      <b>lfo</b><br>
+      <sub>Four LFOs on each synth and drum sound, with presets.</sub><br>
+      <a href="lfo/README.md">manual</a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="readme/pack-maestro-dark.svg"><img src="readme/pack-maestro-light.svg" alt="" width="150"></picture><br>
+      <b>maestro</b><br>
+      <sub>A sequencer that plays a whole chord from one key.</sub><br>
+      <a href="maestro/README.md">manual</a>
+    </td>
+    <td align="center" width="33%">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="readme/pack-more-sounds-dark.svg"><img src="readme/pack-more-sounds-light.svg" alt="" width="150"></picture><br>
+      <b>more sounds</b><br>
+      <sub>No limit of 500 on your own sounds.</sub><br>
+      <a href="more%20sounds/README.md">manual</a>
+    </td>
+    <td align="center" width="33%">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="readme/pack-sidechain-dark.svg"><img src="readme/pack-sidechain-light.svg" alt="" width="150"></picture><br>
+      <b>sidechain</b><br>
+      <sub>One tape track ducks another, or ducks to the beat.</sub><br>
+      <a href="sidechain/README.md">manual</a>
+    </td>
+  </tr>
+</table>
+</div>
 
 Each one works on its own or with the others.
 
-## Getting them
+> [!IMPORTANT]
+> **A pack is a program that can read and write the files on your unit.** Only install packs from people you trust. If one acts up, hold the help key (the speech bubble) while you switch on: the unit starts without any packs, that one time.
 
-The easiest way is [the install page](https://lap0573.github.io/open-field/): tick the packs you want. It always offers the latest version from this repository.
+To add a pack without the install page: download its `.pack` file, put the unit in disk mode, copy the file into the `packs` folder, leave disk mode and restart. To remove a pack, delete its file the same way.
 
-By hand: download the `.pack` file, put the unit in disk mode, copy the file into the `packs` folder, leave disk mode and restart. To remove a pack, delete its file the same way.
+<p align="center">
+  If they made your Field more fun:<br>
+  <a href="https://ko-fi.com/loudfrog">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="readme/coffee-dark.svg">
+      <img src="readme/coffee-light.svg" alt="Buy me a coffee on Ko-fi" width="170">
+    </picture>
+  </a>
+</p>
 
-## Before you install
+## thanks
 
-- **Unofficial.** Not made, endorsed or supported by Teenage Engineering, and not affiliated with them.
-- **At your own risk.** open-field changes your unit's firmware. That can leave a unit unable to start ("bricked"), and it voids the warranty.
-- **A pack is a program that can read and write the files on your unit.** Only install packs from people you trust. If one acts up, hold the help key (the speech bubble) while you switch on: the unit starts without any packs, that one time.
+<!-- thanks:start (a script writes this row; do not edit it by hand) -->
+<p>
+  <a href="https://github.com/atticusmas"><img src="https://github.com/atticusmas.png?size=96" width="48" height="48" alt="atticusmas" title="atticusmas"></a>
+  <a href="https://github.com/galfaroth"><img src="https://github.com/galfaroth.png?size=96" width="48" height="48" alt="galfaroth" title="galfaroth"></a>
+  <a href="https://github.com/hasis"><img src="https://github.com/hasis.png?size=96" width="48" height="48" alt="hasis" title="hasis"></a>
+  <a href="https://github.com/hooligan333"><img src="https://github.com/hooligan333.png?size=96" width="48" height="48" alt="hooligan333" title="hooligan333"></a>
+</p>
+<!-- thanks:end -->
 
-## Credits
+Who did what, version by version: [CREDITS.md](CREDITS.md).
 
-The fix of the cost ceiling in `fx train` 17 is from [open-field's pull request 8](https://github.com/LaP0573/open-field/pull/8), by [hooligan333](https://github.com/hooligan333).
-
-Soloing tracks 5 to 8 in `8 tracks` 11 answers [open-field's issue 6](https://github.com/LaP0573/open-field/issues/6), found and worked out by [hasis](https://github.com/hasis).
-
-Muting tracks 5 to 8 with a click of a knob in `8 tracks` 12 is from [pull request 13](https://github.com/LaP0573/open-field-packs/pull/13), by [atticusmas](https://github.com/atticusmas).
-
-In `fx train` 19, tapping a wagon to open another pack's effect page answers a report by [galfaroth](https://github.com/galfaroth) (Veff on Discord), who makes the veff effect packs.
-
-The train on the master and on amp sounds in `fx train` 20, with its lighter picture, names shown whole, the budget shown on a turn and the silent wagon, is from [pull request 15](https://github.com/LaP0573/open-field-packs/pull/15), by [atticusmas](https://github.com/atticusmas).
-
-Centring the pan of tracks 5 to 8 with shift and a click of a knob in `8 tracks` 13 is from [pull request 14](https://github.com/LaP0573/open-field-packs/pull/14), by [atticusmas](https://github.com/atticusmas).
-
-A NONE label on every empty wagon in `fx train` 22 is from [pull request 18](https://github.com/LaP0573/open-field-packs/pull/18), by [atticusmas](https://github.com/atticusmas).
-
-Saving the trains' file as text in `fx train` 22 is from [pull request 19](https://github.com/LaP0573/open-field-packs/pull/19), by [atticusmas](https://github.com/atticusmas).
-
-The faster start of `fx train` 22 (its page's parts found in one walk) is from [pull request 20](https://github.com/LaP0573/open-field-packs/pull/20), by [atticusmas](https://github.com/atticusmas).
-
-Opening the effect's page with a tap right after a turn, in `fx train` 23, is from [pull request 27](https://github.com/LaP0573/open-field-packs/pull/27), by [hooligan333](https://github.com/hooligan333).
-
-The four names that let another pack read and set the maps of tracks 5 to 8, in `8 tracks` 14, are from [pull request 16](https://github.com/LaP0573/open-field-packs/pull/16), by [atticusmas](https://github.com/atticusmas).
-
-A pack's effect drawn as its own picture on its wagon, in `fx train` 26, is from [pull request 29](https://github.com/LaP0573/open-field-packs/pull/29), by [hasis](https://github.com/hasis).
-
-## For developers
+## for developers
 
 The sources of every pack but maestro are here: maestro is shared as its file only. [BUILDING.md](BUILDING.md) says how to build them, change them and send a change.
 

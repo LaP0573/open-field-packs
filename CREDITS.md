@@ -1,0 +1,27 @@
+# Credits
+
+Who did what in these packs, version by version. Thank you.
+
+The fix of the cost ceiling in `fx train` 17 is from [open-field's pull request 8](https://github.com/LaP0573/open-field/pull/8), by [hooligan333](https://github.com/hooligan333).
+
+Soloing tracks 5 to 8 in `8 tracks` 11 answers [open-field's issue 6](https://github.com/LaP0573/open-field/issues/6), found and worked out by [hasis](https://github.com/hasis).
+
+Muting tracks 5 to 8 with a click of a knob in `8 tracks` 12 is from [pull request 13](https://github.com/LaP0573/open-field-packs/pull/13), by [atticusmas](https://github.com/atticusmas).
+
+In `fx train` 19, tapping a wagon to open another pack's effect page answers a report by [galfaroth](https://github.com/galfaroth) (Veff on Discord), who makes the veff effect packs.
+
+The train on the master and on amp sounds in `fx train` 20, with its lighter picture, names shown whole, the budget shown on a turn and the silent wagon, is from [pull request 15](https://github.com/LaP0573/open-field-packs/pull/15), by [atticusmas](https://github.com/atticusmas).
+
+Centring the pan of tracks 5 to 8 with shift and a click of a knob in `8 tracks` 13 is from [pull request 14](https://github.com/LaP0573/open-field-packs/pull/14), by [atticusmas](https://github.com/atticusmas).
+
+A NONE label on every empty wagon in `fx train` 22 is from [pull request 18](https://github.com/LaP0573/open-field-packs/pull/18), by [atticusmas](https://github.com/atticusmas).
+
+Saving the trains' file as text in `fx train` 22 is from [pull request 19](https://github.com/LaP0573/open-field-packs/pull/19), by [atticusmas](https://github.com/atticusmas).
+
+The faster start of `fx train` 22 (its page's parts found in one walk) is from [pull request 20](https://github.com/LaP0573/open-field-packs/pull/20), by [atticusmas](https://github.com/atticusmas).
+
+Opening the effect's page with a tap right after a turn, in `fx train` 23, is from [pull request 27](https://github.com/LaP0573/open-field-packs/pull/27), by [hooligan333](https://github.com/hooligan333).
+
+The four names that let another pack read and set the maps of tracks 5 to 8, in `8 tracks` 14, are from [pull request 16](https://github.com/LaP0573/open-field-packs/pull/16), by [atticusmas](https://github.com/atticusmas).
+
+A pack's effect drawn as its own picture on its wagon, in `fx train` 26, is from [pull request 29](https://github.com/LaP0573/open-field-packs/pull/29), by [hasis](https://github.com/hasis).
