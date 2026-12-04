@@ -1,0 +1,77 @@
+{
+  "changes": [
+    {
+      "version": 27,
+      "date": "2026-12-04",
+      "items": [
+        "A pack's effect keeps its own settings when the lamp moves off its wagon."
+      ]
+    },
+    {
+      "version": 26,
+      "date": "2026-12-03",
+      "items": [
+        "A pack's effect can show its own picture on its wagon."
+      ]
+    },
+    {
+      "version": 25,
+      "date": "2026-12-02",
+      "items": [
+        "Packs' effects on the first wagon too."
+      ]
+    },
+    {
+      "version": 24,
+      "date": "2026-12-02",
+      "items": [
+        "Auto gain: hold T3 and turn any knob to bring the train's output toward the loudness of the sound going in."
+      ]
+    },
+    {
+      "version": 23,
+      "date": "2026-12-01",
+      "items": [
+        "Turn a wagon onto another pack's effect and tap straight away: its page opens."
+      ]
+    },
+    {
+      "version": 22,
+      "date": "2026-11-30",
+      "items": [
+        "NONE on every empty wagon.",
+        "A faster start."
+      ]
+    },
+    {
+      "version": 21,
+      "date": "2026-11-29",
+      "items": [
+        "A wagon offers every effect your packs add, however many you have."
+      ]
+    },
+    {
+      "version": 20,
+      "date": "2026-11-28",
+      "items": [
+        "A train on the master.",
+        "On an amp sound, the train plays all its wagons.",
+        "Long effect names are shown whole."
+      ]
+    },
+    {
+      "version": 19,
+      "date": "2026-11-28",
+      "items": [
+        "Tap a wagon carrying another pack's effect to open that effect's own page."
+      ]
+    },
+    {
+      "version": 18,
+      "date": "2026-11-24",
+      "items": [
+        "The train is in the sound's own list of effects, as \"train\", on synth and drum sounds."
+      ]
+    }
+  ]
+}
