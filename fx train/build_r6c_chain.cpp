@@ -2385,9 +2385,19 @@ static int name_before(const char* a, const char* b) {     // byte order, as the
 // turn passes anyway), ORDER_ALL every one. NONE always; the unit's own as its list shows them; every entry of the
 // base's list but a layer.
 enum { ORDER_NO_PACKS = 0, ORDER_RIDEABLE = 1, ORDER_ALL = 2 };
+// 27: tidyTE's set. A pack that hides the unit's own effects from its lists (tidyTE) offers tidyte_effect_shown(type),
+// type the firmware's number (0 delay .. 10 fazer): 0 for an effect the owner hid. Optional: without that pack the name
+// is 0 and every effect the unit's list shows is in the order, as before. A turn's walk (ORDER_NO_PACKS,
+// ORDER_RIDEABLE) passes a hidden effect by; ORDER_ALL (where a wagon's cargo stands, the effect a turn stands on)
+// still holds it, so a wagon that carries a hidden effect keeps it, plays it and keeps its place in the order. Fazer
+// while locked stays out whatever the answer.
+extern "C" int __attribute__((weak)) tidyte_effect_shown(unsigned type) asm("tidyte_effect_shown");
 static int order_holds(int item, int packs) {
     if (item == NONE) return 1;
-    if (item >= 0 && item < TYPES) return item != TYPE_VOCODER && (item != TYPE_FAZER || order_fazer);
+    if (item >= 0 && item < TYPES) {
+        if (item == TYPE_VOCODER || (item == TYPE_FAZER && !order_fazer)) return 0;
+        return packs == ORDER_ALL || !&tidyte_effect_shown || tidyte_effect_shown((unsigned)item) != 0;
+    }
     if (item < ORDER_RACK || packs == ORDER_NO_PACKS) return 0;
     const Op1fRackEntry* e = rack_entry((u32)(item - ORDER_RACK));
     if (e == 0) return 0;
