@@ -1,6 +1,14 @@
 {
   "changes": [
     {
+      "version": 17,
+      "date": "2026-12-05",
+      "items": [
+        "For pack makers: more than one pack at a time can now turn down the levels of the tape tracks.",
+        "For pack makers: 8 tracks tells the base where each of the eight tracks sits on the tape screen, so a pack that draws on the tracks can find them (base 55 or later)."
+      ]
+    },
+    {
       "version": 14,
       "date": "2026-12-02",
       "items": [

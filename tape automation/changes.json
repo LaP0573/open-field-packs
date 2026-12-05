@@ -1,0 +1,13 @@
+{
+  "changes": [
+    {
+      "version": 10,
+      "date": "2026-12-05",
+      "items": [
+        "The first public version: hold the tape key and turn the red knob to set a track's level at the head, the grey knob for how long the change takes.",
+        "Play the tape and turn the red knob with the tape key held to ride a track's level.",
+        "The marks are kept with the tape. It works on the four stock tracks, and on all eight with 8 tracks 17 or newer."
+      ]
+    }
+  ]
+}

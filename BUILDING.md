@@ -6,12 +6,13 @@ This page is for people who write packs. If you just want to play them, the [REA
 
 | Pack | What it does | Category | Version | Needs | Sources | Size | SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [8 tracks.pack](8%20tracks.pack) | Eight tape tracks instead of four, on the tape and in the mixer. | tape | 14 | base.pack, level 7 | [`8 tracks/`](8%20tracks) | 109,992 bytes | `09ffae6d29aa08ddf309c57b04085062d6fbe11cf0f08b64cbc7d9e7cd8c52d7` |
+| [8 tracks.pack](8%20tracks.pack) | Eight tape tracks instead of four, on the tape and in the mixer. | tape | 17 | base.pack, level 7 | [`8 tracks/`](8%20tracks) | 111,200 bytes | `24a50b810c7e0f626658db3c0b0b0df996d5f094b4ac61edb64378e63ae35669` |
 | [fx train.pack](fx%20train.pack) | A chain of effects on every sound and on the master, with its presets kept as files. | effects | 27 | base.pack, level 8 | [`fx train/`](fx%20train) | 441,265 bytes | `d2ab92755427a07e7623b7cdaf7dd59eff7388e03011b6ec7a4e44a81cf1f530` |
 | [lfo.pack](lfo.pack) | Four LFOs on every sound, with their page and their presets. | modulation | 13 | base.pack, level 8 | [`lfo/`](lfo) | 430,750 bytes | `1f3d9f84c66e943b5fd48c17dce28287beae3c63be1037c618b9bc3d7db9629f` |
 | [maestro.pack](maestro.pack) | Chords from one key, with the next chords or a melody on the right half of the keyboard. | sequencing | 11 | base.pack, level 6 | none: the file only | 344,776 bytes | `78ac00d398037dfc4e32ec8a478bb0697d5c4c846c7b055949840708f715d7b7` |
 | [more sounds.pack](more%20sounds.pack) | No limit of 500 on your own sounds: saving keeps working past it. | tools | 1 | base.pack, level 1 | none: the file only | 900 bytes | `1b9cce49799b66db28db3aa2456df4a01c01420a1f1e883de3e269b0387c7619` |
 | [sidechain.pack](sidechain.pack) | One tape track ducks another, set on a page under shift and the mixer key. | mixer | 10 | base.pack, level 7 | [`sidechain/`](sidechain) | 107,850 bytes | `2268639259142f81e703c24d6446e3be74406a6d5ce708b21b964cd8232f723e` |
+| [tape automation.pack](tape%20automation.pack) | Track level automation: hold tape, turn the red knob to set a track's level along the tape, or ride it as it plays. | tape | 10 | base.pack, level 7 | [`tape automation/`](tape%20automation) | 19,584 bytes | `e9fa1ff9ad1d9fa575a0ab697a66f2335367624fbfc62d212dd7a6da6371f1c9` |
 
 `maestro` and `more sounds` are here as their finished files only. Their sources are not published, so `build.py` does not build them.
 

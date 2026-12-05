@@ -56,6 +56,10 @@
 // Fixed point as stock: samples are 32-bit fractions; `(T)` multiplies and `(S)` adds are the Blackfin
 // instructions themselves, through inline assembly, so the arithmetic matches stock's bit for bit.
 // Freestanding like the other units.
+//
+// R44 (8 tracks 16), edited in place: the read_block wrapper calls op1f_track_gains_block after the duck's gains, and
+// ext_gain_targets multiplies op1f_track_gain of tracks 5-8 in after the duck's; the gains of every pack joined through
+// op1f_track_gain_join (8 tracks/build_r44_track_gains.cpp, which says what a pack does). Nothing else changed.
 
 typedef unsigned int u32;
 typedef unsigned short u16;
@@ -157,6 +161,9 @@ extern "C" i32 __attribute__((weak)) op1f_duck_gain[EXT_TRACKS] asm("op1f_duck_g
 // Step R6g (build_r6g_solo.cpp): the hold-to-solo of tracks 5-8, LaP0573/open-field#6. Weak, so a link without that unit is as before.
 extern "C" i32 __attribute__((weak)) op1f_ext_solo_gain(u32 t) asm("op1f_ext_solo_gain");          // 0 for a track soloed out in this block, else 0x7fffffff
 extern "C" int __attribute__((weak)) op1f_ext_solo_heard(u32 t) asm("op1f_ext_solo_heard");        // not 0 while the track is held: its mute is passed over
+// Step R44 (build_r44_track_gains.cpp, 8 tracks 16): the levels of the tracks from any number of packs, beside the duck's.
+extern "C" void op1f_track_gains_block() asm("op1f_track_gains_block");                               // the joined packs' gains: into the solo words (1-4) and op1f_track_gain
+extern "C" i32 op1f_track_gain[ALL_TRACKS] asm("op1f_track_gain");                                   // Q31 per track, 0x7fffffff while no pack joined
 
 static inline i32 mult_t(i32 a, i32 b) {                            // R = Ra * Rb (T): fraction multiply, truncated
     i32 r;
@@ -191,6 +198,8 @@ static void ext_gain_targets(u32 t, i32* target) {
     if (&op1f_ext_solo_heard != 0 && op1f_ext_solo_heard(t)) mute = 0x7fffffff;
     i32 g = mult_t(op1f_ext_params[t], mute);                         // volume x mute gain
     if (&op1f_duck_gain != 0) g = mult_t(g, op1f_duck_gain[t]);   // Build G: the duck's gain of this track
+    i32 joined = op1f_track_gain[STOCK_TRACKS + t];                   // R44: the joined packs' gain; full multiplies nothing, so with none joined the gain is 14's bit for bit
+    if (joined != 0x7fffffff) g = mult_t(g, joined);
     if (&op1f_ext_solo_gain != 0 && op1f_ext_solo_gain(t) == 0) g = 0;   // R6g: soloed out (no multiply by 0x7fffffff otherwise, so the gain stays version 10's bit for bit)
     i32 p = op1f_ext_params[4 + t];                                   // pan
     i32 r1 = add_s(p, half);                                          // p + 0.5
@@ -313,6 +322,7 @@ static int fill_window(i32 w0, u32 wanted, int loop_flag, u32 loop_valid, i32 lo
 extern "C" int op1f_read_block_ext(int speed, void* state, int rolling) asm("op1f_read_block_ext");
 extern "C" int op1f_read_block_ext(int speed, void* state, int rolling) {
     if (&op1f_duck_block_gains != 0) op1f_duck_block_gains();       // Build G: this block's duck gains, before stock reads the solo words
+    op1f_track_gains_block();                                        // R44: the joined packs' gains, after the duck's (nothing while none joined)
     int w0 = STOCK_READ_BLOCK(speed, state, rolling);
     if (&op1f_duck_detect != 0) op1f_duck_detect(speed, w0);        // Build G: the detector over this block's frames
     ext_count = 0;
