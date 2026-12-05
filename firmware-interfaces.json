@@ -386,6 +386,12 @@
    "group": "tape",
    "what": "Marks a saver to save and wakes the background worker, which then saves. It does not wait.",
    "thread": "Ours: the display thread."
+  },
+  "0x8fcbaf68": {
+   "name": "track_stop",
+   "group": "tape",
+   "what": "Reads the tape JSON file at `path` (a C text) and gives back the largest `stop` of the entries of its list `clips` whose `ch` is `track`, in frames: the end of the track's last clip. 0 when the track has no clip there; 0 also when the file cannot be read, with a line in the log. The disk mode asks it for the length of a track file, `track_N.wav`.",
+   "thread": "Not the audio thread. Ours: the disk mode's thread, where the firmware calls it too."
   }
  }
 }
