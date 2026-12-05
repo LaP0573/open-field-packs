@@ -39,6 +39,11 @@
 //     shown for the highlighted tape), retargeted to op1f_tape_seconds, which counts both lists;
 //   * the tape list's call of stock's clone, in build_k_copy.cpp.
 //
+// And a ninth since version 19 (issue #39): the disk mode's call of 0x8fcbaf68(path, track), which reads a tape's
+// json for the end of the last clip of one track (the length of that track's file, track_N.wav), made through
+// the stub op1f_mtp_track_stop_call of build_d_mtp.s. Stock's walks "clips" alone, so until 19 the files of tracks
+// 5 to 8 were empty (a header and no audio); op1f_mtp_track_stop walks the list of ours too.
+//
 // The store in memory is as it was: it holds the clips of all eight tracks, and undo and redo move between the
 // snapshots' stores as before; the relink that follows them clears both lists and adds every clip to its own.
 //
@@ -104,6 +109,7 @@ typedef void (*StringCtorFn)(void* out, const char* text);             // 0x8c03
 typedef void (*FreeFn)(void* block);                                   // 0x8d4e63cc: the match of the allocator stock's strings use
 typedef i32 (*FileSizeFn)(const char* path);                           // 0x8c051f9c: the bytes, -1 when there is no such file
 typedef u32 (*FloatFromIntFn)(i32 value);                              // ROM 0x04021854: the float of an int, as bits
+typedef i32 (*TrackStopFn)(const char* path, i32 track);               // 0x8fcbaf68: the last "stop" of a track's clips in "clips"
 
 #define STOCK_LOG ((LogFn)0x8c053a20u)
 #define STOCK_CLIPS_LOAD ((ClipsLoadFn)0x8d4eea84u)
@@ -131,6 +137,7 @@ typedef u32 (*FloatFromIntFn)(i32 value);                              // ROM 0x
 #define STOCK_FREE ((FreeFn)0x8d4e63ccu)
 #define STOCK_FILE_SIZE ((FileSizeFn)0x8c051f9cu)
 #define STOCK_FLOAT_FROM_INT ((FloatFromIntFn)0x04021854u)
+#define STOCK_TRACK_STOP ((TrackStopFn)0x8fcbaf68u)
 #define STOCK_CLIPS_KEY ((const char*)0x8401ebe8u)                     // stock's own text "clips", the pointer its four functions pass
 #define STOCK_STORE (*(u8* volatile*)0x8401ebe4u)                      // s_clips_instance: the current snapshot's store, 0 before the first
 
@@ -172,11 +179,14 @@ extern "C" const char* op1f_clips_key_of_id(i32 id) asm("op1f_clips_key_of_id");
 extern "C" void op1f_clips_clear_ours() asm("op1f_clips_clear_ours");
 extern "C" void op1f_clips_load(void* store) asm("op1f_clips_load");
 extern "C" u32 op1f_tape_seconds(int tape) asm("op1f_tape_seconds");
+extern "C" i32 op1f_mtp_track_stop(const char* path, i32 track) asm("op1f_mtp_track_stop");
 extern "C" u32 op1f_clips_counts[14] asm("op1f_clips_counts");
 // loads, lists made, from ours, from stock's list, overlapping, not usable, with nothing under them, renumbered,
 // rebuilds, entries sent to the list of ours, clears, tape lengths asked, files rewritten by the sweep, its writes
 // that failed
 u32 op1f_clips_counts[14];
+extern "C" u32 op1f_mtp_track_stops asm("op1f_mtp_track_stops");   // the files of tracks 5 to 8 the disk mode made
+u32 op1f_mtp_track_stops;
 
 static u32 log_budget = LOG_BUDGET;
 static u32 swept;
@@ -475,4 +485,40 @@ u32 op1f_tape_seconds(int tape) {
         ++seconds;
     }
     return STOCK_FLOAT_FROM_INT(seconds);
+}
+
+// ---------------------------------------------------------------------------------------------- the disk mode
+
+// The largest "stop" of the entries of a list whose "ch" is the track, or longest when none is larger.
+static i32 track_stop(void* doc, const char* key, i32 track, i32 longest) {
+    if (!STOCK_JSON_HAS(doc, key)) return longest;
+    void* list = STOCK_JSON_GET(doc, key);
+    if (kind_of(list) != JSON_ARRAY) return longest;
+    int n = STOCK_JSON_SIZE(list);
+    for (int i = 0; i < n; ++i) {
+        void* object = STOCK_JSON_AT(list, i);
+        i32 ch, stop;
+        if (object && kind_of(object) == JSON_OBJECT && int_member(object, KEY_CH, &ch) && ch == track &&
+            int_member(object, KEY_STOP, &stop) && stop > longest)
+            longest = stop;
+    }
+    return longest;
+}
+
+// In place of the disk mode's call of 0x8fcbaf68(path, track), through op1f_mtp_track_stop_call (build_d_mtp.s),
+// where the disk mode makes the file of one track: the end of that track's last clip, in frames, which is the
+// length of the file. Stock's reads the tape's json at path and walks "clips"; it still answers for tracks 1 to 4,
+// and for tracks 5 to 8 it finds only the entries that a file written before K4 still keeps there. For tracks 5
+// to 8 this one then reads the json again and walks the list of ours. It runs on the disk mode's thread, as stock's does.
+i32 op1f_mtp_track_stop(const char* path, i32 track) {
+    i32 longest = STOCK_TRACK_STOP(path, track);
+    if (!path || !extension_track(track)) return longest;
+    ++op1f_mtp_track_stops;
+    Json doc;
+    STOCK_JSON_CTOR(&doc, 0);
+    if (STOCK_JSON_READ_FILE(path, &doc) && kind_of(&doc) == JSON_OBJECT)
+        longest = track_stop(&doc, OURS, track, longest);
+    STOCK_JSON_DTOR(&doc);
+    if (longest > MAX_FRAME) longest = MAX_FRAME;
+    return longest;
 }

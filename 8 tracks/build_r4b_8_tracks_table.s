@@ -63,6 +63,8 @@ op1f_boot_table:
     .long 0x00000014, 0x8fcaf730, op1f_mtp_populate_bound, 0xa5e5801f, 0    /* A jump to our stub, which makes the test for eight tracks, so that a tape's folder lists eight track files. */
     .long 0x00000014, 0x8fcbbb86, op1f_mtp_name_bound, 0x9da09958, 0    /* A jump to our stub, which also takes the names of the track files 5 to 8. */
     .long 0x00000014, 0x8fcbb8b4, op1f_mtp_file_track_bound, 0x0da7e86a, 0    /* A jump to our stub, which makes the test for eight tracks. */
+    .long 0x00000012, 0x8fcbb900, op1f_mtp_track_stop_call, 0x9e29fb57, 0    /* A call to our stub, which picks the path as the firmware does and asks ours for the length: the firmware's list of clips for tracks 1 to 4, and our own list too for tracks 5 to 8. */
+    .long 0x00000014, 0x8fcadcc2, op1f_mtp_tail_bound, 0x30caa172, 0    /* A jump to our stub, which takes the firmware's own way past the zeros and the freed chunks for tracks 5 to 8 too, so that the disk mode only reads them; tracks 1 to 4 go on as before. */
     .long 0x00000014, 0x8d4fb664, op1f_mtp_partition_bound, 0x4b710449, 0    /* A jump to our stub, which makes the test for eight tracks. */
     .long 0x00080014, 0x8fc22750, op1f_unmap_chunk, 0x9f01fe7e, op1f_unmap_chunk_room    /* A jump to ours. Tracks 1 to 4 go on in the firmware's function through a trampoline; for tracks 5 to 8 our code takes the chunk out of our own map. */
     .long 0x00000012, 0x8fc2e5bc, op1f_help_track, 0x3c064b4b, 0    /* A call to ours, which answers as the firmware's getter does and lights the legend's box of a track of 5 to 8. */

@@ -12,11 +12,15 @@
 // zeroes the rest of the last chunk, unmaps every chunk after the imported audio (unmap_chunk, four maps),
 // closes the tape (the module's saver) and rewrites the tape's clip list for the track.
 //
-// This unit (profile group "build-d2"; the five trampolines in build_d_mtp.s): the folder lists track_5.wav
+// This unit (profile group "build-d2"; the first five stubs in build_d_mtp.s): the folder lists track_5.wav
 // and track_6.wav, the lookup accepts them (op1f_mtp_extra_name below), the three bounds read 6, and
 // unmap_chunk serves six tracks (tracks 4-5 through build_b_storage.cpp's op1f_ext_unmap_chunk). Nothing
-// else is changed: the data path, the clip extent from the tape JSON and the clip regeneration take the
-// track number as it comes.
+// else is changed: the data path and the clip regeneration take the track number as it comes. The clip extent
+// from the tape JSON did too until K4 moved the clips of tracks 5 to 8 into a list of their own: since version 19
+// (issue #39) the call that reads it goes to op1f_mtp_track_stop (build_k_clips.cpp, through the sixth stub in
+// build_d_mtp.s), which reads both lists. With a length the files of tracks 5 to 8 reached the track file's tail
+// step (zeros past the end, the chunks after it freed) through this pack's write and unmap; on a unit that wiped
+// tracks 1 to 4 of the tape, so since 19 the seventh stub (op1f_mtp_tail_bound) skips that step for tracks 5 to 8.
 
 typedef unsigned int u32;
 

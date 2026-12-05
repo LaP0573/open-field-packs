@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "version": 19,
+      "date": "2026-12-05",
+      "items": [
+        "In disk mode, track_5.wav to track_8.wav hold their tracks' audio again instead of coming out empty."
+      ]
+    },
+    {
       "version": 18,
       "date": "2026-12-05",
       "items": [

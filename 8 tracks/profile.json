@@ -387,6 +387,20 @@
    "name": "Where the disk mode makes a track file: the test of the track's number."
   },
   {
+   "address": "0x8fcbb900",
+   "length": 8,
+   "sum": "0x9e29fb57",
+   "group": "8 tracks",
+   "name": "Where the disk mode makes a track file: the tape json's path picked and the call of the function that reads the end of the track's last clip from the json's list of clips, the length of the file."
+  },
+  {
+   "address": "0x8fcadcc2",
+   "length": 8,
+   "sum": "0x30caa172",
+   "group": "8 tracks",
+   "name": "In the track file's method that runs when the disk mode opens and closes a track file: the load of the file's track and the first test before the zeros written past the file's length and the chunks freed after it."
+  },
+  {
    "address": "0x8d4fb664",
    "length": 8,
    "sum": "0x4b710449",
@@ -895,6 +909,18 @@
      "form": "jump",
      "target": "op1f_mtp_file_track_bound",
      "does": "A jump to our stub, which makes the test for eight tracks."
+    },
+    {
+     "address": "0x8fcbb900",
+     "form": "call",
+     "target": "op1f_mtp_track_stop_call",
+     "does": "A call to our stub, which picks the path as the firmware does and asks ours for the length: the firmware's list of clips for tracks 1 to 4, and our own list too for tracks 5 to 8."
+    },
+    {
+     "address": "0x8fcadcc2",
+     "form": "jump",
+     "target": "op1f_mtp_tail_bound",
+     "does": "A jump to our stub, which takes the firmware's own way past the zeros and the freed chunks for tracks 5 to 8 too, so that the disk mode only reads them; tracks 1 to 4 go on as before."
     },
     {
      "address": "0x8d4fb664",
