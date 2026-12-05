@@ -31,6 +31,14 @@ One thing to watch: if you record on that tape without the pack, the firmware ma
 
 MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), importing a file onto `track_5.wav` to `track_8.wav` in disk mode, and the cassette and mini-disc tape styles with eight tracks.
 
+## Version 18
+
+Version 18 changes nothing you see or hear: the tape's mix is 17's to the bit. It keeps, every block, what each of tracks 5 to 8 adds to the tape's mix, as the firmware keeps it for tracks 1 to 4, so a pack that works on one tape track (an effect on a track, a meter) can work on 5 to 8 too. Three names: `op1f_ext_share` (for each of tracks 5 to 8, 64 left then 64 right samples, Q31, after the track's volume, pan and mute and the tape level), `op1f_ext_share_blocks` (a count of blocks) and `op1f_ext_share_at` (the block that last wrote each track). A pack reads them on the audio thread, in the block that wrote them, writes none of them, and declares them weak, so that it loads without 8 tracks. The whole contract is the comment before `op1f_mixer_ext` in `build_b_play.cpp`.
+
+I've run 18 in atticusmas's emulator, op1emu, on open-field 0.36 (base 54) with seven other packs: all eight ran, none left out, no faults, and the block count went up while the tape played. The emulator's tape had nothing on tracks 5 to 8, so what each of them adds was checked on the computer only: block by block, the same as the tape's mix takes from it, and the mix the same as 17's. It hasn't run on a real unit yet.
+
+To go back, copy 8 tracks 17 over it: [its file is at commit `1c44074`](https://github.com/LaP0573/open-field-packs/raw/1c44074e30733edd447ed96d781cb998b52ede7d/8%20tracks.pack).
+
 ## Version 17
 
 Version 17 changes nothing you see or hear. It lets more than one pack at a time turn the tape tracks' levels down, which tape automation uses, and it tells the base where each of the eight tracks sits on the tape screen (base 55 or newer), so a pack that draws on the tracks finds them.

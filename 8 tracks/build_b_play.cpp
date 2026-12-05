@@ -23,6 +23,7 @@
 // and adds the result into the stereo sums, then calls the stock mixer. Tracks 1-4 are untouched: their window
 // buffers, gains, resampling and outputs are stock's own. Tracks 5-8 have no per-track output (so no USB
 // channel for them).
+// R60 (8 tracks 18): they have their shares of the sums instead, for other packs (op1f_ext_share, before op1f_mixer_ext).
 //
 // B3a: each extension track's resampled stereo pair goes through stock's gain law before it is added, with
 // the values of build_b_mix.cpp (op1f_ext_params: volumes, pans, mute gains in stock's layout). read_block
@@ -351,11 +352,43 @@ extern "C" int op1f_read_block_ext(int speed, void* state, int rolling) {
     return w0;
 }
 
+// Step R60, 8 tracks 18: tracks 5 to 8's shares of the tape's sums, for other packs. The firmware writes a per-track
+// output for each of tracks 1 to 4 after the tape level; tracks 5 to 8 have none, so a pack that works on one track
+// (an effect on a tape track, a meter) found nothing for them. These three names give it, for tracks 5 to 8, what
+// those outputs give for 1 to 4. Nothing heard changes: the sums are 17's bit for bit, the stores come beside them.
+//
+// What a pack reads (the whole contract; nothing here is fitted to one pack):
+//   * op1f_ext_share[t], t = 0 to 3 for tracks 5 to 8: 128 words, 64 left then 64 right, Q31: per sample exactly the
+//     value 8 tracks added for track 5 + t into the tape's left and right sums in this block, after the track's strip
+//     (volume, pan, mute, the duck, the joined gains, the solo) and the tape level; 0 for a sample its window gives
+//     nothing for. 8 tracks adds a sample's shares of the tracks it played together, track 5 first, with the
+//     saturating add (R = Ra + Rb (S)), and that into the sums the firmware's tracks 1 to 4 left there.
+//   * op1f_ext_share_blocks: 8 tracks' count of blocks of 64 samples, one more first thing in every call of
+//     op1f_mixer_ext (every block while the tape moves), whatever the tracks hold. It wraps after 2^32 blocks.
+//   * op1f_ext_share_at[t]: op1f_ext_share_blocks of the block that last wrote track 5 + t's 128 words in full. A
+//     reader takes track 5 + t's words as this block's share when op1f_ext_share_at[t] == op1f_ext_share_blocks;
+//     otherwise the track added nothing to this block's sums (a silent window, a tape without tracks 5 to 8, a cache
+//     of four tracks) and its words are an older block's.
+//   * Threads: 8 tracks writes the three on the audio thread inside op1f_mixer_ext, before it calls the firmware's
+//     mixer; a reader reads them on the audio thread after that in the same block, from a hook at the firmware
+//     mixer's entry, where the sums stand as 8 tracks left them. On any other thread they belong to no block in
+//     particular. Only 8 tracks writes them; a reader writes none of them.
+//   * A reader declares the three names weak (__attribute__((weak))), so that it loads where 8 tracks does not run:
+//     each name is 0 there, and tracks 5 to 8 add nothing to the sums.
+extern "C" i32 op1f_ext_share[EXT_TRACKS][2 * BLOCK_SAMPLES] asm("op1f_ext_share");
+extern "C" volatile u32 op1f_ext_share_blocks asm("op1f_ext_share_blocks");
+extern "C" volatile u32 op1f_ext_share_at[EXT_TRACKS] asm("op1f_ext_share_at");
+i32 op1f_ext_share[EXT_TRACKS][2 * BLOCK_SAMPLES];
+volatile u32 op1f_ext_share_blocks;
+volatile u32 op1f_ext_share_at[EXT_TRACKS];
+
 // Replaces the driver's call of 0x8f01f4e0 at 0x11a0829a: the stock resampler has just written the 64 stereo
 // sums of tracks 1-4; add the active extension tracks with the same arithmetic, then let the stock mixer
 // filter the result.
 extern "C" void op1f_mixer_ext(int speed, void* state) asm("op1f_mixer_ext");
 extern "C" void op1f_mixer_ext(int speed, void* state) {
+    u32 block = op1f_ext_share_blocks + 1;                             // R60: this block's number, first thing in every call
+    op1f_ext_share_blocks = block;
     if (ext_count) {
         u32 track_of[EXT_TRACKS];                                      // the active tracks, in job order
         u32 count = 0;
@@ -409,8 +442,18 @@ extern "C" void op1f_mixer_ext(int speed, void* state) {
                         u32 magnitude_right = (u32)(out_right < 0 ? -out_right : out_right);
                         if (magnitude_right > magnitude) magnitude = magnitude_right;
                         if (magnitude > peak[t]) peak[t] = magnitude;
-                        sum_left = add_s(sum_left, mult_t(gain, out_left));
-                        sum_right = add_s(sum_right, mult_t(gain, out_right));
+                        i32 share_left = mult_t(gain, out_left);       // R60: the track's share, after the tape level
+                        i32 share_right = mult_t(gain, out_right);
+                        op1f_ext_share[t][i] = share_left;
+                        op1f_ext_share[t][BLOCK_SAMPLES + i] = share_right;
+                        sum_left = add_s(sum_left, share_left);
+                        sum_right = add_s(sum_right, share_right);
+                    }
+                } else {
+                    for (u32 k = 0; k < count; ++k) {                  // R60: the window gives nothing here: shares of 0
+                        u32 t = track_of[k];
+                        op1f_ext_share[t][i] = 0;
+                        op1f_ext_share[t][BLOCK_SAMPLES + i] = 0;
                     }
                 }
                 for (u32 t = 0; t < EXT_TRACKS; ++t) {                  // the ramps move every sample, active or not
@@ -427,6 +470,7 @@ extern "C" void op1f_mixer_ext(int speed, void* state) {
                 }
                 level = sat16((i32)level + delta);
             }
+            for (u32 k = 0; k < count; ++k) op1f_ext_share_at[track_of[k]] = block;   // R60: these tracks' 128 words are this block's
             for (u32 t = 0; t < EXT_TRACKS; ++t) {                      // B3a: the block's peak, as stock's VU words
                 u32 vu = peak[t] >> 16;
                 if (vu > op1f_ext_vu[t]) op1f_ext_vu[t] = (u16)vu;
