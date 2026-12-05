@@ -31,6 +31,14 @@ One thing to watch: if you record on that tape without the pack, the firmware ma
 
 MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), importing a file onto `track_5.wav` to `track_8.wav` in disk mode, and the cassette and mini-disc tape styles with eight tracks.
 
+## Version 17
+
+Version 17 changes nothing you see or hear. It lets more than one pack at a time turn the tape tracks' levels down, which tape automation uses, and it tells the base where each of the eight tracks sits on the tape screen (base 55 or newer), so a pack that draws on the tracks finds them.
+
+Version 17 has run on a unit, on open-field 0.36 with 32 packs, with tape automation's marks playing on tracks 2 to 6, and no fault in the unit's log.
+
+To go back, copy 8 tracks 14 over it: [its file is at commit `16ecf72`](https://github.com/LaP0573/open-field-packs/raw/16ecf72f13c10a4a49ed119044cef5ed76110f38/8%20tracks.pack).
+
 ## Version 14
 
 Version 14 changes nothing you see or hear. It lets another pack work on tracks 5 to 8: a pack that rewrites a tape in place, like atticusmas's speedlock (not out yet), can now change 5 to 8 along with 1 to 4, through the four names in the next section. If none of your packs uses them, 14 does exactly what 13 did, and your tapes stay as they are.
