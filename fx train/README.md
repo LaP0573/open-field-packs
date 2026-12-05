@@ -89,7 +89,17 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 
 A sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. Your saved trains stay on the disk.
 
-fx train 27 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on 0.36, and the start screen then shows `1.7.3 - open-field 0.36`.
+fx train 28 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on the newest release, and the start screen then shows its number, such as `1.7.3 - open-field 0.38`.
+
+## Version 28
+
+Version 28 changes nothing you see or hear. It offers two names to other packs, `op1f_spring_base` and `op1f_mother_base`: the places the unit's spring and mother effects take their state from. A pack that runs those effects at places of its own can point one of them at a region of its own, only on the audio thread and around one call of that effect, and puts back the value it found right after the call. It declares both names weak, so that it loads without fx train. The whole contract is the comment beside their definitions in `build_r6c_chain.cpp`.
+
+It needs the same open-field releases as 27, and your sounds and saved trains stay as they are.
+
+I've run 28 in atticusmas's emulator, op1emu, on open-field 0.36 (base 54) with seven other packs: all eight ran, none left out, no faults. The two names were checked on the computer. It hasn't run on a real unit yet.
+
+To go back, copy fx train 27 over it: [its file is at commit `645d2cf`](https://raw.githubusercontent.com/LaP0573/open-field-packs/645d2cf33a4396b3c048d31d8643178a18d0932a/fx%20train.pack). Version 27 reads 28's sounds and saved trains as its own.
 
 ## Version 27
 

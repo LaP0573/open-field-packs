@@ -719,6 +719,16 @@ extern "C" volatile u32 op1f_spring_base asm("op1f_spring_base");               
 extern "C" volatile u32 op1f_mother_base asm("op1f_mother_base");
 volatile u32 op1f_spring_base = SPRING_BASE_STOCK;
 volatile u32 op1f_mother_base = MOTHER_BASE_STOCK;
+// For other packs (R61, fx train 28): both words are exported from version 28 on and keep their names and this
+// meaning. Each is the address the unit's spring (op1f_spring_base) or mother (op1f_mother_base) process takes its
+// state from: stock's own region while no instance of a pack runs. A pack declares them weak, so that it loads
+// without fx train. A pack may set one only on the audio thread, around one call of that process, to a region of
+// its own, and puts the value it saved back right after the call, as run_live does below (stock's own instances,
+// the mirrored wagon's and the master effect's, read the word too and must find stock's region). Sizes, as this
+// file sizes its instances' regions: a region is REGION_BYTES = 512 KiB, 32-byte aligned, of which the spring writes
+// the first 58,272 bytes and the mother the first 0x42318 (270,104); both are cleared over those bytes when the
+// instance is built, and a mother region is then constructed as the boot constructs stock's two (MOTHER_REGION_CTOR
+// above, called with the region's address).
 static const u32 MODE_GUI = 0x84d21088u, MODE_AUDIO = 0x11902da4u, FX_PRODUCER = 0x84a03c84u, STOCK_CTX = 0x11904754u;
 static const u32 L_BUS = 0x11902ba0u, R_BUS = 0x11902ca0u, FX_NAME_TABLE = 0x8490e288u;
 static const u32 BASE_MODE = 0x8400f978u;                       // 20: the base's mode word (3 the mixer, 8 the list of effects over it)

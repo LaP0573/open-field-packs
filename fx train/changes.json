@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "version": 28,
+      "date": "2026-12-05",
+      "items": [
+        "For pack makers: fx train offers the two places the unit's spring and mother effects read their state from, so a pack can run those effects on a state of its own. Point one at your own only around one call on the audio thread, and put the old value back right after."
+      ]
+    },
+    {
       "version": 27,
       "date": "2026-12-04",
       "items": [

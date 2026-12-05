@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "version": 18,
+      "date": "2026-12-05",
+      "items": [
+        "For pack makers: 8 tracks keeps what each of tracks 5 to 8 adds to the tape's mix, block by block, so a pack that works on one tape track can do on 5 to 8 what it does on 1 to 4. Read it on the audio thread, in the block that wrote it."
+      ]
+    },
+    {
       "version": 17,
       "date": "2026-12-05",
       "items": [
