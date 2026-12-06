@@ -91,8 +91,8 @@
 // The values are read once a frame and written only after a tape load, from the card's frame function. A 32-bit word
 // is written whole, in one store.
 //
-// What has been tried: version 3 runs on a unit (OS 1.7.3+0, open-field 0.12). Version 4 is built and its member's
-// text tested on a computer only.
+// What has been tried: versions 3 and 4 ran on a unit (OS 1.7.3+0); tape recall 5, this file with the sounds per tape,
+// passed on a unit with base 58 (open-field 0.39).
 
 #include "build_r6e_card.h"
 

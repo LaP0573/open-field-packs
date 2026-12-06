@@ -64,7 +64,7 @@ enum {
     LINES_MOST = 64,            // lines a start
     SLOTS = 16,                 // 0 to 7 the synth slots, 8 to 15 the drum slots
     ALL_SLOTS = 0xffff,
-    GIVES_A_FRAME = 4,          // renames a frame (GIVE); to be timed on his unit
+    GIVES_A_FRAME = 4,          // renames a frame (GIVE): all sixteen sounds in about nine seconds on a unit
     TEXT_ROOM = 96,             // the tape's value
     FILE_ROOM = 240,            // a journal line: eighteen words
     WORDS = 15,                 // the journal's words between seq and check

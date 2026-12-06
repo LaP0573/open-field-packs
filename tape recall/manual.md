@@ -36,8 +36,8 @@ Nothing is copied between two tapes that have their own sounds: the files are mo
 - A copy of a tape takes its sounds and settings along.
 - If the power goes in the middle of a change of tapes, the next start finishes it.
 - Tapes saved with save mod keep their master EQ, effect, compressor, `M1`, `M2` and speed.
-- Don't run it beside save mod: both set the same values when a tape loads. The install page takes save mod off the unit when it puts tape recall on. If you copy files by hand, delete `save mod.pack` from `user/pk/`.
-- Test versions of save mod that kept sounds per tape left folders `tape-1` to `tape-8` in `user/pf/save-mod/`. tape recall doesn't read them and leaves them alone. Delete them when you like.
+- Don't run it beside save mod. With both on the unit, save mod keeps the master settings, by its own older rules, and tape recall only the sounds. The install page takes save mod off the unit when it puts tape recall on. If you copy files by hand, delete `save mod.pack` from `packs/` in disk mode.
+- Test versions of save mod that kept sounds per tape left folders `tape-1` to `tape-8` in `user/pf/save-mod/`. tape recall doesn't read them and leaves them alone. To delete them, use the bootloader's drive mode, as for any pack's folder.
 - It needs base 58 or newer (open-field 0.39). On an older base the unit leaves it out at start-up and nothing is kept.
 - It changes no place in the firmware.
 
