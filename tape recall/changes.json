@@ -1,0 +1,14 @@
+{
+  "changes": [
+    {
+      "version": 5,
+      "date": "2026-12-06",
+      "items": [
+        "save mod is now tape recall. Version 5 follows save mod 4, by Reverdy-Carrasco, who handed it over.",
+        "Each tape keeps its 8 synth and 8 drum sounds, with their effects, LFOs and recordings. PER TAPE, under PACKS in the settings, turns that off.",
+        "A tape with nothing saved keeps what is playing, sounds and mixer alike.",
+        "Tapes saved with save mod keep their master EQ, effect, compressor, M1, M2 and speed."
+      ]
+    }
+  ]
+}

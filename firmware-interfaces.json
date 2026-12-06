@@ -60,6 +60,10 @@
   "unit": {
    "title": "The keyboard controller, MIDI out and the restart",
    "about": "Calls that reach beyond the firmware's own memory: the keyboard controller, the USB MIDI output, and the restart of the unit."
+  },
+  "master": {
+   "title": "The master's EQ and the tape's speed",
+   "about": ""
   }
  },
  "functions": {
@@ -357,6 +361,12 @@
    "what": "Switches the master's effect on (`on` 1) or off (0), as the mixer's own switch does. Nothing comes back.",
    "thread": "Ours: the display thread."
   },
+  "0x8d50424c": {
+   "name": "master_on",
+   "group": "sounds",
+   "what": "Whether the master's effect plays: the byte `on_master` sets.",
+   "thread": "Ours: the display thread."
+  },
   "0x8d505390": {
    "name": "build",
    "group": "sounds",
@@ -385,6 +395,30 @@
    "name": "notify",
    "group": "tape",
    "what": "Marks a saver to save and wakes the background worker, which then saves. It does not wait.",
+   "thread": "Ours: the display thread."
+  },
+  "0x8c0bacb4": {
+   "name": "eq_apply",
+   "group": "master",
+   "what": "Takes nothing and gives nothing back. Our code calls it once after it has written the master EQ's three words, which stand at a fixed address.",
+   "thread": "Ours: the display thread."
+  },
+  "0x8d50ff34": {
+   "name": "speed_step",
+   "group": "master",
+   "what": "Our code calls it with `which` 0 and `step` 0 after it has written the tape's speed, a 16-bit word at a fixed address (semitones times 1024). Nothing comes back.",
+   "thread": "Ours: the display thread."
+  },
+  "0x8f008e28": {
+   "name": "effect_build",
+   "group": "sounds",
+   "what": "Puts one of the unit's own effects on the master: our code calls it with `which` 1 (the master) and the effect's type, then writes that type into the master's type word. Nothing comes back.",
+   "thread": "Ours: the display thread."
+  },
+  "0x8c0ba620": {
+   "name": "mixer_controller",
+   "group": "sounds",
+   "what": "Takes nothing and gives back the mixer's controller, or 0. Our code calls the function in the word at +0x28 of the controller's table of functions, where the base stands, with the controller and an effect's id in the base's list, to put a pack's effect on the master.",
    "thread": "Ours: the display thread."
   }
  }

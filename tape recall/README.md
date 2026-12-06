@@ -1,0 +1,47 @@
+# tape recall
+
+Each tape keeps its own sounds and its own master settings. Load a tape and they come back as you left them.
+
+## What a tape keeps
+
+While the setting PER TAPE is on, and it is on from the start:
+
+- its 8 synth sounds and 8 drum sounds, each with its effect and LFO, what other packs keep with a sound, and the sampler and drum recordings they play.
+
+Always, whatever the setting:
+
+- the master EQ, the master effect with its on/off switch (and another pack's effect on it), and the compressor
+- the mixer's two memories, M1 and M2
+- the tape speed
+
+You don't save anything by hand. A change is kept as you make it, and it goes into the tape's file the next time the unit writes the tape.
+
+## The setting: PER TAPE
+
+In the unit's settings (shift + COM, then T1), go down to PACKS, turn the ochre knob to TAPE RECALL and press it. The red knob turns PER TAPE on or off, T1 goes back.
+
+- On: each tape has its own sixteen sounds.
+- Off: the sounds stay as they are when you change tapes, as on a stock unit. The sounds you're playing stay where they are, and the other tapes keep theirs for when you turn it on again.
+
+The mixer settings, M1, M2 and the tape speed follow the tape either way.
+
+## Changing tapes
+
+When you load another tape, its sounds come back one after the other. All sixteen take about nine seconds.
+
+Nothing is copied between two tapes that have their own sounds: the files are moved by renaming them. The other tapes' sounds wait in a folder of the pack's, `user/pf/tape sounds/`, which the disk mode doesn't show.
+
+## Good to know
+
+- A tape with nothing saved, a new one say, keeps what is playing: it starts with a copy of the sounds and settings you had.
+- A copy of a tape takes its sounds and settings along.
+- If the power goes in the middle of a change of tapes, the next start finishes it.
+- Tapes saved with save mod keep their master EQ, effect, compressor, M1, M2 and speed.
+- Don't run it beside save mod: both set the same values when a tape loads. The install page takes save mod off the unit when it puts tape recall on. If you copy files by hand, delete `save mod.pack` from `user/pk/`.
+- Test versions of save mod that kept sounds per tape left folders `tape-1` to `tape-8` in `user/pf/save-mod/`. tape recall doesn't read them and leaves them alone. Delete them when you like.
+- It needs base 58 or newer (open-field 0.39). On an older base the unit leaves it out at start-up and nothing is kept.
+- It changes no place in the firmware.
+
+## Where it came from
+
+tape recall began as save mod, made by [Reverdy-Carrasco](https://github.com/Reverdy-Carrasco). They wrote versions 1 to 4 ([save-mod](https://github.com/Reverdy-Carrasco/save-mod)) and handed it over in December 2026. Version 5 is save mod 4 with the sounds per tape joined to it, under a new name. Their code is in `save_mod.cpp`, under the MIT licence, with their notice at the top. Thank you, Reverdy-Carrasco.

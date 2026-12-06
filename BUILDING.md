@@ -13,6 +13,7 @@ This page is for people who write packs. If you just want to play them, the [REA
 | [more sounds.pack](more%20sounds.pack) | No limit of 500 on your own sounds: saving keeps working past it. | tools | 1 | base.pack, level 1 | none: the file only | 900 bytes | `1b9cce49799b66db28db3aa2456df4a01c01420a1f1e883de3e269b0387c7619` |
 | [sidechain.pack](sidechain.pack) | One tape track ducks another, set on a page under shift and the mixer key. | mixer | 10 | base.pack, level 7 | [`sidechain/`](sidechain) | 107,850 bytes | `2268639259142f81e703c24d6446e3be74406a6d5ce708b21b964cd8232f723e` |
 | [tape automation.pack](tape%20automation.pack) | Track level automation: hold tape, turn the red knob to set a track's level along the tape, or ride it as it plays. | tape | 10 | base.pack, level 7 | [`tape automation/`](tape%20automation) | 19,584 bytes | `e9fa1ff9ad1d9fa575a0ab697a66f2335367624fbfc62d212dd7a6da6371f1c9` |
+| [tape recall.pack](tape%20recall.pack) | Each tape keeps its own synth and drum sounds and master settings (EQ, effect, compressor, M1/M2, speed) and brings them back on load. | tape, mixer | 5 | base.pack, level 7 | [`tape recall/`](tape%20recall) | 32,116 bytes | `bc40fcfd6fb25df3a7f251e504892242f4ca072d2202f516536966950727e4a4` |
 
 `maestro` and `more sounds` are here as their finished files only. Their sources are not published, so `build.py` does not build them.
 
@@ -27,6 +28,7 @@ The files for OS 1.7.0 stay in this repository's history, at commit `03adcba`.
 | Path | What |
 | --- | --- |
 | `8 tracks/`, `fx train/`, `lfo/`, `sidechain/` | A pack each: its manual (`README.md`), its sources, `recipe.json` (what it is built from and what its card asks of the base), `profile.json` (the places of the firmware it changes, in words and checksums, no byte of the firmware), and in `pictures/` the instructions its screens are made by |
+| `tape automation/`, `tape recall/` | A pack each, written for OS 1.7.3 as it is: its manual (`README.md`, `manual.md`), its notes (`changes.json`), its sources, `recipe.json` and `profile.json`, which names no place: neither pack changes one. `tape recall/save_mod.cpp` is Reverdy-Carrasco's save mod, under the MIT licence written at its top |
 | `maestro/` | Its manual (`README.md`) and its picture. No sources |
 | `more sounds/` | Its manual (`README.md`). No sources |
 | `shared/` | What `fx train` and `lfo` both use |
