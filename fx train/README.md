@@ -89,7 +89,17 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 
 A sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. Your saved trains stay on the disk.
 
-fx train 28 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on the newest release, and the start screen then shows its number, such as `1.7.3 - open-field 0.38`.
+fx train 29 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on the newest release, and the start screen then shows its number, such as `1.7.3 - open-field 0.38`.
+
+## Version 29
+
+Version 29 keeps the train steady beside a pack that plays notes on other sounds, such as maestro 13 with its chords and bass on sounds of their own (open-field 0.40 brought those). Before, the train's auto gain rose while those notes sounded. Nothing else changed, and on an older release it plays as 28 did.
+
+It needs the same open-field releases as 28, and your sounds and saved trains stay as they are.
+
+I've run 29 on a unit with open-field 0.41, beside maestro 13's chords and bass on two other sounds, and in atticusmas's emulator, op1emu: no faults.
+
+To go back, copy fx train 28 over it: [its file is at commit `eb76f11`](https://raw.githubusercontent.com/LaP0573/open-field-packs/eb76f11e3192d9f0e1957b1ebb5fc2216b805ed7/fx%20train.pack). Version 28 reads 29's sounds and saved trains as its own.
 
 ## Version 28
 

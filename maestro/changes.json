@@ -1,6 +1,15 @@
 {
   "changes": [
     {
+      "version": 13,
+      "date": "2026-12-07",
+      "items": [
+        "Three settings, MELODY, CHORDS and BASS: each part can play on a sound of its own, synth 1 to 8 or drum 1 to 8, beside the sound you're on.",
+        "Under the board, the page names the parts on a sound of their own, as CHORDS 2 or BASS D3.",
+        "The picks need open-field 0.40 or later, which plays at most two other sounds at once."
+      ]
+    },
+    {
       "version": 11,
       "date": "2026-12-04",
       "items": [

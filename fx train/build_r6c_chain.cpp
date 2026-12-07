@@ -871,8 +871,23 @@ static volatile u32 bus_peak[HOSTS];                           // H3: the instru
 static i32 stock_type_seen[CHAINS];                            // the slot's type word at the last look
 static u32 memory[CHAINS][WAGONS][TYPES][PARAMS];               // each wagon's parameters per effect it carried
 static u8 memory_set[CHAINS][WAGONS][TYPES];
+#if defined(__has_include)
+#if __has_include("build_fm3_live_fast.s")
+#include "build_fm3_live_fast.s"
+#endif
+#endif
+#ifdef OP1F_FX_TRAIN_LIVE_FAST
+// FM3, a measure only (packs/fm3/fx train.json, which names build_fm3_live_fast.s and so turns this on; off in every
+// other build, whose bytes stay as they were): every Live is reached through live_where, which starts at the pack's own
+// array and is moved once to the card's memory ask `live` when the base has given fast memory (live_move_frame).
+static Live live_home[HOSTS][WAGONS];
+static Live (*live_where)[WAGONS] = live_home;
+#define live live_where
+static_assert(sizeof(live_home) == 13392, "packs/fm3/fx train.json's ask `live` is 13392 bytes");
+#else
 static Live live[HOSTS][WAGONS];
-static u8* region_pool;                                        // H4: the heap-0 block the regions are cut from (0 when refused)
+#endif
+static u8* region_pool;                                       // H4: the heap-0 block the regions are cut from (0 when refused)
 static int regions_ready;
 static u8* master_pool;                                        // 20: the master's four regions, a block of their own (0 when refused)
 static int master_regions_ready;
@@ -919,6 +934,19 @@ extern "C" u32 __attribute__((weak)) op1f_fx_voices asm("op1f_fx_voices");   // 
 extern "C" void __attribute__((weak)) op1f_lfopage_frame() asm("op1f_lfopage_frame");     // Build I's LFO page unit (I2, I3): the LFO pages' wagon marker, every frame
 extern "C" void __attribute__((weak)) op1f_lfo4_block(int host) asm("op1f_lfo4_block");   // build_i_lfo4.cpp (I5, I6): the three other LFOs' fx-side calls, first in the chain's run
 extern "C" void __attribute__((weak)) op1f_lfo4_frame() asm("op1f_lfo4_frame");           // build_i_lfo4.cpp: its frame work on the GUI thread (the instances built, the holds, the log)
+// X7 (fx train 29): the base's word, not 0 while it renders an extra sound (the extra's sound + 1) inside the audio
+// block. The train's state is the sound on the screen's, so on an extra op1f_fx_chain_run and lfofx_apply do what the
+// unit would do and nothing of their own. Weak: on a base without it the address is 0 and nothing changes. The PC's
+// harnesses (OP1F_HOST) get a word of the unit's own here, 0 unless a test sets it.
+// The type is the one the base's header gives the name since base 59's part is in open-field's main (read only for a
+// pack): another type here does not build beside it. A test that wants a value other than 0 puts a word of its own in
+// the two host lines' place.
+#ifdef OP1F_HOST
+extern "C" const volatile unsigned op1f_extra_now;
+const volatile unsigned op1f_extra_now = 0;
+#else
+extern "C" const volatile unsigned __attribute__((weak)) op1f_extra_now asm("op1f_extra_now");
+#endif
 // R14: the weak op1f_lfotrain_* key calls of I6 are gone (no pack offers them since lfo 12 takes its keys through the base).
 extern "C" void __attribute__((weak)) op1f_lfo4_store_load(int slot, const int* values) asm("op1f_lfo4_store_load");   // a synth slot's three other LFOs and its lamp, from the chain file
 extern "C" int __attribute__((weak)) op1f_lfo4_store_save(int slot, int* values) asm("op1f_lfo4_store_save");         // the same for the file; 0 while the slot has nothing but stock's one LFO on the first wagon
@@ -1419,6 +1447,7 @@ static int lfofx_apply_midi(int host, void* object, u32* block, int cls, LfoAppl
 }
 
 static int lfofx_apply(int host, void* object, u32* block, int cls) {
+    if (&op1f_extra_now && op1f_extra_now) return ((LfoApplyFn)(*(u32**)object)[2])(object, block, cls);   // X7: an extra sound renders: the unit's own LFO apply, nothing of the train's
     op1f_lfofx_calls[host] = op1f_lfofx_calls[host] + 1;       // I5
     LfoApplyFn real = (LfoApplyFn)(*(u32**)object)[2];
     u32 slot = RD32(HOST[host].built_slot) & 7u;               // the slot stock's apply reads the effect type of (0x8d503078 / 0x8d503064)
@@ -1849,6 +1878,12 @@ extern "C" void op1f_fx_chain_run(int host) asm("op1f_fx_chain_run");
 extern "C" void op1f_fx_chain_run(int host) {
     if (&op1f_lfo4_block) op1f_lfo4_block(host);               // I5: the second LFO's fx-side call, before any wagon reads the scratch
     u32 slot = RD32(HOST[host].built_slot) & 7u;
+    if (&op1f_extra_now && op1f_extra_now) {                   // X7: an extra sound renders (slot is its own): its effect as the unit runs it, then out, before the autogain, the LFO's turned words, the peak and the counters
+        void* obj = (void*)RD32(FX_PRODUCER);
+        u32* vtable = obj ? *(u32**)obj : 0;
+        if (vtable && RD8(HOST[host].fx_active + slot) && !mirror_held(host, slot)) ((ProcessFn)vtable[2])(obj, (int*)L_BUS, (int*)R_BUS, (void*)STOCK_CTX);
+        return;
+    }
     run_left = (int*)L_BUS;                                    // 20: the instrument's buses
     run_right = (int*)R_BUS;
     if (chain_ready[host]) {
@@ -6049,6 +6084,41 @@ extern "C" void op1f_train_ride_answer(int place, int answer) {
     ride_line(place, "given up", answer);
 }
 
+#ifdef OP1F_FX_TRAIN_LIVE_FAST
+// FM3: once the base has handed the ask `live` over (fast memory, cleared), the Lives are copied there and the pointer
+// moved, with interrupts masked, so that no block meets half of each. A unit's instance built in a Live's own buffer
+// is not carried over (its object may point into itself): it is unpublished there and built again in the new place by
+// this frame's frame_host (its type NONE against the wagon's pending type), its state cleared as at any build. A block
+// given in ordinary memory leaves everything where it is.
+enum { LIVE_ASK = 4 };
+static int live_moved;
+static void live_move_frame() {
+    if (live_moved) return;
+    Live* to = (Live*)op1f_memory(&op1f_card_fx_train, (unsigned)LIVE_ASK);
+    if (to == 0) return;
+    live_moved = 1;
+    u32 at = (u32)to;
+    if (at < ((u32)0x803u << 16) || at >= ((u32)0x810u << 16)) {   // the chip's memory packs are given, 0x0803.... to 0x080f.... (written as shifts: no address for the port's map)
+        STOCK_LOG(3, LOG_FILE, 81, "chain: the live state stays in the pack's own memory: the block given is ordinary memory at 0x%08x", at);
+        return;
+    }
+    unsigned was = op1f_mask();
+    const u32* from = (const u32*)live_home;
+    u32* into = (u32*)to;
+    for (u32 i = 0; i < (u32)(sizeof(live_home) / 4); ++i) into[i] = from[i];
+    for (int h = 0; h < HOSTS; ++h)
+        for (int k = 0; k < WAGONS; ++k) {
+            Live* n = &to[h * WAGONS + k];
+            u32 obj = (u32)n->obj;
+            u32 b0 = (u32)&live_home[h][k].buf[0][0];
+            if (obj >= b0 && obj < b0 + (u32)sizeof(live_home[h][k].buf)) { n->obj = 0; n->type = NONE; n->kind = STATE_NONE; }
+        }
+    live_where = (Live (*)[WAGONS])to;
+    op1f_unmask(was);
+    STOCK_LOG(3, LOG_FILE, 80, "chain: the live state is in fast memory at 0x%08x, %u bytes", at, (u32)sizeof(live_home));
+}
+#endif
+
 extern "C" void op1f_chain_frame(u16* fb) asm("op1f_chain_frame");
 extern "C" void op1f_chain_frame(u16* fb) {
     rides_frame();                                                 // R14: the places that ride "train", first
@@ -6066,6 +6136,9 @@ extern "C" void op1f_chain_frame(u16* fb) {
         ls.save_slot = -1;
     }
     ++st.frames;
+#ifdef OP1F_FX_TRAIN_LIVE_FAST
+    live_move_frame();                                             // FM3: before frame_host builds again what the move left unpublished
+#endif
     {                                                              // R5: the base's list of every registered effect (the same from its first frame on)
         unsigned count = 0;
         const Op1fRackEntry* list = op1f_rack_list(&op1f_card_fx_train, &count);

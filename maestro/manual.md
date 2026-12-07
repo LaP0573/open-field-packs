@@ -17,6 +17,7 @@ A chord sequencer for synth sounds. One key plays a whole chord, in the key you 
 - The top row, in the knob colours: the key (**C MAJ**), the set, **HUMANIZE**, and **FIELD** or **MELODY** in the red pill at the right (in melody mode the pill names the layout, below). **+BASS**, **BASS** or **ARP** shows in red under it.
 - Left: wind chimes, one per key, a tube per note. Blue for a chord of the key, ochre for one from outside it. The chord you played last is lit.
 - Middle: the maestro on his podium, and a board naming the chord that sounds.
+- Under the board, small grey lines name the parts that play on a sound of their own (below), as **CHORDS 2** or **BASS D3** for drum 3. A part on the sound you're on shows no line.
 - Right, in **FIELD**: twelve kites, one suggestion per key. The colour is the mood, dark indigo to bright yellow; the height is how far the move goes. White keys stay in the key, black keys step outside it.
 
 ![Maestro's page in FIELD: the chimes with G lit, the board naming G, twelve kites on the right](manual/field.png)
@@ -126,8 +127,26 @@ Off at first. In the unit's settings, go down to **PACKS**, turn `ochre` to **MA
 
 With it on, a suggestion stored onto a key that already holds a chord doesn't go on right away. The key blinks: press `grey` while you still hold the suggestion to store it, or let go to leave the key as it was. An empty key takes the suggestion at once, as before.
 
+## A sound for each part
+
+`shift` + `COM`, then `T1`
+
+The melody, the chords and the bass can each play on a sound of their own, beside the sound you're on. In the unit's settings, go down to **PACKS**, turn `ochre` to **MAESTRO** and press it. Three rows follow **GREY CONFIRM**: **MELODY**, **CHORDS** and **BASS**. `ochre` moves down the rows, `orange` changes the sound, `T1` goes back.
+
+- **CURRENT**, the start: the part plays on the sound you're on, as before.
+- **SYNTH 1** to **SYNTH 8**, **DRUM 1** to **DRUM 8**: the part plays on that sound, whichever sound you're on. On a drum sound each note is moved by octaves onto its 24 keys.
+
+**MELODY** is what the right keys play in melody mode. **CHORDS** is the left keys' chords, the arp, and the suggestions the right keys play in **FIELD**. **BASS** is the bass line, in bass mode and under the chord in chord + bass.
+
+> open-field plays at most two other sounds at once beside the one you're on. With all three parts on three other sounds, one part's notes are left out.
+
+Some engines work the unit much harder than others, and a heavy sound leaves room for fewer notes. On a unit, the chords on a heavy sound played one note beside the bass, where a lighter sound played them whole. Nothing glitches: the notes that don't fit are left out.
+
+The picks are kept over a restart, but not in your saves.
+
 ## Good to know
 
-- maestro plays on synth sounds.
+- You choose maestro on a synth sound. Its parts can also play on a drum sound, picked in its settings (above).
 - Without the pack, **MAESTRO** leaves the list. It changes nothing in the firmware. Your saves stay on the disk.
 - It needs open-field 0.14 or later. From 0.19 melody mode redraws only what moved and runs at full frame rate; on 0.14 to 0.18 the page is slower but the same. The start screen shows the release: 1.7.3 - open-field 0.19.
+- A sound for each part needs open-field 0.40 or later. On an older release the rows offer **CURRENT** only, and every part plays on the sound you're on, as in version 11.

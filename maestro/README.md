@@ -12,6 +12,7 @@ A chord sequencer for synth sounds. One key plays a whole chord, in the key you 
 - The top row, in the knob colours: the key (C MAJ), the set, HUMANIZE, and FIELD or MELODY in the red pill (in melody mode, the layout's name). +BASS, BASS or ARP shows in red under it.
 - Left: wind chimes, one per key, a tube per note. Blue for a chord of the key, ochre for one from outside it. The chord you played last is lit.
 - Middle: the maestro on his podium, and a board naming the chord that sounds.
+- Under the board, small grey lines name the parts that play on a sound of their own (below), as CHORDS 2 or BASS D3 for drum 3. A part on the sound you're on shows no line.
 - Keys, chords and the dolls' notes are spelled the way chord charts spell them, with flats where music uses them: Bb major rather than A# major, and Ab and Bb major chords in C major rather than G# and A#. Maestro draws the flat and sharp signs itself, beside the letter: the unit's font has no flat, and its sharp fills in to a dot on the small plates.
 - Right, in field mode: twelve kites, one suggestion per key. The colour is the mood, dark indigo to bright yellow; the height is how far the move goes. White keys stay in the key, black keys step outside it.
 - Right, in melody mode: the choir of dolls. The front row sings the chord's own notes from its root up, the back row what the black keys play in the layout you picked (below).
@@ -90,6 +91,21 @@ Off at first. In the unit's settings (shift + COM, then T1), go down to PACKS, t
 
 With it on, a suggestion stored onto a key that already holds a chord doesn't go on right away. The key blinks: press the grey knob while you still hold the suggestion to store it, or let go to leave the key as it was. An empty key takes the suggestion at once, as before.
 
+## A sound for each part
+
+The melody, the chords and the bass can each play on a sound of their own, beside the sound you're on. In the same place as GREY CONFIRM (shift + COM, then T1, PACKS, MAESTRO), three rows follow it: MELODY, CHORDS and BASS. The ochre knob moves down the rows, the red knob changes the sound, T1 goes back.
+
+- **CURRENT**, the start: the part plays on the sound you're on, as before.
+- **SYNTH 1** to **SYNTH 8**, **DRUM 1** to **DRUM 8**: the part plays on that sound, whichever sound you're on. On a drum sound each note is moved by octaves onto its 24 keys.
+
+MELODY is what the right keys play in melody mode. CHORDS is the left keys' chords, the arp, and the suggestions the right keys play in field mode. BASS is the bass line, in bass mode and under the chord in chord + bass.
+
+open-field plays at most two other sounds at once beside the one you're on. With all three parts on three other sounds, one part's notes are left out.
+
+Some engines work the unit much harder than others, and a heavy sound leaves room for fewer notes. On a unit, the chords on a heavy sound played one note beside the bass, where a lighter sound played them whole. Nothing glitches: the notes that don't fit are left out.
+
+The picks are kept over a restart, but not in your saves.
+
 ## Without the pack
 
 MAESTRO leaves the list. It changes nothing in the firmware. Your saves stay on the disk.
@@ -97,6 +113,16 @@ MAESTRO leaves the list. It changes nothing in the firmware. Your saves stay on 
 ## What it needs
 
 open-field 0.14 or later. From 0.19 melody mode redraws only what moved and runs at full frame rate. On 0.14 to 0.18 the page is slower but the same. The start screen shows the release: `1.7.3 - open-field 0.19`.
+
+A sound for each part needs open-field 0.40 or later. On an older release the rows offer CURRENT only, and every part plays on the sound you're on, as in version 11.
+
+## Version 13
+
+Version 13 adds a sound for each part: the settings MELODY, CHORDS and BASS, and the lines under the board. Nothing on the page's knobs or keys changed. Your saves and the state are the same files version 11 wrote. There was no public version 12.
+
+Version 13 has run on a unit with open-field 0.41: the three rows under PACKS, and the chords on synth 2 with the bass on synth 3, played and listened to. No fault of maestro's in the unit's log. On an emulated unit: the chords and the bass on two other sounds at their pitches, a third part on a third sound left out, the picks back after a restart, and on open-field 0.39 the rows CURRENT only, with the chords on the sound you're on.
+
+The way back: version 11 is `maestro.pack` at commit `0851815`.
 
 ## Version 11
 
