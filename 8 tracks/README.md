@@ -29,7 +29,32 @@ One thing to watch: if you record on that tape without the pack, the firmware ma
 
 ## Not tried on a unit yet
 
-MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), importing a file onto `track_5.wav` to `track_8.wav` in disk mode, and the cassette and mini-disc tape styles with eight tracks.
+MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), and the cassette and mini-disc tape styles with eight tracks. Importing a file onto `track_5.wav` to `track_8.wav` in disk mode is not supported: don't.
+
+## Version 19
+
+In disk mode, `track_5.wav` to `track_8.wav` hold their tracks' audio. Before 19 they came out empty, a file of 44 bytes with no sound ([issue #39](https://github.com/LaP0573/open-field-packs/issues/39)): the disk mode read a track's length from the tape's list of clips, and the clips of tracks 5 to 8 stand in a list of their own.
+
+With a length, the files of tracks 5 to 8 reached a step of the disk mode that no build had run before: when it opens or closes a track file, it writes zeros past the file's end and frees the tape after it. For tracks 5 to 8 that step could wipe tracks 1 to 4 of the tape (a first build of this fix did, on a unit). In 19 the disk mode only reads tracks 5 to 8 and skips that step for them.
+
+Don't copy a file onto `track_5.wav` to `track_8.wav` in disk mode: that import goes through the same step, it was never tried on a unit, and it is not supported.
+
+Tried on a unit (OS 1.7.3, a macOS build of this fix on top of 8 tracks 14, Field Kit on macOS). The unit's map files and tape jsons were read in the bootloader's disk mode before and after each test, without writing to the unit:
+
+- A tape with eight recorded tracks, exported twice: all eight files came out at their tracks' lengths with their audio, and the two exports were identical.
+- A tape with tracks 3, 4, 5, 7 and 8 empty and two clips with a gap on track 6, exported twice: the empty tracks came out as 44-byte files, track 6 with both clips and silence between them, and the two exports were identical. In the same session, a tape that never had tracks 5 to 8 exported its four tracks whole.
+- A tape exported while another tape was loaded on the unit: nothing of either tape changed.
+- The cable pulled in the middle of an export, three times: no tape changed.
+- The rebased build of 19 itself: the eight-track tape exported again, every file identical to the first export, and no file on the unit changed.
+
+In every test the tapes' maps were unchanged, apart from two things that are meant to happen: stock frees the tape after a track's last clip, and 8 tracks records a checksum for a chunk of tracks 5 to 8 the first time it is read whole.
+
+Two things these tests found that version 19 doesn't change (18 has them too):
+
+- **Import only into the tape that is loaded on the unit.** Copying files onto `track_1.wav` to `track_4.wav` of another tape can overwrite that tape's `tape.json` with the loaded tape's: its tempo, mixer and the clips of tracks 5 to 8. The audio stays on the unit, but tracks 5 to 8 lose the clips that play it. A fix follows in a later version.
+- After the cable is pulled in the middle of an export, the next export stalls until the unit is restarted. Nothing is lost.
+
+To go back, copy 8 tracks 18 over it: [its file is at commit `5fa766f`](https://github.com/LaP0573/open-field-packs/raw/5fa766f3e9d35a8ac58e072d79c6256188fcc7b9/8%20tracks.pack).
 
 ## Version 18
 

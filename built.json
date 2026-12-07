@@ -2,8 +2,8 @@
  "about": "What a build of this repository gives: the size and the SHA-256 of each pack file. build.py holds its results and the files at the top to these, and its option --update writes them anew after a change that is meant to change a pack.",
  "files": {
   "8 tracks.pack": {
-   "bytes": 111520,
-   "sha256": "2de823b42f053d6a0a3e06e7673c94916cda6797289675a2f37467726c1c9a40"
+   "bytes": 112064,
+   "sha256": "412e5ddcabd68d0deece5f3ae8f48ae0e4bb91b9a2b5e98ff7c6734cc330ed62"
   },
   "fx train.pack": {
    "bytes": 441313,

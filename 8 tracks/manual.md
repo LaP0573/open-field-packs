@@ -34,7 +34,15 @@ Let go and you're back on 1 to 4.
 
 - Everything stays with the tape: the audio, the clips, the volume and pan of 5 to 8, and which track was selected. Mutes aren't saved, same as stock.
 - In disk mode, each tape folder shows **track_5.wav** to **track_8.wav** next to the usual four.
-- Not tried on a unit yet: MIDI control of tracks 5 to 8, importing a file onto **track_5.wav** to **track_8.wav** in disk mode, and the cassette and mini-disc tape styles with eight tracks.
+- Don't copy a file onto **track_5.wav** to **track_8.wav** in disk mode: importing onto tracks 5 to 8 is not supported.
+- Import onto **track_1.wav** to **track_4.wav** only in the folder of the tape that is loaded on the unit. An import into another tape can give that tape the loaded tape's settings and lose the clips of its tracks 5 to 8.
+- Not tried on a unit yet: MIDI control of tracks 5 to 8, and the cassette and mini-disc tape styles with eight tracks.
 - Without the pack, the stock firmware still plays the tape: tracks 1 to 4 are stored exactly the way it stores them, and 5 to 8 sit beside them in files it leaves alone.
 
 > One thing to watch: if you record on that tape without the pack, the firmware may reuse tape that tracks 5 to 8 were using. When the pack is back, those parts of 5 to 8 play silence. Tracks 1 to 4 are never touched.
+
+## Version 19
+
+Copy a tape's folder off the unit in disk mode and **track_5.wav** to **track_8.wav** now hold their audio. Before 19 they came out empty. Copying files back onto **track_5.wav** to **track_8.wav** isn't supported, so leave those four alone when you copy onto the unit.
+
+To go back, copy 8 tracks 18 over it: [its file is at commit `eb76f11`](https://github.com/LaP0573/open-field-packs/raw/eb76f11e3192d9f0e1957b1ebb5fc2216b805ed7/8%20tracks.pack).

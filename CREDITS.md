@@ -27,3 +27,5 @@ The four names that let another pack read and set the maps of tracks 5 to 8, in 
 A pack's effect drawn as its own picture on its wagon, in `fx train` 26, is from [pull request 29](https://github.com/LaP0573/open-field-packs/pull/29), by [hasis](https://github.com/hasis).
 
 The master settings each tape keeps in `tape recall` 5 are [save mod](https://github.com/Reverdy-Carrasco/save-mod) 4's, by [Reverdy-Carrasco](https://github.com/Reverdy-Carrasco), who wrote its versions 1 to 4 and handed it over in December 2026.
+
+The audio of tracks 5 to 8 in the disk mode's `track_5.wav` to `track_8.wav`, in `8 tracks` 19, answers [issue 39](https://github.com/LaP0573/open-field-packs/issues/39) and is from [pull request 43](https://github.com/LaP0573/open-field-packs/pull/43), by [alexthescott](https://github.com/alexthescott).

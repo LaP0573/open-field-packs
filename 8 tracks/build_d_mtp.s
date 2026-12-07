@@ -3,7 +3,9 @@
  * device (src/usb/mtp): each tape's folder lists tape.json, readme.txt and track_N.wav, rendered from and
  * imported into the tape partition through tape_open, tape_io_read/write and tape_close, which the module
  * already serves for six tracks. What still says four is in five places; each is an 8-byte JUMP.a hook that
- * lands here with the registers as stock left them. Logic (one name helper) in build_d_mtp.cpp.
+ * lands here with the registers as stock left them. Logic (one name helper) in build_d_mtp.cpp. Since version 19
+ * two more hooks serve the files of tracks 5 to 8 (the last two below): a CALL.a for their length and a JUMP.a
+ * past the tail step.
  *
  *      folder population  0x8fcaf730   the test of the loop's count against four, and the jump back into the loop
  *                         (basset_device.cpp: the loop that adds track_%i.wav for i = 1..4 to a tape's
@@ -21,6 +23,13 @@
  *      unmap_chunk        0x8fc22750  -> its room, then 0x8fc20c68
  *                         (tape_snapshots.cpp: tracks 0-3 continue in stock, 4-5 go to op1f_ext_unmap_chunk;
  *                         the import's finalize unmaps every chunk after the imported audio with it)
+ *      track length       0x8fcbb900   the path picked and the call of 0x8fcbaf68(path, track), the end of the
+ *                         track's last clip in the tape json's "clips" (version 19, issue #39: the clips of
+ *                         tracks 5 to 8 stand in "op1f_clips" since K4, so the files of 5 to 8 came out empty);
+ *                         a CALL.a of op1f_mtp_track_stop_call, which reads both lists
+ *      file's tail        0x8fcadcc2   the track file's open and close: the zeros written past the length and the
+ *                         chunks freed after it, skipped for tracks 5 to 8 (version 19: with a length, that work
+ *                         wiped tracks 1 to 4 of the tape on a unit; op1f_mtp_tail_bound says how)
  *
  * The room (packs L3): the first four are hooks in the middle of a
  * function, which do what the instructions under them did with another bound, and stay. The fifth stands at a
@@ -124,6 +133,60 @@ op1f_unmap_chunk:
     P2.L = op1f_ext_unmap_chunk;
     JUMP (P2);
 .size op1f_unmap_chunk, .-op1f_unmap_chunk
+
+/* Version 19 (issue #39): in place of the eight bytes at 0x8fcbb900, where the function that makes a track file
+ * picks the text of the tape json's path (held in its string object, or behind it when it is long) into R0 and
+ * then calls 0x8fcbaf68(path, track) for the track's length. R1 holds the track already. The stub picks the path
+ * as stock does, with the flag the compare above it left (a CALL.a changes no flag and not SP), and calls
+ * op1f_mtp_track_stop (build_k_clips.cpp) in place of stock's function; R0 comes back with the length, as from
+ * stock's. The function at the site is LINKed (its RETS is in its frame), and R0 to R3, P0 to P2 and the flags
+ * are dead behind the call, as behind stock's. */
+.global op1f_mtp_track_stop_call
+.type op1f_mtp_track_stop_call, STT_FUNC
+op1f_mtp_track_stop_call:
+    R3 = [SP + 0x30];                   /* the two displaced steps: the path's text, out of the object when long */
+    IF CC R0 = R3;
+    [--SP] = RETS;
+    SP += -12;
+    CALL op1f_mtp_track_stop;           /* (path, track): the end of the track's last clip, both lists */
+    SP += 12;
+    RETS = [SP++];
+    RTS;
+.size op1f_mtp_track_stop_call, .-op1f_mtp_track_stop_call
+
+/* Version 19 (issue #39): in place of the eight bytes at 0x8fcadcc2, in the track file's method that runs when the
+ * disk mode opens and closes a track file. There the method reads the file's track and, unless the track or the
+ * tape is negative or the length is 0, writes zeros into the rest of the file's last chunk and frees every chunk
+ * of the track after it (the firmware logs "Wrote zeros to partial chunk" and "Freeing chunks"). For tracks 5 to
+ * 8 that work went through this pack's own write and unmap, which marked the map for saving while the disk mode
+ * had the tape closed between two files; the save that followed wrote the empty map over tracks 1 to 4 of the
+ * tape (seen on a unit with the first build of this fix, whose files of 5 to 8 were the first ever with a length).
+ * With 18 and before, the files of 5 to 8 had no length and the method skipped the work for them.
+ *
+ * The stub loads the track as the method does and takes the method's own way past the work, the one it takes for
+ * a negative track, for tracks 5 to 8 as well; tracks 1 to 4 go on to the method's next test of the tape. Both
+ * places load R0 and set CC again before they use them; P2 is not used by the method. The cost: a file imported
+ * onto track_5.wav to track_8.wav keeps whatever its last chunk held past the imported audio, and the chunks
+ * after it (import onto tracks 5 to 8 is not supported: the manual says so). */
+.set TAIL_TAPE_TEST,        0x8fcadccc
+.set TAIL_SKIP,             0x8fcaddb2
+
+.global op1f_mtp_tail_bound
+.type op1f_mtp_tail_bound, STT_FUNC
+op1f_mtp_tail_bound:
+    R0 = [P4 + 0x7c];                   /* the file's track, as the displaced load had it */
+    CC = R0 < 0;
+    IF CC JUMP .Ltail_skip;             /* stock's own way for a negative track */
+    CC = R0 <= 3;
+    IF !CC JUMP .Ltail_skip;            /* tracks 5 to 8: the same way, nothing written or freed */
+    P2.H = TAIL_TAPE_TEST;
+    P2.L = TAIL_TAPE_TEST;
+    JUMP (P2);
+.Ltail_skip:
+    P2.H = TAIL_SKIP;
+    P2.L = TAIL_SKIP;
+    JUMP (P2);
+.size op1f_mtp_tail_bound, .-op1f_mtp_tail_bound
 
 /* The room: zeroed data, which the base clears when it loads the pack and fills when it applies the table: the
  * eight bytes its trampoline copies and the eight of the jump back. */
