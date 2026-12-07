@@ -68,6 +68,21 @@ I want them to feel stock. Each one should look and play like something Teenage 
       <a href="sidechain/README.md">manual</a>
     </td>
   </tr>
+  <tr>
+    <td align="center" width="33%">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="readme/pack-tape-automation-dark.svg"><img src="readme/pack-tape-automation-light.svg" alt="" width="150"></picture><br>
+      <b>tape automation</b><br>
+      <sub>Each track's level changes along the tape: set it at marks, or ride it as it plays.</sub><br>
+      <a href="tape%20automation/README.md">manual</a>
+    </td>
+    <td align="center" width="33%">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="readme/pack-tape-recall-dark.svg"><img src="readme/pack-tape-recall-light.svg" alt="" width="150"></picture><br>
+      <b>tape recall</b><br>
+      <sub>Each tape keeps its own sounds and master settings and brings them back on load.</sub><br>
+      <a href="tape%20recall/README.md">manual</a>
+    </td>
+    <td width="33%"></td>
+  </tr>
 </table>
 </div>
 
