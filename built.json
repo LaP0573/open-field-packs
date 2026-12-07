@@ -20,6 +20,10 @@
   "tape automation.pack": {
    "bytes": 19584,
    "sha256": "e9fa1ff9ad1d9fa575a0ab697a66f2335367624fbfc62d212dd7a6da6371f1c9"
+  },
+  "tape recall.pack": {
+   "bytes": 32116,
+   "sha256": "bc40fcfd6fb25df3a7f251e504892242f4ca072d2202f516536966950727e4a4"
   }
  }
 }

@@ -25,3 +25,5 @@ Opening the effect's page with a tap right after a turn, in `fx train` 23, is fr
 The four names that let another pack read and set the maps of tracks 5 to 8, in `8 tracks` 14, are from [pull request 16](https://github.com/LaP0573/open-field-packs/pull/16), by [atticusmas](https://github.com/atticusmas).
 
 A pack's effect drawn as its own picture on its wagon, in `fx train` 26, is from [pull request 29](https://github.com/LaP0573/open-field-packs/pull/29), by [hasis](https://github.com/hasis).
+
+The master settings each tape keeps in `tape recall` 5 are [save mod](https://github.com/Reverdy-Carrasco/save-mod) 4's, by [Reverdy-Carrasco](https://github.com/Reverdy-Carrasco), who wrote its versions 1 to 4 and handed it over in December 2026.
