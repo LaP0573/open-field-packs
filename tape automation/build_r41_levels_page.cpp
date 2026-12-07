@@ -53,6 +53,21 @@
 // answer where there is one, lane_row's on base 54 and older (the same rows). The sign, NEEDS BASE 56, only when
 // neither join is offered; a full list gets its line, no sign.
 //
+// Version 11 (step R68): on a base that offers the late paint call (base 61, its mark op1f_late_1) the picture (the
+// marks' notches and the held level view) is painted from a late function, levels_late, which the base calls after
+// every pack's frame function, so that a pack later in the file order that repaints the whole tape screen (themes) no
+// longer covers it. At its first frame levels_frame joins it once (LATE_JOIN) and says the answer in one line; joined,
+// step 6 keeps what the picture needs in the state (the head, the track, the hold, track_here) and paints nothing, and
+// levels_late reads the tape view again (what a pack later in the order says in this frame counts) and paints by the
+// same checks (picture). On base 60 and older (the names taken weak), or refused, levels_frame paints as version 10.
+// And a mend: a mark never paints onto another track's band. lane_band grows a band under 12 rows by up to 2 rows above
+// and 2 below only into the free rows between shown tracks' bands (and inside the picture), where version 10 always
+// took 2 each side: on base 61's stock bands (7 rows, 1 free row between) a mark took a row of the next band. With 2
+// free rows or more between bands (8 tracks' lanes, base 55's stock bands) the rows are version 10's. A second mend:
+// on base 61 (its mark op1f_tape_view_2, taken weak) the record's stock time follows the tape screen's zoom, so
+// read_view takes the time said or not, and the marks move with the clips; on base 55 to 60 only when said, as before.
+// Nothing else changed: marks, sound, files, keys.
+//
 // Written straight for OS 1.7.3. No floats (the tempo's float is read as its bits), nothing divided but by a power
 // of two, no 64-bit arithmetic, no call of a runtime.
 
@@ -76,6 +91,8 @@ enum { NEAR = 4410 };                                  // frames: 4 columns of t
 // FAR_COLUMNS from the head is held there; a band of TALL_BAND rows or more is marked on its own rows.
 enum { SCREEN_W = 480, VIEW_BYTES = 60, STOCK_FRAMES256 = 282240, FRAMES256_LEAST = 64, FRAMES256_MOST = 8388607,
        FAR_COLUMNS = 4096, TALL_BAND = 12, LEAN_MOST = 3 };
+enum { SCREEN_H = 224, GROW_MOST = 2 };                // version 11: a band under TALL_BAND rows grows into its free
+                                                       // rows, up to 2 above and 2 below, inside the picture's rows
 enum { RIDE_LEAP = 16384 };                            // frames: a move of the head forward of less than this in one
                                                        // frame (372 ms) is the tape playing; more is a jump
 enum { RIDE_CREEP = 128 };                             // frames: a move forward of less than this in one frame is the
@@ -136,6 +153,18 @@ extern "C" const char levels_view_mark OP1F_NAMED("op1f_tape_view_1") __attribut
 extern "C" const LevelsTapeView* levels_view_get(void) OP1F_NAMED("op1f_tape_view") __attribute__((weak));
 // The record that holds in this frame, or 0 on a base without it.
 #define TAPE_VIEW_NOW (&levels_view_mark != 0 ? levels_view_get() : (const LevelsTapeView*)0)
+// Version 11: base 61's second mark of the tape view (op1f_tape_view_2), taken weak: there the record's stock time
+// follows the tape screen (read_view takes it said or not).
+extern "C" const char levels_view_mark_2 OP1F_NAMED("op1f_tape_view_2") __attribute__((weak));
+#define TAPE_VIEW_FOLLOWS (&levels_view_mark_2 != 0)
+
+// Version 11: base 61's late paint call (its header's op1f_late_1, op1f_late_join and Op1fLateFn), declared here by the
+// names it links by, taken weak, so that the pack runs on base 60 and older (there it paints from levels_frame).
+typedef void (*LevelsLateFn)(const Op1fFrame* now);
+extern "C" const char levels_late_mark OP1F_NAMED("op1f_late_1") __attribute__((weak));
+extern "C" int levels_late_join(const Op1fCard* card, LevelsLateFn fn) OP1F_NAMED("op1f_late_join") __attribute__((weak));
+// The join's answer: 1 joined, 0 refused, -1 on a base without the call (nothing asked).
+#define LATE_JOIN(card, fn) (&levels_late_mark != 0 ? levels_late_join(card, fn) : -1)
 
 // Written by the input function only; the frame function reads them. The turns and clicks are running totals: the
 // frame function keeps how much of each it has used, so the two threads never write the same word.
@@ -155,6 +184,8 @@ static struct {
     u32 riding, ride_track, seen;                      // version 3: a ride on, its track, the head it has taken to
     u32 ride_travel;                                   // the head's move in the ride's last playing frame
     u32 ride_written, ride_dropped, ride_full_said;    // the ride's marks put, marks taken away, its FULL line said
+    u32 late;                                          // version 11: 1 when joined to the base's late call (base 61)
+    u32 paint_head, paint_track, paint_held, paint_here;   // version 11: what step 6 paints by, kept for levels_late
 } state;
 
 // Version 7: the tape view as read at this frame (read_view): each part the base's record when a pack said it, else
@@ -232,6 +263,9 @@ static int lane_row(u32 track) {
 // area to the screen and its head to FAR_COLUMNS off it, so that no sum below passes 32 bits.
 // Version 10: the bands are read whether said or not (not said, the record's stock answer: tracks 1 to 4 on the stock
 // tape screen's four bands, tracks 5 to 8 rows 0), for lane_band without 8 tracks.
+// Version 11, a mend: on base 61 on (TAPE_VIEW_FOLLOWS) the record's stock time is the tape screen's own, read from it
+// each frame (its zoom, where the tape's place is drawn), so its time is taken when said or not; on base 55 to 60 only
+// when said (their stock time was a constant 40 columns a second at column 240).
 static void read_view() {
     const LevelsTapeView* v = TAPE_VIEW_NOW;
     view.rows = 0;
@@ -249,7 +283,7 @@ static void read_view() {
         view.high[t] = v->track[t].rows;
     }
     if (v->rows_said != 0) view.rows = 1;
-    if (v->time_said != 0 && v->frames256 != 0 && v->right > v->left) {
+    if ((v->time_said != 0 || TAPE_VIEW_FOLLOWS) && v->frames256 != 0 && v->right > v->left) {
         u32 f = v->frames256;
         if (f < (u32)FRAMES256_LEAST) f = (u32)FRAMES256_LEAST;
         if (f > (u32)FRAMES256_MOST) f = (u32)FRAMES256_MOST;
@@ -275,6 +309,18 @@ static u32 eight_tracks() {
 // taller one its own rows; rows 0, not shown. Version 10, without 8 tracks: tracks 5 to 8 not shown, said or not;
 // tracks 1 to 4, rows not said, on the record's stock bands by the rule for said ones (base 55 on: top rows 166, 173,
 // 180, 187, 5 rows each, which it makes lane_row's 9 rows from lane_row - 4), else (base 54 and older) on lane_row's.
+// Version 11, a mend: a band under TALL_BAND rows grows by up to GROW_MOST rows above and up to GROW_MOST below, but
+// only into free rows: never onto another shown track's band (on_other_band), nor past the picture's rows 0 to 223.
+// Bands with GROW_MOST free rows or more between them (8 tracks' and base 55's: 5 rows, 2 free) give the rows of
+// version 10; base 61's stock bands (7 rows, 1 free) give track 1 rows 185 to 194, tracks 2 and 3 a row each side,
+// track 4 a row above and two below. A band of TALL_BAND rows or more: its own rows, as before.
+static u32 on_other_band(int row, u32 track, u32 eight) {
+    for (u32 t = 0; t < 8u; ++t) {
+        if (t == (track & 7u) || (!eight && t >= 4u) || view.high[t] <= 0) continue;   // not shown: no band
+        if (row >= view.top[t] && row < view.top[t] + view.high[t]) return 1;
+    }
+    return 0;
+}
 static int lane_band(u32 track, int* top) {
     u32 eight = eight_tracks();
     if (!eight && (track & 7u) >= 4u) return 0;
@@ -285,8 +331,12 @@ static int lane_band(u32 track, int* top) {
     int first = view.top[track & 7u], rows = view.high[track & 7u];
     if (rows <= 0) return 0;
     if (rows < TALL_BAND) {
-        *top = first - 2;
-        return rows + 4;
+        int up = 0, down = 0;
+        while (up < GROW_MOST && first - up - 1 >= 0 && !on_other_band(first - up - 1, track, eight)) ++up;
+        while (down < GROW_MOST && first + rows + down < SCREEN_H && !on_other_band(first + rows + down, track, eight))
+            ++down;
+        *top = first - up;
+        return rows + up + down;
     }
     *top = first;
     return rows;
@@ -712,6 +762,25 @@ static void paint_notches(void* canvas, const LevelsTable* live, u32 head) {
     }
 }
 
+// Step 6 of levels_frame, the picture, only over the stock tape screen: the marks' notches, and the level view of the
+// selected track while the TAPE key is held on a track here. Version 11: by what levels_frame kept of this frame in the
+// state; called from levels_late when joined to the base's late call, else from levels_frame.
+static void picture(const Op1fFrame* now) {
+    if (now->bytes < (u32)FRAME_LEVEL_4 || now->canvas == 0 || now->mode != (u32)MODE_TAPE || now->page != 0) return;
+    const LevelsTable* live = &levels_tables[levels_live & 1u];
+    paint_notches(now->canvas, live, state.paint_head);
+    if (state.paint_held && state.paint_here) paint_view(now->canvas, live, state.paint_track, state.paint_head);
+}
+
+// Version 11: the late function, joined at the first frame on base 61, called by the base once a frame after every
+// pack's frame function (only in a frame in which levels_frame was called), so that what it paints lies over a later
+// pack's paint of the whole tape screen. The tape view read again first: what a pack later in the order said in this
+// frame counts.
+static void levels_late(const Op1fFrame* now) {
+    read_view();
+    picture(now);
+}
+
 // Once a frame, on the display thread.
 extern "C" void levels_frame(const Op1fFrame* now) OP1F_NAMED("levels_frame");
 extern "C" void levels_frame(const Op1fFrame* now) {
@@ -720,8 +789,8 @@ extern "C" void levels_frame(const Op1fFrame* now) {
     read_view();                                       // version 7: the tape view of this frame, before any placing
     if (!state.started) {
         state.started = 1;
-        if (TAPE_VIEW_NOW != 0) op1f_log(3, LOG_FILE, 1, "levels: ready, version 10, placing by the base's tape view");
-        else op1f_log(3, LOG_FILE, 1, "levels: ready, version 10, placing on the stock tape screen");
+        if (TAPE_VIEW_NOW != 0) op1f_log(3, LOG_FILE, 1, "levels: ready, version 11, placing by the base's tape view");
+        else op1f_log(3, LOG_FILE, 1, "levels: ready, version 11, placing on the stock tape screen");
         // Version 4: the sound through 8 tracks 16's join, asked once (build_r41_levels_sound.cpp); version 10: without
         // 8 tracks through base 56's, which takes the pack's own card, the answer saying which, one line for each answer.
         state.joined = levels_sound_join(&op1f_card_levels);
@@ -734,6 +803,13 @@ extern "C" void levels_frame(const Op1fFrame* now) {
             op1f_log(3, LOG_FILE, 13, "levels: the base's list of tape gains is full: the marks are kept but change no sound");
         else op1f_log(3, LOG_FILE, 10,
                       "levels: neither 8 tracks 17 nor base 56 is on the unit: the marks are kept but change no sound");
+        // Version 11: base 61's late paint call, joined once where its mark is (LATE_JOIN: -1 on an older base, nothing
+        // asked, no line), its answer said in one line; joined, the picture is painted from levels_late, not here.
+        i32 late = LATE_JOIN(&op1f_card_levels, levels_late);
+        state.late = late == 1 ? 1u : 0u;
+        if (late == 1) op1f_log(3, LOG_FILE, 14, "levels: joined the base's late paint call: the marks painted after every pack's frame");
+        else if (late == 0)
+            op1f_log(3, LOG_FILE, 15, "levels: the base's late paint call refused us: the marks painted from the frame function");
         said = 1;
     }
 
@@ -809,9 +885,11 @@ extern "C" void levels_frame(const Op1fFrame* now) {
         op1f_log(3, LOG_FILE, 2, "levels: the tape calls us");
     }
 
-    // 6. The picture, only over the stock tape screen.
-    if (now->bytes < (u32)FRAME_LEVEL_4 || now->canvas == 0 || now->mode != (u32)MODE_TAPE || now->page != 0) return;
-    const LevelsTable* live = &levels_tables[levels_live & 1u];
-    paint_notches(now->canvas, live, head);
-    if (held_now && track_here) paint_view(now->canvas, live, track, head);
+    // 6. The picture, only over the stock tape screen (picture, above). Version 11: what it paints by kept in the state;
+    //    joined to the base's late call, it is painted from levels_late, after every pack's frame function, not here.
+    state.paint_head = head;
+    state.paint_track = track;
+    state.paint_held = held_now;
+    state.paint_here = track_here;
+    if (!state.late) picture(now);
 }

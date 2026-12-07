@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "version": 20,
+      "date": "2026-12-07",
+      "items": [
+        "With open-field 0.40 or newer, packs that draw on the tape know where 8 tracks puts the time ruler."
+      ]
+    },
+    {
       "version": 19,
       "date": "2026-12-05",
       "items": [

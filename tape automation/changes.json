@@ -1,6 +1,14 @@
 {
   "changes": [
     {
+      "version": 11,
+      "date": "2026-12-07",
+      "items": [
+        "Marks follow the tape screen's zoom and stay on top of a theme, with open-field 0.40 or newer.",
+        "A mark no longer spills onto the next track's lane."
+      ]
+    },
+    {
       "version": 10,
       "date": "2026-12-05",
       "items": [
