@@ -33,7 +33,7 @@ MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and m
 
 ## Version 19
 
-In disk mode, `track_5.wav` to `track_8.wav` hold their tracks' audio again. Before 19 they came out empty, a file of 44 bytes with no sound ([issue #39](https://github.com/LaP0573/open-field-packs/issues/39)): the disk mode read a track's length from the tape's list of clips, and the clips of tracks 5 to 8 stand in a list of their own.
+In disk mode, `track_5.wav` to `track_8.wav` hold their tracks' audio. Before 19 they came out empty, a file of 44 bytes with no sound ([issue #39](https://github.com/LaP0573/open-field-packs/issues/39)): the disk mode read a track's length from the tape's list of clips, and the clips of tracks 5 to 8 stand in a list of their own.
 
 With a length, the files of tracks 5 to 8 reached a step of the disk mode that no build had run before: when it opens or closes a track file, it writes zeros past the file's end and frees the tape after it. For tracks 5 to 8 that step could wipe tracks 1 to 4 of the tape (a first build of this fix did, on a unit). In 19 the disk mode only reads tracks 5 to 8 and skips that step for them.
 

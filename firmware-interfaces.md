@@ -17,7 +17,7 @@ typedef int (*FileSizeFn)(const char* path);
 
 **The threads.** *The main thread* runs the start-up. *The display thread* draws a frame some sixty times a second; the shared part calls our frame functions from it. *The key thread* hands key presses and knob turns to the mode that is shown. *The audio thread* makes the sound, a block of 64 samples at a time, and must never wait: no log line, no file, no memory asked for there. Where the last column says "ours", it names the threads our code calls the function on today; that it is safe on another thread has not been shown.
 
-There are 135 functions bound in the sources. 55 are described below, by subject. The other 80 are listed at the end with their type and the files that bind them: their words are still to be written.
+There are 140 functions bound in the sources. 60 are described below, by subject. The other 80 are listed at the end with their type and the files that bind them: their words are still to be written.
 
 ## The log
 
@@ -114,7 +114,10 @@ The unit has eight synth sounds and eight drum sounds, in slots 0 to 7 each. Eac
 | `0x8d4f3b9c` | `void set_params(void* record, const u32* words)` | Writes an effect's eight knob words into a slot's document, as the member `fx_params`: each word is a value shifted left by sixteen, and the value is what goes in. Then the record is marked to be written. `record` is the slot's record. | Ours: the display thread. |
 | `0x8d4f3c24` | `void set_active(void* record, int value)` | Writes whether a slot's effect is on into the slot's document, as the member `fx_active`, and marks the record to be written. `record` is the slot's record. | Ours: the key thread, the display thread. |
 | `0x8d5042c0` | `void on_master(u32 on)` | Switches the master's effect on (`on` 1) or off (0), as the mixer's own switch does. Nothing comes back. | Ours: the display thread. |
+| `0x8d50424c` | `unsigned master_on(void)` | Whether the master's effect plays: the byte `on_master` sets. | Ours: the display thread. |
 | `0x8d505390` | `void build(int index, int type)` | Makes the effect object of `index` anew for a type and puts it in the index's word. A type `factory` refuses stops the unit. | Ours: the display thread. |
+| `0x8f008e28` | `void effect_build(int which, int type)` | Puts one of the unit's own effects on the master: our code calls it with `which` 1 (the master) and the effect's type, then writes that type into the master's type word. Nothing comes back. | Ours: the display thread. |
+| `0x8c0ba620` | `void* mixer_controller(void)` | Takes nothing and gives back the mixer's controller, or 0. Our code calls the function in the word at +0x28 of the controller's table of functions, where the base stands, with the controller and an effect's id in the base's list, to put a pack's effect on the master. | Ours: the display thread. |
 
 ## The tape's document and its save
 
@@ -127,6 +130,13 @@ The firmware keeps the tape's settings as one JSON document, read from the tape'
 | `0x8c0c1dd0` | `void* tape_saver(void)` | The tape's saver: an object of the firmware's, made at the first call and the same at every call after. Hand it to `notify` to have the tape saved. | Ours: the display thread. |
 | `0x8fca1ed2` | `void notify(void* object)` | Marks a saver to save and wakes the background worker, which then saves. It does not wait. | Ours: the display thread. |
 | `0x8fcbaf68` | `i32 track_stop(const char* path, i32 track)` | Reads the tape JSON file at `path` (a C text) and gives back the largest `stop` of the entries of its list `clips` whose `ch` is `track`, in frames: the end of the track's last clip. 0 when the track has no clip there; 0 also when the file cannot be read, with a line in the log. The disk mode asks it for the length of a track file, `track_N.wav`. | Not the audio thread. Ours: the disk mode's thread, where the firmware calls it too. |
+
+## The master's EQ and the tape's speed
+
+| Address | The call | What the caller hands over and gets back | Called from |
+| --- | --- | --- | --- |
+| `0x8c0bacb4` | `void eq_apply(void)` | Takes nothing and gives nothing back. Our code calls it once after it has written the master EQ's three words, which stand at a fixed address. | Ours: the display thread. |
+| `0x8d50ff34` | `void speed_step(int which, int step)` | Our code calls it with `which` 0 and `step` 0 after it has written the tape's speed, a 16-bit word at a fixed address (semitones times 1024). Nothing comes back. | Ours: the display thread. |
 
 ## Bound in the sources, not described yet
 

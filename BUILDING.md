@@ -6,13 +6,14 @@ This page is for people who write packs. If you just want to play them, the [REA
 
 | Pack | What it does | Category | Version | Needs | Sources | Size | SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [8 tracks.pack](8%20tracks.pack) | Eight tape tracks instead of four, on the tape and in the mixer. | tape | 18 | base.pack, level 7 | [`8 tracks/`](8%20tracks) | 111,520 bytes | `2de823b42f053d6a0a3e06e7673c94916cda6797289675a2f37467726c1c9a40` |
+| [8 tracks.pack](8%20tracks.pack) | Eight tape tracks instead of four, on the tape and in the mixer. | tape | 19 | base.pack, level 7 | [`8 tracks/`](8%20tracks) | 112,064 bytes | `412e5ddcabd68d0deece5f3ae8f48ae0e4bb91b9a2b5e98ff7c6734cc330ed62` |
 | [fx train.pack](fx%20train.pack) | A chain of effects on every sound and on the master, with its presets kept as files. | effects | 28 | base.pack, level 8 | [`fx train/`](fx%20train) | 441,313 bytes | `dd2a3719539e3c7c970554d1b56d5b2a77e9582dd412b1cbbec8ab44766b376c` |
 | [lfo.pack](lfo.pack) | Four LFOs on every sound, with their page and their presets. | modulation | 13 | base.pack, level 8 | [`lfo/`](lfo) | 430,750 bytes | `1f3d9f84c66e943b5fd48c17dce28287beae3c63be1037c618b9bc3d7db9629f` |
 | [maestro.pack](maestro.pack) | Chords from one key, with the next chords or a melody on the right half of the keyboard. | sequencing | 11 | base.pack, level 6 | none: the file only | 344,776 bytes | `78ac00d398037dfc4e32ec8a478bb0697d5c4c846c7b055949840708f715d7b7` |
 | [more sounds.pack](more%20sounds.pack) | No limit of 500 on your own sounds: saving keeps working past it. | tools | 1 | base.pack, level 1 | none: the file only | 900 bytes | `1b9cce49799b66db28db3aa2456df4a01c01420a1f1e883de3e269b0387c7619` |
 | [sidechain.pack](sidechain.pack) | One tape track ducks another, set on a page under shift and the mixer key. | mixer | 10 | base.pack, level 7 | [`sidechain/`](sidechain) | 107,850 bytes | `2268639259142f81e703c24d6446e3be74406a6d5ce708b21b964cd8232f723e` |
 | [tape automation.pack](tape%20automation.pack) | Track level automation: hold tape, turn the red knob to set a track's level along the tape, or ride it as it plays. | tape | 10 | base.pack, level 7 | [`tape automation/`](tape%20automation) | 19,584 bytes | `e9fa1ff9ad1d9fa575a0ab697a66f2335367624fbfc62d212dd7a6da6371f1c9` |
+| [tape recall.pack](tape%20recall.pack) | Each tape keeps its own synth and drum sounds and master settings (EQ, effect, compressor, M1/M2, speed) and brings them back on load. | tape, mixer | 5 | base.pack, level 7 | [`tape recall/`](tape%20recall) | 32,116 bytes | `bc40fcfd6fb25df3a7f251e504892242f4ca072d2202f516536966950727e4a4` |
 
 `maestro` and `more sounds` are here as their finished files only. Their sources are not published, so `build.py` does not build them.
 
@@ -27,6 +28,7 @@ The files for OS 1.7.0 stay in this repository's history, at commit `03adcba`.
 | Path | What |
 | --- | --- |
 | `8 tracks/`, `fx train/`, `lfo/`, `sidechain/` | A pack each: its manual (`README.md`), its sources, `recipe.json` (what it is built from and what its card asks of the base), `profile.json` (the places of the firmware it changes, in words and checksums, no byte of the firmware), and in `pictures/` the instructions its screens are made by |
+| `tape automation/`, `tape recall/` | A pack each, written for OS 1.7.3 as it is: its manual (`README.md`, `manual.md`), its notes (`changes.json`), its sources, `recipe.json` and `profile.json`, which names no place: neither pack changes one. `tape recall/save_mod.cpp` is Reverdy-Carrasco's save mod, under the MIT licence written at its top |
 | `maestro/` | Its manual (`README.md`) and its picture. No sources |
 | `more sounds/` | Its manual (`README.md`). No sources |
 | `shared/` | What `fx train` and `lfo` both use |

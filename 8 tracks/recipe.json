@@ -3,7 +3,7 @@
   "name": "8 tracks",
   "version": 19,
   "interface": 2,
-  "build": "build_r60_8_tracks",
+  "build": "build_r65_8_tracks",
   "sources": [
     "8 tracks/build_b_cache.cpp",
     "8 tracks/build_b_storage.cpp",

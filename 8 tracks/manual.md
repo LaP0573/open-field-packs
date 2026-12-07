@@ -40,3 +40,9 @@ Let go and you're back on 1 to 4.
 - Without the pack, the stock firmware still plays the tape: tracks 1 to 4 are stored exactly the way it stores them, and 5 to 8 sit beside them in files it leaves alone.
 
 > One thing to watch: if you record on that tape without the pack, the firmware may reuse tape that tracks 5 to 8 were using. When the pack is back, those parts of 5 to 8 play silence. Tracks 1 to 4 are never touched.
+
+## Version 19
+
+Copy a tape's folder off the unit in disk mode and **track_5.wav** to **track_8.wav** now hold their audio. Before 19 they came out empty. Copying files back onto **track_5.wav** to **track_8.wav** isn't supported, so leave those four alone when you copy onto the unit.
+
+To go back, copy 8 tracks 18 over it: [its file is at commit `eb76f11`](https://github.com/LaP0573/open-field-packs/raw/eb76f11e3192d9f0e1957b1ebb5fc2216b805ed7/8%20tracks.pack).
