@@ -31,6 +31,14 @@ One thing to watch: if you record on that tape without the pack, the firmware ma
 
 MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), and the cassette and mini-disc tape styles with eight tracks. Importing a file onto `track_5.wav` to `track_8.wav` in disk mode is not supported: don't.
 
+## Version 20
+
+Version 20 changes nothing you see or hear. 8 tracks draws the tape screen's time ruler higher than stock, on rows 150 to 159, to make room for the eight lanes. With open-field 0.40 (base 61) or newer it now tells the base where that ruler is, along with where the eight tracks are, so a pack that draws on the tape screen can find it. On an older open-field, 20 does exactly what 19 did.
+
+Version 20 has run in an emulator of the unit on open-field 0.40, beside tape automation 11 and other packs that draw on the tape screen: none left out, no faults in the log. It hasn't been on a unit yet.
+
+To go back, copy 8 tracks 19 over it: [its file is at commit `20ef3c2`](https://github.com/LaP0573/open-field-packs/raw/20ef3c20346484a08d3c9756a79e0c3211cf4455/8%20tracks.pack).
+
 ## Version 19
 
 In disk mode, `track_5.wav` to `track_8.wav` hold their tracks' audio. Before 19 they came out empty, a file of 44 bytes with no sound ([issue #39](https://github.com/LaP0573/open-field-packs/issues/39)): the disk mode read a track's length from the tape's list of clips, and the clips of tracks 5 to 8 stand in a list of their own.
