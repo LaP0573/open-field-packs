@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "version": 29,
+      "date": "2026-12-07",
+      "items": [
+        "Stays steady beside extra sounds: the train's auto gain no longer rises while a pack plays notes on other sounds (those sounds came with open-field 0.40; on an older release it plays as 28 did)."
+      ]
+    },
+    {
       "version": 28,
       "date": "2026-12-05",
       "items": [
