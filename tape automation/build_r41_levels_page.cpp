@@ -3,7 +3,8 @@
 // fade, a click of the red knob drops it; the marks are painted on the tape screen, and the level line of the
 // selected track over it while the key is held.
 //
-//   * levels_input (the card's input) may come on another thread: it only sets its own words and calls nothing;
+//   * levels_input (the card's input) may come on another thread: it only sets its own words and calls nothing but
+//     the firmware's move, for the blue knob (version 12); it reads the rest, never writes it;
 //   * levels_frame (the card's frame) does the rest: the marks (build_r41_levels_marks.cpp) changed in the table the
 //     audio thread does not read, then levels_live written (build_r41_levels.h); the picture; every log line.
 //
@@ -68,8 +69,30 @@
 // read_view takes the time said or not, and the marks move with the clips; on base 55 to 60 only when said, as before.
 // Nothing else changed: marks, sound, files, keys.
 //
-// Written straight for OS 1.7.3. No floats (the tempo's float is read as its bits), nothing divided but by a power
-// of two, no 64-bit arithmetic, no call of a runtime.
+// Version 12 (step R72), five changes. The firmware's undo and redo (the TAPE key held, the left and right arrows)
+// show their popup in the middle of the screen while its countdown (UNDO_POPUP) is above 0; since version 11 the held
+// level view was painted over it, now the view is not painted while the popup is up (the notches still are). On base
+// 61 the tape view says the time ruler's band (the record's 64 bytes, ruler): the view's black box then reaches down
+// to the row above the ruler (stock: row 168, the ruler at 170), so that no reel's arm shows under it, and so does the
+// head's grey line; with no ruler said, or one at or above row 149, the box ends at row 147 as in version 11. And the
+// clear (clear_step): with the TAPE key held and no ride on, shift and a press of the red knob arm it for 3
+// seconds on the selected track, the view saying CLEAR? in the fade's place; a second such press takes away every mark
+// of that track (one line). Letting go of the TAPE key, any knob's turn, a plain red press, another track or the 3
+// seconds disarm it, nothing changed; a track with no marks arms nothing.
+// The jump: with the TAPE key held, each detent of the blue knob moves the tape's head to the next mark of the selected
+// track (turned clockwise) or the previous one (the other way); several detents in one turn, as many marks, or the last
+// there is. Playing, a turn back skips a mark less than half a second behind the head (PREV_GRACE), so that it does not
+// land on the mark just passed. The tape plays on or stays standing; during a scrub, a track not here, no mark that
+// way: nothing moves. The move is the firmware's own (STOCK_SET_POSITION), made from levels_input (jump, below). In the next
+// frame a ride on ends and the mark in hand is let go (after_jump), so the red knob works on the mark at the new head;
+// the knobs wait in that frame and the next (jump_settle): the head may not have moved yet, and a short move forward of
+// a standing tape reads as playing for a frame, where a red turn would start a ride that takes marks away.
+// And the marks follow the tape screen's zoom on every base: where the time is not taken from the tape view (no record,
+// or base 55 to 60 with nothing said), read_view works it out itself from the screen's own words, as base 61 does
+// (screen_time); a report: on base 58 a long loop's end being set zoomed the screen out and the marks slid off the clips.
+//
+// Written straight for OS 1.7.3. No floats (the tempo's float and the screen's two are read as their bits), nothing
+// divided but by a power of two, no 64-bit arithmetic, no call of a runtime.
 
 #include "build_r6e_card.h"
 #include "build_r41_levels.h"
@@ -81,8 +104,26 @@ typedef unsigned int u32;
 #define TEMPO_BITS (*(volatile u32*)0x8490c8fcu)       // the tape's tempo in beats a minute, a float, read as its bits
 #define PLACE64 (*(volatile i32*)0x11905a18u)          // the tape's place, in 1/64 frames
 #define TRACK_WORD (*(volatile u32*)0x11905a08u)       // the selected track: 0 to 3 tracks 1-4, 4 to 7 tracks 5-8
+// Version 12, found in 1.7.3 itself: the undo/redo popup's countdown in ms; the popup is on the screen while it is above 0.
+#define UNDO_POPUP (*(volatile i32*)0x84c9b544u)
+// Version 12, the jump: the transport (1 a scrub, 2 playing, 0 standing; no jump during a scrub) and the firmware's
+// move of the tape's head, one argument, whole frames from 0 to MOVE_MOST (outside it the firmware stops on an assert
+// and does not return: held to it first). The head moves at the next audio block, not at once, and the transport is
+// left as it was: playing it plays on, standing it stays standing. A reading of 1.7.3 (the 8 tracks port's map gives
+// it for 1.7.0's 0x8f01e4a4).
+#define TRANSPORT (*(volatile u32*)0x11905a04u)
+typedef void (*SetPositionFn)(i32 position);
+#define STOCK_SET_POSITION ((SetPositionFn)0x8f01ff94u)
+// Version 12, the zoom: the tape screen's view, read as base 61 reads it (open-field's module/build_r48_tape_view.cpp):
+// the time at its centre column in seconds and the scale drawn in pixels a second, two floats read as their bits.
+#define TAPE_CENTRE (*(volatile u32*)0x84c9fdbcu)
+#define TAPE_SCALE (*(volatile u32*)0x848d9ce4u)
 
-enum { MODE_TAPE = 2, KEY_TAPE = 4, KNOB_GREY = 2, KNOB_RED = 3, KEY_RED_CLICK = 57 };
+enum { MODE_TAPE = 2, KEY_TAPE = 4, KNOB_BLUE = 0, KNOB_GREY = 2, KNOB_RED = 3, KEY_RED_CLICK = 57 };
+enum { TRANSPORT_SCRUB = 1, TRANSPORT_PLAY = 2 };      // version 12: the transport's two words the jump reads
+enum { PREV_GRACE = 22050 };                           // version 12: frames, half a second: playing, a turn back skips
+                                                       // a mark this close behind the head
+enum { MOVE_MOST = 0xF23FA0 };                         // version 12: the last frame the firmware's move takes (6 min)
 enum { INPUT_LEVEL_2 = 36, FRAME_LEVEL_1 = 28, FRAME_LEVEL_4 = 40 };
 enum { DETENT_SHIFT = 10 };                            // a detent of a knob is 1024
 enum { NEAR = 4410 };                                  // frames: 4 columns of the tape screen
@@ -115,6 +156,12 @@ static const char NEEDS_TEXT[] = "NEEDS BASE 56";
 enum { NUMBER_BOX_X = VIEW_LEFT, NUMBER_BOX_Y = 66, NUMBER_BOX_W = 146 - VIEW_LEFT, NUMBER_BOX_BOTTOM = 126,
        FADE_BOX_BOTTOM = 148 };
 enum { FULL_BOX_X = 142, FULL_BOX_Y = 104, FULL_BOX_W = 54, FULL_BOX_H = 22 };
+// Version 12: the view's black box from row 19 (21 but its top's two strips) down to VIEW_BOTTOM (the first row not
+// painted), or to the row above the ruler said on base 61 when that lies lower (view_bottom); the head's line from row
+// HEAD_TOP. VIEW_BYTES_RULER: a record that holds the ruler (base 61's 64 bytes).
+enum { VIEW_TOP = 21, VIEW_BOTTOM = 148, HEAD_TOP = 24, VIEW_BYTES_RULER = 64 };
+enum { CLEAR_MS = 3000 };                              // version 12: the clear stays armed this long
+static const char CLEAR_TEXT[] = "CLEAR?";             // in the fade's text's place, its letters and colour
 static const u32 FRAMES_MOST = LEVELS_TICKS * LEVELS_TICK;   // a place at or past this is held to 0
 
 static const char LOG_FILE[] = "op1f/levels_page.cpp";
@@ -139,16 +186,19 @@ extern "C" const Op1fCard op1f_card_levels OP1F_NAMED("op1f_card_tape_automation
 // the names it links by, the pinned header not having it yet; taken weak, so that the pack runs on base 54 and older.
 struct LevelsTapeTrack { short top, rows; };           // a track's band: its first row, how many rows; 0: not shown
 struct LevelsTapeView {
-    u32 bytes, rows_said, time_said;                   // 60; a part's word 0: the stock tape screen's, else said
+    u32 bytes, rows_said, time_said;                   // 60, 64 on base 61; a part's word 0: the stock screen's, else said
     i32 head, left, right;                             // time: the tape's place's column; the tracks' area
     u32 frames256;                                     // time: tape frames a column x 256
     LevelsTapeTrack track[8];                          // rows: tracks 1 to 8
+    LevelsTapeTrack ruler;                             // version 12: base 61's time ruler's band, read only when bytes
+                                                       // is 64 or more (stock: row 170, 11 rows)
 };
-static_assert(sizeof(LevelsTapeTrack) == 4 && OP1F_PLACE_IN(LevelsTapeTrack, rows) == 2 && sizeof(LevelsTapeView) == 60 &&
+static_assert(sizeof(LevelsTapeTrack) == 4 && OP1F_PLACE_IN(LevelsTapeTrack, rows) == 2 && sizeof(LevelsTapeView) == 64 &&
               OP1F_PLACE_IN(LevelsTapeView, rows_said) == 4 && OP1F_PLACE_IN(LevelsTapeView, time_said) == 8 &&
               OP1F_PLACE_IN(LevelsTapeView, head) == 12 && OP1F_PLACE_IN(LevelsTapeView, left) == 16 &&
               OP1F_PLACE_IN(LevelsTapeView, right) == 20 && OP1F_PLACE_IN(LevelsTapeView, frames256) == 24 &&
-              OP1F_PLACE_IN(LevelsTapeView, track) == 28, "base 55's tape view is 60 bytes");
+              OP1F_PLACE_IN(LevelsTapeView, track) == 28 && OP1F_PLACE_IN(LevelsTapeView, ruler) == 60,
+              "base 55's tape view is 60 bytes, base 61's ruler behind them");
 extern "C" const char levels_view_mark OP1F_NAMED("op1f_tape_view_1") __attribute__((weak));
 extern "C" const LevelsTapeView* levels_view_get(void) OP1F_NAMED("op1f_tape_view") __attribute__((weak));
 // The record that holds in this frame, or 0 on a base without it.
@@ -171,6 +221,11 @@ extern "C" int levels_late_join(const Op1fCard* card, LevelsLateFn fn) OP1F_NAME
 static volatile u32 held;                              // 1 while the TAPE key is down in tape mode
 static volatile i32 grey_total, red_total;             // the turns of the grey and red knobs while held, 1024 a detent
 static volatile u32 clicks_total;                      // clicks of the red knob while held
+static volatile u32 clears_total;                      // version 12: shift + presses of the red knob while held
+static volatile u32 turns_total;                       // version 12: turns of any knob while held (the clear's end)
+static volatile i32 blue_total, blue_used;             // version 12: the blue knob's turns while held, 1024 a detent,
+                                                       // and of them the whole detents used, both the input's alone
+static volatile u32 jumps_total;                       // version 12: the firmware's moves the input made (the jumps)
 
 // The frame function's own.
 static struct {
@@ -186,6 +241,10 @@ static struct {
     u32 ride_written, ride_dropped, ride_full_said;    // the ride's marks put, marks taken away, its FULL line said
     u32 late;                                          // version 11: 1 when joined to the base's late call (base 61)
     u32 paint_head, paint_track, paint_held, paint_here;   // version 11: what step 6 paints by, kept for levels_late
+    u32 clears_used, turns_used;                       // version 12: the clear's presses and the turns used
+    u32 clear_armed, clear_track, clear_ms;            // version 12: the clear armed, on that track, at that ms
+    u32 jumps_used;                                    // version 12: of jumps_total, the jumps seen (after_jump)
+    u32 jump_settle;                                   // version 12: frames left in which the knobs wait after a jump
 } state;
 
 // Version 7: the tape view as read at this frame (read_view): each part the base's record when a pack said it, else
@@ -197,9 +256,22 @@ static struct {
     i32 head, left, right;                             // time: stock 240, 0, 480
     u32 frames256, near;                               // time; near: frames of 4 columns, a tick at least (stock NEAR)
     i32 top[8], high[8];                               // rows: each track's band
+    i32 bottom;                                        // version 12: the first row under the level view's box
 } view;
 
-// A key or a knob. Calls nothing, writes only its own words.
+// A key or a knob. Calls nothing but the firmware's move, for the blue knob (version 12); writes only its own words,
+// and only reads the rest: the live table, levels_live, state.joined (set once at the first frame), the firmware's
+// words.
+// Version 12, the jump (the blue knob turned with the TAPE key held): why here, and not in levels_frame. The move is
+// made here, on the key thread (the base's header: every turn comes on the firmware's key thread, OP1F_KEY_THREAD), as
+// the firmware's own moves are; made from levels_frame it could lose a play press made at that moment. So the move is
+// made here, at once, and levels_frame only hears of it (jumps_total, after_jump). The live table read here is whole:
+// the display thread writes only the other one, then levels_live, one word.
+// The head: the tape's place >> 6, as levels_frame holds it. Whole detents from blue_total, the rest kept for the
+// next turn (as take_detents). Clockwise (more than 0): the n-th mark of the selected track after the head (at >
+// head), or the last of them when there are fewer; the other way: the n-th before it, at < head standing, at +
+// PREV_GRACE <= head playing. None that way, a scrub, a track not here (tracks 5 to 8 without 8 tracks, or before the
+// first frame): no move. The turn is taken while the key is held either way, and counted in turns_total.
 extern "C" int levels_input(const Op1fInput* e) OP1F_NAMED("levels_input");
 extern "C" int levels_input(const Op1fInput* e) {
     if (e->bytes < (u32)INPUT_LEVEL_2) return 0;
@@ -212,11 +284,47 @@ extern "C" int levels_input(const Op1fInput* e) {
     }
     if (!held) return 0;
     if (e->what == (u32)OP1F_TURN) {
+        turns_total = turns_total + 1u;                // version 12: any knob's turn, counted only (the clear's end)
         if (e->key == (u32)KNOB_GREY) { grey_total = grey_total + e->turn; return 1; }
         if (e->key == (u32)KNOB_RED) { red_total = red_total + e->turn; return 1; }
-        return 0;
+        if (e->key != (u32)KNOB_BLUE) return 0;
+        // Version 12, the jump (above).
+        blue_total = blue_total + e->turn;
+        i32 d = blue_total - blue_used;
+        i32 n = d >= 0 ? (d >> DETENT_SHIFT) : -((-d) >> DETENT_SHIFT);
+        blue_used = blue_used + (n << DETENT_SHIFT);
+        u32 moving = TRANSPORT, track = TRACK_WORD & 7u, joined = state.joined;
+        u32 here = track < 4u || joined == (u32)LEVELS_JOIN_EIGHT || joined == (u32)LEVELS_JOIN_EIGHT_FULL ? 1u : 0u;
+        if (n == 0 || moving == (u32)TRANSPORT_SCRUB || !here) return 1;
+        i32 place = PLACE64;
+        u32 head = place < 0 ? 0u : (u32)place >> 6;
+        if (head >= FRAMES_MOST) head = 0;
+        const LevelsTable* live = &levels_tables[levels_live & 1u];
+        u32 count = live->count < (u32)LEVELS_MARKS ? live->count : (u32)LEVELS_MARKS;
+        u32 want = (u32)(n < 0 ? -n : n), found = 0, to = 0;
+        if (n > 0) {
+            for (u32 i = 0; i < count && found < want; ++i) {           // sorted by track, then by place
+                const LevelsMark* m = &live->marks[i];
+                if (m->track == track && m->at > head) { to = m->at; ++found; }
+            }
+        } else {
+            u32 grace = moving == (u32)TRANSPORT_PLAY ? (u32)PREV_GRACE : 0u;
+            for (u32 i = count; i > 0 && found < want; --i) {
+                const LevelsMark* m = &live->marks[i - 1u];
+                if (m->track == track && (grace != 0 ? m->at + grace <= head : m->at < head)) { to = m->at; ++found; }
+            }
+        }
+        if (found == 0) return 1;
+        if (to > (u32)MOVE_MOST) to = (u32)MOVE_MOST;
+        STOCK_SET_POSITION(to);
+        jumps_total = jumps_total + 1u;
+        return 1;
     }
-    if (down && e->key == (u32)KEY_RED_CLICK) { clicks_total = clicks_total + 1u; return 1; }
+    if (down && e->key == (u32)KEY_RED_CLICK) {
+        if (e->what == (u32)OP1F_DOWN_SHIFT) clears_total = clears_total + 1u;    // version 12: the clear's press
+        else clicks_total = clicks_total + 1u;
+        return 1;
+    }
     return 0;
 }
 
@@ -266,6 +374,127 @@ static int lane_row(u32 track) {
 // Version 11, a mend: on base 61 on (TAPE_VIEW_FOLLOWS) the record's stock time is the tape screen's own, read from it
 // each frame (its zoom, where the tape's place is drawn), so its time is taken when said or not; on base 55 to 60 only
 // when said (their stock time was a constant 40 columns a second at column 240).
+// Version 12: on base 61 (TAPE_VIEW_FOLLOWS, a record of 64 bytes or more) the time ruler's band, said or stock, sets
+// the level view's bottom: the row above the ruler when that lies under row 148, else row 148 as before (view.bottom,
+// the first row not painted); a ruler of rows 0, or none (base 60 and older), leaves 148.
+// Version 12, the zoom on every base: when the time is not taken from the record (no record, a record under 60
+// bytes, or base 55 to 60 with the time not said), it is the tape screen's own, worked out here from its three words
+// as base 61 works it out (screen_time), held as a time said is (take_time), the tracks' area the whole screen; a word
+// out of range: the stock numbers, as before. A time said by a pack still wins, and base 61's record (its stock time
+// is the same sum, done by the base) is taken as in version 11.
+
+// Version 12: the tape screen's own time, copied from base 61 (open-field's module/build_r48_tape_view.cpp,
+// screen_time and the helpers below, at 5db0b99; only the record it wrote turned into two answers, and its names for
+// numbers this page already has: FAR_COLUMNS its HEAD_FAR, HEAD_X its HEAD_STOCK). From the time at the screen's
+// centre column (seconds, a float), the scale drawn (pixels a second, a float) and the tape's place (1/64 frames): a
+// time t is drawn at x = 239.5 + (t - centre) x scale. The head = the column nearest 239.5 + (place - centre) x scale,
+// a half going up and so does up to 1/32 of a column under it (a view settled on the place reads 240 however the
+// centre's float rounds); frames256 = 44,100 x 256 / scale, to the nearest. A word not a number in range (NaN,
+// infinite, negative, a scale outside 1 to 1000 px/s, a centre outside 0 to 400 s), a head further than 4096 columns
+// from column 0, or a frames256 outside 256 to 2^23 - 1: answers 0, else 1 with *head and *frames256.
+static const u32 FRAMES256_SECOND = 11289600u;      // 44,100 frames a second x 256
+static const u32 PLACE_SECOND = 2822400u;           // the place word's units a second: 44,100 x 64
+static const u32 PLACE_BIAS = PLACE_SECOND >> 5;    // the head's rounding goes up from 1/32 of a column under a half
+static const u32 SCREEN_FRAMES256_LEAST = 256u;     // base 61's least: a frame a column
+// The floats' bits at the edges taken (IEEE-754 single; a positive float's bits order as its value does).
+static const u32 FLOAT_1 = 0x3f800000u, FLOAT_400 = 0x43c80000u, FLOAT_1000 = 0x447a0000u, FLOAT_MINUS_0 = 0x80000000u;
+
+// A number in two words, for the products past 32 bits.
+struct Wide { u32 hi, lo; };
+
+// a x b, by 16-bit halves: every partial product and sum inside 32 bits.
+static Wide wide_mul(u32 a, u32 b) {
+    u32 al = a & 0xffffu, ah = a >> 16, bl = b & 0xffffu, bh = b >> 16;
+    u32 ll = al * bl, lh = al * bh, hl = ah * bl, hh = ah * bh;
+    u32 mid = (ll >> 16) + (lh & 0xffffu) + (hl & 0xffffu);       // under 3 x 2^16
+    Wide w;
+    w.lo = (mid << 16) | (ll & 0xffffu);
+    w.hi = hh + (lh >> 16) + (hl >> 16) + (mid >> 16);
+    return w;
+}
+
+// w + b, and w - b for w >= b: the carry and the borrow by hand.
+static Wide wide_add(Wide w, u32 b) {
+    u32 lo = w.lo + b;
+    w.hi += lo < b ? 1u : 0u;
+    w.lo = lo;
+    return w;
+}
+static Wide wide_sub(Wide w, u32 b) {
+    w.hi -= w.lo < b ? 1u : 0u;
+    w.lo -= b;
+    return w;
+}
+
+// w >> n, rounded down.
+static Wide wide_shr(Wide w, u32 n) {
+    if (n >= 64u) { w.hi = 0; w.lo = 0; }
+    else if (n >= 32u) { w.lo = w.hi >> (n - 32u); w.hi = 0; }
+    else if (n > 0u) { w.lo = (w.lo >> n) | (w.hi << (32u - n)); w.hi >>= n; }
+    return w;
+}
+
+enum { ROUND_DOWN, ROUND_UP, ROUND_NEAREST };
+
+// w / d, d 1 to 2^31 - 1, rounded down, up, or to the nearest (a half up): the high word is the remainder to start
+// from, the low word's bits are streamed through it one at a time. 0xffffffff when the quotient does not fit in 32
+// bits.
+static u32 wide_div(Wide w, u32 d, u32 round) {
+    if (d == 0 || w.hi >= d) return 0xffffffffu;
+    u32 r = w.hi, q = 0;
+    for (int i = 31; i >= 0; --i) {
+        r = (r << 1) | ((w.lo >> i) & 1u);                         // under 2d, so under 2^32
+        q <<= 1;
+        if (r >= d) { r -= d; q |= 1u; }
+    }
+    u32 up = round == ROUND_UP ? r != 0 : round == ROUND_NEAREST ? r >= d - r : 0;    // r >= d - r: 2r >= d
+    if (up && q != 0xffffffffu) ++q;
+    return q;
+}
+
+static u32 screen_time(i32* head, u32* frames256) {
+    u32 centre = TAPE_CENTRE, scale = TAPE_SCALE, place = (u32)PLACE64;
+    if (centre == FLOAT_MINUS_0) centre = 0;
+    if (centre > FLOAT_400) return 0;                  // negative (the sign bit), NaN, infinite or past 400 s
+    if (scale < FLOAT_1 || scale > FLOAT_1000) return 0;
+    // The centre in the place's units, rounded down: its mantissa (24 bits) x 2,822,400 / 2^(150 - exponent); a
+    // subnormal centre is 0. Under 400 x 2,822,400, so one word.
+    u32 at = 0, ec = centre >> 23;
+    if (ec != 0) at = wide_shr(wide_mul((centre & 0x7fffffu) | 0x800000u, PLACE_SECOND), 150u - ec).lo;
+    // The scale: its mantissa ms (24 bits) / 2^k pixels a second, k = 150 - exponent, 14 to 23 for 1 to 1000.
+    u32 k = 150u - (scale >> 23), ms = (scale & 0x7fffffu) | 0x800000u;
+    // The head: 240 + floor(x + 1/32), x = (place - centre) x scale columns. With a = |x| x 2,822,400 (the place's
+    // distance from the centre x scale, the product's 56 bits shifted by k: under 2^42) and BIAS = 2,822,400 / 32: a
+    // place at or after the centre, 240 + (a + BIAS) / 2,822,400 rounded down; before it, 240 when a <= BIAS, else
+    // 240 - (a - BIAS) / 2,822,400 rounded up.
+    u32 ahead = place >= at, d = ahead ? place - at : at - place;
+    Wide a = wide_shr(wide_mul(d, ms), k);
+    u32 c = 0;
+    if (ahead) c = wide_div(wide_add(a, PLACE_BIAS), PLACE_SECOND, ROUND_DOWN);
+    else if (a.hi != 0 || a.lo > PLACE_BIAS) c = wide_div(wide_sub(a, PLACE_BIAS), PLACE_SECOND, ROUND_UP);
+    if (ahead ? c > (u32)(FAR_COLUMNS - HEAD_X) : c > (u32)(FAR_COLUMNS + HEAD_X)) return 0;
+    // frames256: 11,289,600 x 2^k / ms, to the nearest (the dividend's high word under 2^15, the divisor 2^23 or more).
+    u32 f = wide_div(wide_mul(FRAMES256_SECOND, 1u << k), ms, ROUND_NEAREST);
+    if (f < SCREEN_FRAMES256_LEAST || f > (u32)FRAMES256_MOST) return 0;
+    *head = ahead ? HEAD_X + (i32)c : HEAD_X - (i32)c;
+    *frames256 = f;
+    return 1;
+}
+
+// A time taken (said, base 61's record, or version 12's screen_time): its scale held to FRAMES256_LEAST -
+// FRAMES256_MOST, its area to the screen and its head to FAR_COLUMNS off it, so that no sum below passes 32 bits.
+static void take_time(u32 f, i32 head, i32 left, i32 right) {
+    if (f < (u32)FRAMES256_LEAST) f = (u32)FRAMES256_LEAST;
+    if (f > (u32)FRAMES256_MOST) f = (u32)FRAMES256_MOST;
+    view.time = 1;
+    view.frames256 = f;
+    view.near = f >> 6;                                // 4 columns: 4 x frames256 / 256
+    if (view.near < LEVELS_TICK) view.near = LEVELS_TICK;
+    view.head = head < -FAR_COLUMNS ? -FAR_COLUMNS : head > FAR_COLUMNS ? FAR_COLUMNS : head;
+    view.left = left < 0 ? 0 : left;
+    view.right = right > SCREEN_W ? SCREEN_W : right;
+}
+
 static void read_view() {
     const LevelsTapeView* v = TAPE_VIEW_NOW;
     view.rows = 0;
@@ -276,25 +505,25 @@ static void read_view() {
     view.right = SCREEN_W;
     view.frames256 = STOCK_FRAMES256;
     view.near = NEAR;
-    if (v == 0 || v->bytes < (u32)VIEW_BYTES) return;
-    view.bands = 1;
-    for (u32 t = 0; t < 8u; ++t) {
-        view.top[t] = v->track[t].top;
-        view.high[t] = v->track[t].rows;
+    view.bottom = VIEW_BOTTOM;
+    u32 taken = 0;
+    if (v != 0 && v->bytes >= (u32)VIEW_BYTES) {
+        if (v->bytes >= (u32)VIEW_BYTES_RULER && TAPE_VIEW_FOLLOWS && v->ruler.rows > 0 && v->ruler.top - 1 > VIEW_BOTTOM)
+            view.bottom = v->ruler.top - 1;
+        view.bands = 1;
+        for (u32 t = 0; t < 8u; ++t) {
+            view.top[t] = v->track[t].top;
+            view.high[t] = v->track[t].rows;
+        }
+        if (v->rows_said != 0) view.rows = 1;
+        if ((v->time_said != 0 || TAPE_VIEW_FOLLOWS) && v->frames256 != 0 && v->right > v->left) {
+            take_time(v->frames256, v->head, v->left, v->right);
+            taken = 1;
+        }
     }
-    if (v->rows_said != 0) view.rows = 1;
-    if ((v->time_said != 0 || TAPE_VIEW_FOLLOWS) && v->frames256 != 0 && v->right > v->left) {
-        u32 f = v->frames256;
-        if (f < (u32)FRAMES256_LEAST) f = (u32)FRAMES256_LEAST;
-        if (f > (u32)FRAMES256_MOST) f = (u32)FRAMES256_MOST;
-        view.time = 1;
-        view.frames256 = f;
-        view.near = f >> 6;                            // 4 columns: 4 x frames256 / 256
-        if (view.near < LEVELS_TICK) view.near = LEVELS_TICK;
-        view.head = v->head < -FAR_COLUMNS ? -FAR_COLUMNS : v->head > FAR_COLUMNS ? FAR_COLUMNS : v->head;
-        view.left = v->left < 0 ? 0 : v->left;
-        view.right = v->right > SCREEN_W ? SCREEN_W : v->right;
-    }
+    i32 head = HEAD_X;
+    u32 f = STOCK_FRAMES256;
+    if (!taken && screen_time(&head, &f)) take_time(f, head, 0, SCREEN_W);     // version 12: the screen's own time
 }
 
 // Version 10: 8 tracks is on the unit when its join's name is offered (the join answered joined or full): only then do
@@ -606,6 +835,21 @@ static u32 ride_end() {
     return 1;
 }
 
+// Version 12: the blue knob moved the head (levels_input's jump) since the last frame. A ride on ends (its line), so
+// that no ride frame after the move takes the mark landed on away (a jump in a ride takes the marks from the landing
+// place on); then the mark in hand is let go (dropped when it changes nothing, the table made live and noted when it
+// changed), so that the red knob works on the mark at the new head. Answers 1 when it wrote a line.
+static u32 after_jump() {
+    u32 said = 0;
+    if (state.riding) said = ride_end();
+    LevelsTable* table = let_go(0);
+    if (table != 0) {
+        make_live(table);
+        levels_keep_note();
+    }
+    return said;
+}
+
 // The hold is over: its mark dropped when it changes nothing (in a ride, by ride_end, said in its end line). Answers
 // 1 when it wrote a line.
 static u32 end_hold() {
@@ -630,7 +874,39 @@ static u32 end_hold() {
     state.grey_used = grey_total;
     state.red_used = red_total;
     state.clicks_used = clicks_total;
+    state.clears_used = clears_total;
+    state.turns_used = turns_total;
     return said;
+}
+
+// Version 12 (step R72), the clear: every mark of the selected track taken away by two presses of shift and the red
+// knob with the TAPE key held and no ride on. Once a held frame (and in the frame the key came up), after the
+// ride or the hold's mark: first the clear armed is disarmed, nothing changed, by the key let go (`held_now` 0), any
+// knob's turn or a plain red press in this frame (`other`), another track, or CLEAR_MS passed since it was armed; then
+// this frame's presses (`presses`, any number counting as one), with the key held on a track here and no ride on (in
+// a ride they are taken and let go, as clicks are): disarmed, the press arms it on the track when the track has marks
+// (nothing shown when it has none); armed, it takes the track's marks away (levels_drop_track), makes the table live,
+// notes it and says one line. Answers 1 when it wrote a line: only in a frame with no turn, no plain press and no
+// ride, so no other line is written in it (step 5's rule).
+static u32 clear_step(u32 track, u32 here, u32 held_now, u32 presses, u32 other, u32 ms) {
+    if (state.clear_armed && (!held_now || other || track != state.clear_track || ms - state.clear_ms >= (u32)CLEAR_MS))
+        state.clear_armed = 0;
+    if (presses == 0 || !held_now || !here || state.riding) return 0;
+    if (!state.clear_armed) {
+        if (levels_find(&levels_tables[levels_live & 1u], (int)track, 0, 0xffffffffu) < 0) return 0;   // no marks
+        state.clear_armed = 1;
+        state.clear_track = track;
+        state.clear_ms = ms;
+        return 0;
+    }
+    state.clear_armed = 0;
+    LevelsTable* table = other_table();
+    u32 taken = levels_drop_track(table, (int)track);
+    if (state.have_mark && state.mark_track == track) state.have_mark = 0;
+    make_live(table);
+    levels_keep_note();
+    op1f_log(3, LOG_FILE, 16, "levels: track %u cleared: %u marks taken away, %u marks", track + 1u, taken, table->count);
+    return 1;
 }
 
 // A mark's square in the level view: 7 x 7 in the track's colour, black or white inside.
@@ -639,10 +915,11 @@ static void paint_square(void* canvas, int x, int y, u32 colour, u32 lit) {
     op1f_paint_box(canvas, x - 2, y - 2, 5, 5, lit ? WHITE : BLACK);
 }
 
-// The level view of the selected track, over the tape's picture, while the TAPE key is held.
+// The level view of the selected track, over the tape's picture, while the TAPE key is held. Version 12: the box and
+// the head's line down to view.bottom (read_view: 148, or the row above base 61's ruler when lower).
 static void paint_view(void* canvas, const LevelsTable* live, u32 track, u32 head) {
     u32 colour = TRACK_COLOUR[track & 3u];
-    op1f_paint_box(canvas, 40, 21, 416, 127, BLACK);
+    op1f_paint_box(canvas, 40, VIEW_TOP, 416, view.bottom - VIEW_TOP, BLACK);
     op1f_paint_box(canvas, 40, 19, 145, 2, BLACK);
     op1f_paint_box(canvas, 296, 19, 160, 2, BLACK);
     for (int x = VIEW_LEFT; x <= VIEW_RIGHT; x += 4) {
@@ -651,7 +928,7 @@ static void paint_view(void* canvas, const LevelsTable* live, u32 track, u32 hea
     }
     // Version 7: the head where the view says, its line and square only inside the level view.
     u32 head_shown = view.head >= VIEW_LEFT && view.head <= VIEW_RIGHT ? 1u : 0u;
-    if (head_shown) op1f_paint_box(canvas, view.head, 24, 2, 124, HEAD_GREY);
+    if (head_shown) op1f_paint_box(canvas, view.head, HEAD_TOP, 2, view.bottom - HEAD_TOP, HEAD_GREY);
 
     // The level line, from its corners: the window's edges, each mark's place, each fade's end before the next mark.
     u32 left = frame_of(VIEW_LEFT, head), right = frame_of(VIEW_RIGHT, head);
@@ -696,8 +973,9 @@ static void paint_view(void* canvas, const LevelsTable* live, u32 track, u32 hea
     if (index < 0) index = levels_find(live, (int)track, head, view.near);
     // Version 5: the number, its fade and FULL on black boxes painted over the line and the squares, a margin of 4
     // round the digits and the letters, so that they read at every level; the head's square and the line right of
-    // the number are outside them.
-    op1f_paint_box(canvas, NUMBER_BOX_X, NUMBER_BOX_Y, NUMBER_BOX_W, index >= 0 ? FADE_BOX_BOTTOM - NUMBER_BOX_Y
+    // the number are outside them. Version 12: the clear armed on this track, CLEAR? in the fade's place, on its box.
+    u32 asking = state.clear_armed && state.clear_track == track ? 1u : 0u;
+    op1f_paint_box(canvas, NUMBER_BOX_X, NUMBER_BOX_Y, NUMBER_BOX_W, index >= 0 || asking ? FADE_BOX_BOTTOM - NUMBER_BOX_Y
                    : NUMBER_BOX_BOTTOM - NUMBER_BOX_Y, BLACK);
     if (state.riding && state.ride_track == track && live->count >= (u32)RIDE_MOST)
         op1f_paint_box(canvas, FULL_BOX_X, FULL_BOX_Y, FULL_BOX_W, FULL_BOX_H, BLACK);
@@ -705,7 +983,8 @@ static void paint_view(void* canvas, const LevelsTable* live, u32 track, u32 hea
     levels_paint_number(canvas, 48, 70, index >= 0 ? (u32)live->marks[index].level : (now8 + 128u) >> 8, colour);
     if (state.riding && state.ride_track == track && live->count >= (u32)RIDE_MOST)
         op1f_paint_text(canvas, 146, 108, "FULL", WHITE, 2);
-    if (index >= 0) op1f_paint_text(canvas, 48, 132, FADE_TEXT[live->marks[index].step], colour, 2);
+    if (asking) op1f_paint_text(canvas, 48, 132, CLEAR_TEXT, colour, 2);
+    else if (index >= 0) op1f_paint_text(canvas, 48, 132, FADE_TEXT[live->marks[index].step], colour, 2);
 
     // Version 4: not joined, the marks change no sound; a small sign says what is needed. Version 10: only when neither
     // join is offered (a full list has its line at the first frame, no sign).
@@ -764,12 +1043,14 @@ static void paint_notches(void* canvas, const LevelsTable* live, u32 head) {
 
 // Step 6 of levels_frame, the picture, only over the stock tape screen: the marks' notches, and the level view of the
 // selected track while the TAPE key is held on a track here. Version 11: by what levels_frame kept of this frame in the
-// state; called from levels_late when joined to the base's late call, else from levels_frame.
+// state; called from levels_late when joined to the base's late call, else from levels_frame. Version 12: the level
+// view not while the firmware's undo/redo popup is up (UNDO_POPUP above 0), which it would cover; the notches still.
 static void picture(const Op1fFrame* now) {
     if (now->bytes < (u32)FRAME_LEVEL_4 || now->canvas == 0 || now->mode != (u32)MODE_TAPE || now->page != 0) return;
     const LevelsTable* live = &levels_tables[levels_live & 1u];
     paint_notches(now->canvas, live, state.paint_head);
-    if (state.paint_held && state.paint_here) paint_view(now->canvas, live, state.paint_track, state.paint_head);
+    if (state.paint_held && state.paint_here && UNDO_POPUP <= 0)
+        paint_view(now->canvas, live, state.paint_track, state.paint_head);
 }
 
 // Version 11: the late function, joined at the first frame on base 61, called by the base once a frame after every
@@ -789,8 +1070,8 @@ extern "C" void levels_frame(const Op1fFrame* now) {
     read_view();                                       // version 7: the tape view of this frame, before any placing
     if (!state.started) {
         state.started = 1;
-        if (TAPE_VIEW_NOW != 0) op1f_log(3, LOG_FILE, 1, "levels: ready, version 11, placing by the base's tape view");
-        else op1f_log(3, LOG_FILE, 1, "levels: ready, version 11, placing on the stock tape screen");
+        if (TAPE_VIEW_NOW != 0) op1f_log(3, LOG_FILE, 1, "levels: ready, version 12, placing by the base's tape view");
+        else op1f_log(3, LOG_FILE, 1, "levels: ready, version 12, placing on the stock tape screen");
         // Version 4: the sound through 8 tracks 16's join, asked once (build_r41_levels_sound.cpp); version 10: without
         // 8 tracks through base 56's, which takes the pack's own card, the answer saying which, one line for each answer.
         state.joined = levels_sound_join(&op1f_card_levels);
@@ -842,6 +1123,23 @@ extern "C" void levels_frame(const Op1fFrame* now) {
     u32 held_now = held;
     if (levels_keep_frame(beat, held_now || state.was_held)) state.have_mark = 0;
 
+    // 3b. Version 12: a jump of the blue knob since the last frame (levels_input made the move): before step 4's ride
+    //     call, a ride on ends and the mark in hand is let go (after_jump).
+    u32 jumps = jumps_total;
+    if (jumps != state.jumps_used) {
+        state.jumps_used = jumps;
+        said |= after_jump();
+        // The knobs wait for this frame and the next: the firmware moves the head at the audio thread's next block,
+        // so this frame may still read the old place, and a short move forward of a standing tape reads as playing
+        // for one frame; a red turn then would start a ride that takes the mark landed on, or the next, away.
+        state.jump_settle = 2;
+    }
+    u32 settling = 0;
+    if (state.jump_settle != 0) {
+        settling = 1;
+        state.jump_settle = state.jump_settle - 1u;
+    }
+
     // 4. The knobs while held (and in the frame the key came up, for turns that came just before). The tape playing, a
     //    red turn starts the ride, and while it is on every such frame is the ride's: the grey knob and the red clicks
     //    are taken and let go there. A jump in a ride (a loop's return, reverse, a leap) writes no mark and its turns
@@ -850,13 +1148,18 @@ extern "C" void levels_frame(const Op1fFrame* now) {
     //    in the frame the key came up only up to the head (the ride ends there). Another track picked, or the head
     //    standing still, ends the ride; then (and with no ride) the hold's mark is shaped as before, at or near the
     //    head. Version 10: on a track not here the knobs are taken and let go, no ride starts and no mark is shaped (a
-    //    ride on another track ends, as at any change of track).
+    //    ride on another track ends, as at any change of track). Version 12: then the clear (clear_step), by the shift +
+    //    red presses and the turns of any knob since the last frame.
     if (held_now || state.was_held) {
         i32 red = take_detents(red_total, &state.red_used);
         i32 grey = take_detents(grey_total, &state.grey_used);
         u32 total = clicks_total;
         u32 clicks = total - state.clicks_used;
         state.clicks_used = total;
+        u32 presses = clears_total - state.clears_used;
+        state.clears_used = state.clears_used + presses;
+        u32 turns = turns_total - state.turns_used;
+        state.turns_used = state.turns_used + turns;
         if (state.riding && (track != state.ride_track || (!playing && !jumped))) said |= ride_end();
         if (playing && (state.riding || red != 0)) state.ride_travel = travel;
         u32 ahead = held_now ? state.ride_travel << 1 : 0u;
@@ -865,8 +1168,11 @@ extern "C" void levels_frame(const Op1fFrame* now) {
             said |= ride(track, head, ahead, 0, 1);
             state.ride_travel = 0;                     // a loop's return looks ahead once; reverse play, every frame a
         }                                              // jump, takes nothing more until the tape plays forward again
+        else if (settling) {                           // version 12: a jump's two frames: the turns and presses are
+        }                                              // taken and let go, no ride starts, no mark is shaped
         else if (track_here && playing && (state.riding || red != 0)) said |= ride(track, head, ahead, red, 0);
         else if (track_here && (red != 0 || grey != 0 || clicks != 0)) said |= shape_mark(track, head, red, grey, clicks);
+        said |= clear_step(track, track_here, held_now, presses, turns != 0 || clicks != 0 ? 1u : 0u, now->ms);
     }
 
     // 5. The hold is over (one line a frame at most: when this frame has said one, the end waits for the next; but a

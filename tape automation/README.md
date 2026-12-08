@@ -11,10 +11,16 @@ A level for each tape track that changes along the tape. You put marks on a trac
 
 | Knob | Turn | Press |
 | --- | --- | --- |
-| red | the level at the head, 0 to 99 (0 is silence, 99 the track's own level in the mixer). Changes the mark at the head, or puts a new one there | takes the mark at the head away |
+| blue | jumps the head to the track's next mark, or turned back, to the one before | |
+| red | the level at the head, 0 to 99 (0 is silence, 99 the track's own level in the mixer). Changes the mark at the head, or puts a new one there | takes the mark at the head away. With shift held: clears every mark of the track (press twice) |
 | grey | how long the change takes: CUT, 1/4 beat, 1/2 beat, 1 beat, 2 beats, 1 bar, 2, 4, 8 or 16 bars, at the tape's tempo | |
 
 A quick turn of red moves the level in steps of four.
+
+## Jump and clear
+
+- **Hold tape and turn blue** to go from mark to mark on the selected track, one mark a step. It works with the tape stopped or playing. Stopped, red and grey then change the mark you landed on; playing, a turn of red starts a ride from there. While the tape plays, a step back skips a mark the head passed less than half a second ago.
+- **Hold tape and shift, and press red** to clear the track. The first press asks, with CLEAR? under the number; press again within three seconds and every mark of that track is gone. Let go of tape, turn a knob or just wait, and nothing is cleared. There's no undo for this.
 
 ## A ride
 
@@ -34,18 +40,20 @@ With the tape key up, each mark is a small notch on its track's lane. It leans t
 - Take 8 tracks off and the marks on tracks 5 to 8 stay with the tape: they are not shown and not heard, and they come back when 8 tracks does. They still count toward the 128, and toward the ride's 120, so FULL can come up with fewer marks on the screen than that.
 - It runs alongside sidechain: a track can be ducked and follow its marks at once.
 - If another pack moves the tracks around on the tape screen, the marks follow them, as long as that pack says where it draws them (base 55 or newer).
+- With a theme that draws the tracks in other places, the marks stand where the tracks would be without it, until the theme says where it draws them. With 8 tracks under the CONSOLE theme of themes 20, a mark on track 2 shows on the theme's track 6.
+- The tape's own undo and redo (hold tape, press an arrow) leave the marks as they are.
 
-## Version 11
+## Version 12
 
-New in 11, with open-field 0.40 (base 61) or newer:
+New in 12:
 
-- The marks follow the tape screen's zoom. Zoom in or out and each notch stays with the clips around it; in 10 they kept one spacing whatever the zoom.
-- The marks, and the level line with the tape key held, are drawn after every pack has drawn its frame, so a theme that repaints the tape screen no longer covers them.
+- Hold tape and turn blue to jump from mark to mark, and hold tape and shift and press red twice to clear a track (above).
+- The undo and redo popups show again. Since 11 the held view, drawn over everything, hid them while the tape key was held.
+- On the plain 4-track tape screen the held view now covers the reels down to the time ruler, so no cut-off reel arms show under it (open-field 0.40 or newer; with 8 tracks the view already covered everything).
+- The marks stay with the clips when the tape screen zooms, on any open-field. Setting a loop's end zooms the screen out to show the loop; on open-field 0.39 and older the marks kept the normal spacing and slid along at the normal tape speed while the clips crawled, until the loop was switched off.
 
-On any open-field, a mark's notch no longer spills onto the next track's lane. Everything else works as in 10, and your marks stay with your tapes as they are.
+Your marks stay with your tapes as they are.
 
-One thing to know: with a theme that draws the tracks in other places, the marks stand where the tracks would be without it, until the theme says where it draws them. With 8 tracks under the CONSOLE theme of themes 20, a mark on track 2 shows on the theme's track 6.
+Version 12 has run in an emulator of the unit on open-field 0.42, with and without 8 tracks 21, and on open-field 0.39: the blue knob went from mark to mark and back, stopped or playing, and passed over the other tracks' marks; the clear asked, then took away only the selected track's marks; the undo popup showed with the tape key held; on 0.39, with a loop set, the notches stayed with the tape while it played. No faults in the log. It hasn't been on a unit yet.
 
-Version 11 has run in an emulator of the unit on open-field 0.40, with 8 tracks 20 and with themes: at four zooms the notches sat within a column of the spot of the tape they mark, they stayed on top under the CONSOLE theme, each stood on its own track's lane with 8 tracks, and a mark came back after a restart. No faults in the log. It hasn't been on a unit yet.
-
-To go back, copy tape automation 10 over it: [its file is at commit `20ef3c2`](https://github.com/LaP0573/open-field-packs/raw/20ef3c20346484a08d3c9756a79e0c3211cf4455/tape%20automation.pack).
+To go back, copy tape automation 11 over it: [its file is at commit `95f9c2b`](https://github.com/LaP0573/open-field-packs/raw/95f9c2b9bde583363548d8ff7f39f49b33bc2586/tape%20automation.pack).
