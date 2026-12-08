@@ -138,9 +138,9 @@ The melody, the chords and the bass can each play on a sound of their own, besid
 
 **MELODY** is what the right keys play in melody mode. **CHORDS** is the left keys' chords, the arp, and the suggestions the right keys play in **FIELD**. **BASS** is the bass line, in bass mode and under the chord in chord + bass.
 
-> open-field plays at most two other sounds at once beside the one you're on. With all three parts on three other sounds, one part's notes are left out.
+> open-field 0.42 or later plays up to four other sounds at once beside the one you're on, so each of the three parts can have a sound of its own. Under 0.40 and 0.41 it plays two: with all three parts on three other sounds, one part's notes are left out.
 
-Some engines work the unit much harder than others, and a heavy sound leaves room for fewer notes. On a unit, the chords on a heavy sound played one note beside the bass, where a lighter sound played them whole. Nothing glitches: the notes that don't fit are left out.
+Some engines work the unit much harder than others, and a heavy sound leaves room for fewer notes. With the chords on the sampler, the bass on phase and the melody on dsynth all playing at once, some of the bass's and the melody's notes are left out; lighter sounds for the parts leave out fewer. Nothing glitches: the notes that don't fit are left out.
 
 The picks are kept over a restart, but not in your saves.
 
