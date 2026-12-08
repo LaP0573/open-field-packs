@@ -185,6 +185,24 @@ void levels_drop(LevelsTable* table, int index)
     levels_derive(table, table->beat);
 }
 
+// Version 12 (step R72): the marks of other tracks moved down over the track's, in their order.
+unsigned int levels_drop_track(LevelsTable* table, int track)
+{
+    unsigned int kept = 0, taken = 0;
+    for (unsigned int i = 0; i < table->count; i++) {
+        if (table->marks[i].track == track) {
+            taken++;
+            continue;
+        }
+        if (kept != i)
+            levels_copy(&table->marks[kept], &table->marks[i]);
+        kept++;
+    }
+    table->count = kept;
+    levels_derive(table, table->beat);
+    return taken;
+}
+
 int levels_idle(const LevelsTable* table, int index)
 {
     if (index < 0 || (unsigned int)index >= table->count)

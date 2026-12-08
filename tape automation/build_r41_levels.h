@@ -66,6 +66,9 @@ int levels_put(LevelsTable* table, int track, unsigned int frame, int level, int
 void levels_set(LevelsTable* table, int index, int level, int step);
 // A mark taken out. Derives.
 void levels_drop(LevelsTable* table, int index);
+// Version 12 (step R72): every mark of a track taken out, the others kept in their order; answers how many were taken
+// (0 for a track with none, or out of range). Derives.
+unsigned int levels_drop_track(LevelsTable* table, int track);
 // 1 when the mark changes nothing: it ends at the level it starts from.
 int levels_idle(const LevelsTable* table, int index);
 // The track's level x 256 at a frame (0 to 99 x 256); 99 x 256 for a track with no mark, and before its first one.

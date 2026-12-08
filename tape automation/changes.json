@@ -1,6 +1,17 @@
 {
   "changes": [
     {
+      "version": 12,
+      "date": "2026-12-08",
+      "items": [
+        "Hold the tape key and turn the blue knob to jump to the track's next or previous mark.",
+        "Hold the tape key and shift, and press the red knob twice to clear every mark of the track.",
+        "The undo and redo popups show again while the tape key is held.",
+        "On the plain 4-track tape screen the level view covers the reels down to the time ruler.",
+        "The marks stay with the clips when the tape screen zooms, as it does when you set a loop, on any open-field."
+      ]
+    },
+    {
       "version": 11,
       "date": "2026-12-07",
       "items": [

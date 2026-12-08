@@ -204,7 +204,7 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x8f01e850` | `void solo_writer(void)` | `build_r6g_solo.cpp` |
 | `0x8f01ec34` | `int read_block(int speed, void* state, int rolling)` | `build_b_play.cpp`, `build_r4b_duck_alone.cpp` |
 | `0x8f01f4e0` | `void mixer(int speed, void* state)` | `build_b_play.cpp` |
-| `0x8f01ff94` | `void set_position(i32 position)` | `build_d_clip.cpp` |
+| `0x8f01ff94` | `void set_position(i32 position)` | `build_d_clip.cpp`, `build_r41_levels_page.cpp` |
 | `0x8fc21280` | `Slot* slot_for_logical(int logical)` | `build_b_play.cpp`, `build_b_xfade.cpp`, `build_r4b_duck.cpp` |
 | `0x8fc218f8` | `void invalidate_range(i32 start, i32 end)` | `build_b_edit.cpp` |
 | `0x8fc21994` | `i32 tape_handle(void)` | `build_b_storage.cpp` |
