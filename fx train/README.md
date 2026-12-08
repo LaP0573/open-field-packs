@@ -91,6 +91,10 @@ A sound that was on train plays the effect that was under the lamp, as it was sa
 
 fx train 29 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on the newest release, and the start screen then shows its number, such as `1.7.3 - open-field 0.38`.
 
+## Next version
+
+New: the unit's own effects that another pack hides from the unit's effect lists (open-field 0.40, base 60, or later) leave the wagons' picker too; a wagon's knob passes them by. A wagon that already carries a hidden effect keeps it, plays it, and its knob turns on from it. With no such pack, or on an older release, nothing changes. FAZER stays out while the unit keeps it locked, whatever another pack says.
+
 ## Version 29
 
 Version 29 keeps the train steady beside a pack that plays notes on other sounds, such as maestro 13 with its chords and bass on sounds of their own (open-field 0.40 brought those). Before, the train's auto gain rose while those notes sounded. Nothing else changed, and on an older release it plays as 28 did.
