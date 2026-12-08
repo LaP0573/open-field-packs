@@ -1,6 +1,14 @@
 {
   "changes": [
     {
+      "version": 15,
+      "date": "2026-12-08",
+      "items": [
+        "The page comes up much faster the first time you open it after a start, where it took about two seconds.",
+        "The quick first opening needs open-field 0.43 or later."
+      ]
+    },
+    {
       "version": 13,
       "date": "2026-12-07",
       "items": [

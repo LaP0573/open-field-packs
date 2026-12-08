@@ -116,6 +116,16 @@ open-field 0.14 or later. From 0.19 melody mode redraws only what moved and runs
 
 A sound for each part needs open-field 0.40 or later. On an older release the rows offer CURRENT only, and every part plays on the sound you're on, as in version 11.
 
+The quick first opening needs open-field 0.43 or later, which finds the parts of a pack's picture at once.
+
+## Version 15
+
+Version 15 sets its page up in one go the first time you open it, instead of over about fifty frames with the screen black. With open-field 0.43 the page comes up in a fraction of a second; before, it took about two seconds. Nothing on the page, its knobs or its keys changed, and your saves and the state are the same files. There was no public version 14.
+
+Version 15 has run on an emulated unit with open-field 0.43's base: the page whole at its first opening, field and melody mode, every part found. From the sequencer key to the page set up: 188 ms there, where version 13 took 1,231 ms on the same emulator.
+
+The way back: version 13 is `maestro.pack` at commit `acd9f8e`.
+
 ## Version 13
 
 Version 13 adds a sound for each part: the settings MELODY, CHORDS and BASS, and the lines under the board. Nothing on the page's knobs or keys changed. Your saves and the state are the same files version 11 wrote. There was no public version 12.
