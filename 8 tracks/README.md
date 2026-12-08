@@ -31,6 +31,24 @@ One thing to watch: if you record on that tape without the pack, the firmware ma
 
 MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), and the cassette and mini-disc tape styles with eight tracks. Importing a file onto `track_5.wav` to `track_8.wav` in disk mode is not supported: don't.
 
+## Version 21
+
+Version 21 changes nothing you see or hear: its code is 20's, byte for byte. It offers one more name to other packs, `op1f_ext_params`: the level, pan and mute of tracks 5 to 8, kept the way the firmware keeps them for tracks 1 to 4. A pack that needs a track's mixer settings, say to bounce a track through its effects at the level it plays at, can now read them for all eight tracks. If none of your packs asks for it, 21 does exactly what 20 did.
+
+`op1f_ext_params` is twelve 32-bit words. For track 5 + j (j from 0 to 3):
+
+| Word | What it holds |
+| --- | --- |
+| `[j]` | The level, Q31: 0 to `0x7FFFFFFF` (full) |
+| `[4 + j]` | The pan, Q31: `-0x40000000` (left) to `0x40000000` (right), 0 in the centre |
+| `[8 + j]` | The mute gain: `0x7FFFFFFF`, or 0 while the track is muted |
+
+Read them, never write them: the knobs, the mute keys, MIDI and loading a tape write them, and the tape's mix reads them every block. Each word is always whole, but the twelve can change between two reads, so read a track's three words once and use that copy for the whole job. Declare the name weak, so your pack still loads without 8 tracks or with 20 and older. The whole contract is the comment before `op1f_ext_params` in `build_b_mix.cpp`.
+
+I've run 21 in atticusmas's emulator, op1emu, on open-field 0.40: none left out, no faults, and track 5's level and pan words moved step for step with the mixer's knobs. It hasn't been on a unit yet.
+
+To go back, copy 8 tracks 20 over it: [its file is at commit `acd9f8e`](https://github.com/LaP0573/open-field-packs/raw/acd9f8e2d822a0fe57eed7f851c6a32735e7ca05/8%20tracks.pack).
+
 ## Version 20
 
 Version 20 changes nothing you see or hear. 8 tracks draws the tape screen's time ruler higher than stock, on rows 150 to 159, to make room for the eight lanes. With open-field 0.40 (base 61) or newer it now tells the base where that ruler is, along with where the eight tracks are, so a pack that draws on the tape screen can find it. On an older open-field, 20 does exactly what 19 did.

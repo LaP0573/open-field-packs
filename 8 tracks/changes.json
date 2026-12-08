@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "version": 21,
+      "date": "2026-12-08",
+      "items": [
+        "Other packs can read the level, pan and mute of tracks 5 to 8, as they can for tracks 1 to 4."
+      ]
+    },
+    {
       "version": 20,
       "date": "2026-12-07",
       "items": [
