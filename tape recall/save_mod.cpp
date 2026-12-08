@@ -117,6 +117,7 @@ typedef void (*SpeedStepFn)(int which, int step);
 typedef void (*EqApplyFn)();
 #define STOCK_EQ_APPLY ((EqApplyFn)0x8c0bacb4u)
 static volatile int* const FX_TYPE = (volatile int*)0x11902e24u;
+static volatile u32* const FX_OBJECT = (volatile u32*)0x84a03c88u;   // the master's effect object: 0 = the audio plays none
 struct EffectName { const char* name; int id; };
 static const EffectName* const EFFECT_NAMES = (const EffectName*)0x8490e288u;
 typedef void (*EffectBuildFn)(int which, int type);
@@ -167,6 +168,7 @@ static struct {
     u32 lines;
     u32 said_saved;                                       // the line of a tape written said (once a start)
     u32 retype;                                           // frames left for the base to end a ride, `pending` to write after
+    int retype_type;                                      // the type that was on when that ride's end began
     u32 reride;                                           // 1: the effect `reride_id` was picked, its eight values of
     unsigned reride_id;                                   // `pending` to put again at the next frame
     Kept last;                                            // what was last read from or set into the tape
@@ -319,11 +321,26 @@ static int put_word(volatile int* w, int v) {
     return 1;
 }
 
-// One of the unit's own effects put on the master: the call with its type, then the type word set. The effect's eight
-// values are written after it.
-static void put_effect(int type) {
-    STOCK_EFFECT_BUILD(BUILD_MASTER, type);
+// One of the unit's own effects put on the master in the order of the unit's own load: the object word 0 (the audio
+// plays no effect meanwhile), the type word, the eight values (the four knobs' held to that type's rows), and only then
+// the build, which publishes the object. The audio runs between any two of these lines: an effect never plays on the
+// values of another (the unit's delay stops it on a first value outside its own row: "bad DssdSize").
+static int held_to_row(int type, int knob, int v);
+static void put_effect(int type, const int* fx) {
+    *FX_OBJECT = 0;
     *FX_TYPE = type;
+    for (int i = 0; i < FX_COUNT; ++i) put_word(&FX_WORDS[i], i < (int)KNOBS ? held_to_row(type, i, fx[i]) : fx[i]);
+    STOCK_EFFECT_BUILD(BUILD_MASTER, type);
+}
+
+// Another type than `type` put on for the frames in which the base ends a ride of `type`: the master switched off
+// first, and the values that are there held to that other type's rows, so that it would play in range even switched on.
+static void put_other(int type) {
+    if (STOCK_MASTER_ON()) STOCK_SET_MASTER_ON(0u);
+    int fx[FX_COUNT];
+    for (int i = 0; i < FX_COUNT; ++i) fx[i] = upper(FX_WORDS[i]);
+    s.retype_type = type;
+    put_effect(type == 0 ? 1 : 0, fx);
 }
 
 // A pack's effect put on the master through the controller's word at PICK_WORD, where the base stands, with the
@@ -380,15 +397,15 @@ static int put_master_effect(const Kept* k) {
     }
     if (riding) {                                         // a pack's effect rides the master, and the tape keeps none
         if (k->effect >= 0 && k->effect != *FX_TYPE) {
-            put_effect(k->effect);                        // another type: the base ends the ride
+            put_effect(k->effect, &k->v[EQ_COUNT]);       // another type: the base ends the ride
             return PUT_DONE;
         }
         int type = k->effect >= 0 ? k->effect : *FX_TYPE;
         if (type < 0 || type >= (int)EFFECTS) return PUT_DONE;
-        put_effect(type == 0 ? 1 : 0);                    // the same type: another one for a frame, so that the base ends it
+        put_other(type);                                  // the same type: another one for a frame, so that the base ends it
         return PUT_RETYPE;
     }
-    if (k->effect >= 0 && k->effect != *FX_TYPE) put_effect(k->effect);
+    if (k->effect >= 0 && k->effect != *FX_TYPE) put_effect(k->effect, &k->v[EQ_COUNT]);
     return PUT_DONE;
 }
 
@@ -447,8 +464,8 @@ static void reride_frame() {
 static void retype_frame() {
     if (op1f_rack_at(&op1f_card_tape_recall, (unsigned)OP1F_PLACE_MASTER) && --s.retype) return;
     s.retype = 0;
-    int type = s.pending.effect;
-    if (type >= 0 && type != *FX_TYPE) put_effect(type);
+    int type = s.pending.effect >= 0 ? s.pending.effect : s.retype_type;   // none kept: the type that was on
+    if (type >= 0 && type < (int)EFFECTS && type != *FX_TYPE) put_effect(type, &s.pending.v[EQ_COUNT]);
     write_rest(&s.pending, 1);
 }
 
