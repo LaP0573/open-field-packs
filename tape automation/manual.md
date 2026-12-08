@@ -27,7 +27,7 @@ Put the head on the mark, hold `tape` and press `orange` in. That mark is gone, 
 
 hold `tape`, turn `blue`
 
-Each step of `blue` moves the head to the selected track's next mark, or turned back, to the one before. No more winding the reels to find them. It works with the tape stopped or playing, and `orange` and `grey` then change the mark you landed on. While the tape plays, a step back skips a mark the head passed less than half a second ago, so you can keep stepping back.
+Each step of `blue` moves the head to the selected track's next mark, or turned back, to the one before. No more winding the reels to find them. It works with the tape stopped or playing. Stopped, `orange` and `grey` then change the mark you landed on; playing, a turn of `orange` starts a ride from there. While the tape plays, a step back skips a mark the head passed less than half a second ago, so you can keep stepping back.
 
 ## Clear a track
 
@@ -60,5 +60,5 @@ Let go of `tape` or stop the tape and the ride ends. During a ride `grey` and a 
 - On its own it covers tracks 1 to 4, and all eight with 8 tracks 17 or newer. With an older 8 tracks it covers tracks 1 to 4 only, until you update 8 tracks. Without 8 tracks it needs base 56 or newer to change the sound: on an older base the marks are still set and kept, but the sound stays as it is, and the held view says **NEEDS BASE 56** at the top right.
 - Take 8 tracks off and the marks on tracks 5 to 8 stay with the tape: they are not shown and not heard, and they come back when 8 tracks does. They still count toward the 128, and toward the ride's 120, so **FULL** can come up with fewer marks on the screen than that.
 - It runs alongside sidechain: a track can be ducked and follow its marks at once.
-- The tape's own undo and redo (hold `tape`, press an arrow) leave the marks as they are. While their popup is up, the level view steps aside so you can read it.
+- The tape's own undo and redo (hold `tape`, press an arrow) leave the marks as they are. While their popup is up, the held view steps aside so you can read it.
 - If another pack moves the tracks around on the tape screen, the marks follow them, as long as that pack says where it draws them (base 55 or newer).

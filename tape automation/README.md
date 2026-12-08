@@ -19,7 +19,7 @@ A quick turn of red moves the level in steps of four.
 
 ## Jump and clear
 
-- **Hold tape and turn blue** to go from mark to mark on the selected track, one mark a step. It works with the tape stopped or playing, and red and grey then change the mark you landed on. While the tape plays, a step back skips a mark the head passed less than half a second ago.
+- **Hold tape and turn blue** to go from mark to mark on the selected track, one mark a step. It works with the tape stopped or playing. Stopped, red and grey then change the mark you landed on; playing, a turn of red starts a ride from there. While the tape plays, a step back skips a mark the head passed less than half a second ago.
 - **Hold tape and shift, and press red** to clear the track. The first press asks, with CLEAR? under the number; press again within three seconds and every mark of that track is gone. Let go of tape, turn a knob or just wait, and nothing is cleared. There's no undo for this.
 
 ## A ride
@@ -48,8 +48,8 @@ With the tape key up, each mark is a small notch on its track's lane. It leans t
 New in 12:
 
 - Hold tape and turn blue to jump from mark to mark, and hold tape and shift and press red twice to clear a track (above).
-- The undo and redo popups show again. Since 11 the level view, drawn over everything, hid them while the tape key was held.
-- On the plain 4-track tape screen the level view now covers the reels down to the time ruler, so no cut-off reel arms show under it (open-field 0.40 or newer; 8 tracks' smaller tape picture was always covered).
+- The undo and redo popups show again. Since 11 the held view, drawn over everything, hid them while the tape key was held.
+- On the plain 4-track tape screen the held view now covers the reels down to the time ruler, so no cut-off reel arms show under it (open-field 0.40 or newer; with 8 tracks the view already covered everything).
 - The marks stay with the clips when the tape screen zooms, on any open-field. Setting a loop's end zooms the screen out to show the loop; on open-field 0.39 and older the marks kept the normal spacing and slid along at the normal tape speed while the clips crawled, until the loop was switched off.
 
 Your marks stay with your tapes as they are.

@@ -75,7 +75,7 @@
 // 61 the tape view says the time ruler's band (the record's 64 bytes, ruler): the view's black box then reaches down
 // to the row above the ruler (stock: row 168, the ruler at 170), so that no reel's arm shows under it, and so does the
 // head's grey line; with no ruler said, or one at or above row 149, the box ends at row 147 as in version 11. And the
-// clear (clear_step): with the TAPE key held and the tape standing, shift and a press of the red knob arm it for 3
+// clear (clear_step): with the TAPE key held and no ride on, shift and a press of the red knob arm it for 3
 // seconds on the selected track, the view saying CLEAR? in the fade's place; a second such press takes away every mark
 // of that track (one line). Letting go of the TAPE key, any knob's turn, a plain red press, another track or the 3
 // seconds disarm it, nothing changed; a track with no marks arms nothing.
@@ -104,13 +104,13 @@ typedef unsigned int u32;
 #define TEMPO_BITS (*(volatile u32*)0x8490c8fcu)       // the tape's tempo in beats a minute, a float, read as its bits
 #define PLACE64 (*(volatile i32*)0x11905a18u)          // the tape's place, in 1/64 frames
 #define TRACK_WORD (*(volatile u32*)0x11905a08u)       // the selected track: 0 to 3 tracks 1-4, 4 to 7 tracks 5-8
-// Version 12, found in 1.7.3 itself: the undo/redo popup's countdown in ms; screen 71 shows the popup while above 0.
+// Version 12, found in 1.7.3 itself: the undo/redo popup's countdown in ms; the popup is on the screen while it is above 0.
 #define UNDO_POPUP (*(volatile i32*)0x84c9b544u)
-// Version 12, the jump: the transport (1 a scrub, 2 playing, 0 standing; stock's shift handlers do nothing during a
-// scrub) and the firmware's move of the tape's head, one argument, whole frames from 0 to MOVE_MOST (outside it the
-// firmware stops on an assert and does not return: held to it first). The move posts the place to the audio thread,
-// which moves the head at its next block (a fade, no click) and leaves the transport as it was: playing it plays on,
-// standing it stays standing. A reading of 1.7.3 (the 8 tracks port's map gives it for 1.7.0's 0x8f01e4a4).
+// Version 12, the jump: the transport (1 a scrub, 2 playing, 0 standing; no jump during a scrub) and the firmware's
+// move of the tape's head, one argument, whole frames from 0 to MOVE_MOST (outside it the firmware stops on an assert
+// and does not return: held to it first). The head moves at the next audio block, not at once, and the transport is
+// left as it was: playing it plays on, standing it stays standing. A reading of 1.7.3 (the 8 tracks port's map gives
+// it for 1.7.0's 0x8f01e4a4).
 #define TRANSPORT (*(volatile u32*)0x11905a04u)
 typedef void (*SetPositionFn)(i32 position);
 #define STOCK_SET_POSITION ((SetPositionFn)0x8f01ff94u)
@@ -262,11 +262,9 @@ static struct {
 // A key or a knob. Calls nothing but the firmware's move, for the blue knob (version 12); writes only its own words,
 // and only reads the rest: the live table, levels_live, state.joined (set once at the first frame), the firmware's
 // words.
-// Version 12, the jump (the blue knob turned with the TAPE key held): why here, and not in levels_frame. The firmware's
-// move must be made on the thread knob turns arrive on, Keyhandler (priority 5), as stock's own shift + arrow beat
-// jump makes it: it reads the transport word and writes it back, and the key thread can cut into the display thread
-// between the two and lose a play press made at that moment. Every knob turn reaches this function on Keyhandler (the
-// base's header: every turn comes on the firmware's key thread, OP1F_KEY_THREAD; docs/07, inferred), so the move is
+// Version 12, the jump (the blue knob turned with the TAPE key held): why here, and not in levels_frame. The move is
+// made here, on the key thread (the base's header: every turn comes on the firmware's key thread, OP1F_KEY_THREAD), as
+// the firmware's own moves are; made from levels_frame it could lose a play press made at that moment. So the move is
 // made here, at once, and levels_frame only hears of it (jumps_total, after_jump). The live table read here is whole:
 // the display thread writes only the other one, then levels_live, one word.
 // The head: the tape's place >> 6, as levels_frame holds it. Whole detents from blue_total, the rest kept for the
@@ -882,7 +880,7 @@ static u32 end_hold() {
 }
 
 // Version 12 (step R72), the clear: every mark of the selected track taken away by two presses of shift and the red
-// knob with the TAPE key held and the tape standing. Once a held frame (and in the frame the key came up), after the
+// knob with the TAPE key held and no ride on. Once a held frame (and in the frame the key came up), after the
 // ride or the hold's mark: first the clear armed is disarmed, nothing changed, by the key let go (`held_now` 0), any
 // knob's turn or a plain red press in this frame (`other`), another track, or CLEAR_MS passed since it was armed; then
 // this frame's presses (`presses`, any number counting as one), with the key held on a track here and no ride on (in
