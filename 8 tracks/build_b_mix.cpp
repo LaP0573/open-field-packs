@@ -99,6 +99,14 @@ static const char LOG_FILE[] = "../src/main/ctls/op1f_tape_mix.cpp";
 
 // Stock's layout, so that 0x11b01eb0 + 4k, + 4(k + 4) and 0x11b01ed0 + 4k with k = index(op1f_ext_params) + j
 // are the volume, pan and mute gain of track 4 + j (build_b_record.s computes k).
+// 8 tracks 21 (R71) exports it for other packs to read (the outside pack insert: its print of a track), with this
+// contract. Track 5 + j, j = 0..3: [j] the volume, Q31, 0 to 0x7fffffff (full); [4 + j] the pan, Q31, -0x40000000
+// (left) to 0x40000000 (right), 0 the centre; [8 + j] the mute gain, 0x7fffffff, or 0 while the track is muted: the
+// firmware's own words for tracks 1 to 4 in the same order. Written on the GUI thread (the knobs, the mute keys, MIDI,
+// a tape's load), read by the audio thread every block. Each word is aligned and whole; the twelve are not one value:
+// a reader takes a track's words once for what it does with them. The layout stays as long as 8 tracks does: the
+// firmware's own input monitoring reads these words through stock's index. A pack that writes them speaks over the
+// knobs and the tape's file; nothing here stops it, and the export is not for that.
 extern "C" i32 op1f_ext_params[3 * EXT_TRACKS] asm("op1f_ext_params") __attribute__((aligned(16)));
 i32 op1f_ext_params[3 * EXT_TRACKS] = {
     UNIT, UNIT, UNIT, UNIT,             // volumes
