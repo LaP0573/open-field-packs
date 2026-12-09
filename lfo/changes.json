@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "version": 14,
+      "date": "2026-12-09",
+      "items": [
+        "Each of the four UFOs keeps its own extra value from the LFO page, with open-field 0.44 or later. On older releases it works as 13."
+      ]
+    },
+    {
       "version": 13,
       "date": "2026-12-01",
       "items": [

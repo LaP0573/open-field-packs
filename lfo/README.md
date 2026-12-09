@@ -53,6 +53,26 @@ T4 is stock again. A sound that was on ufo plays the LFO under the searchlight, 
 
 open-field 0.19 or later for drum sounds. On 0.17 and 0.18 it works on synth sounds only, and older releases leave it out (the start screen counts it as left out). The start screen shows the release: `1.7.3 - open-field 0.19`.
 
+Extra values (version 14, below) need open-field 0.44 or later. On older releases 14 works as 13 did.
+
+## Version 14
+
+New in 14: each of the four UFOs keeps its own extra value.
+
+Since open-field 0.44 the LFO page (T4) can move the extra values of a pack's engine or effect: on a value, element or velocity LFO, turn the red knob past the last parameter, and on a random LFO tap red past the last one. The page shows the value's name. Up to 13 that choice belonged to the sound, so it went with the searchlight to whichever UFO was under it. Now each UFO keeps its own. Put one UFO on an extra value of the engine and another on an extra value of the effect, and both keep moving their own, wherever the searchlight is.
+
+To give a UFO one, tap it so it takes the searchlight, then pick the extra value on its page with the red knob as above. Move the searchlight on and the UFO keeps it. Turning a UFO to another kind clears its choice.
+
+With fx train, on a sound that's on **train**, a UFO moves an effect's extra value only while its FX destination is the same wagon as the UFO under the searchlight. Pointed at another wagon, it moves nothing.
+
+If you change the sound's engine or effect, the UFO under the searchlight loses its choice, as the LFO page always does. The other three keep theirs by number: on the new engine or effect they move the extra value with that number, if it has one. Pick again if that's not what you want.
+
+The choices stay with the sound over a restart, and in a saved synth sound file when fx train is on the unit. A saved set doesn't carry them: loading a set clears all four, because a set can land on a sound whose engine has no extra values.
+
+Version 14 has run in atticusmas's emulator, op1emu, not on a unit, with fx train 29 and a test pack with extra values on its engine and its effect. On open-field 0.44 and 0.45: one UFO on an engine value, another on an effect value, each moved its own with the searchlight on either of them, and both choices came back after saving and loading the sound and after a restart. On 0.43 it ran as 13. No faults in the log.
+
+To go back, copy lfo 13 over it: [its file is at commit `6a54c23`](https://github.com/LaP0573/open-field-packs/raw/6a54c23203aba1e416b81c8c85911b6c5e8ff2b8/lfo.pack). Version 13 reads 14's sounds and saved sets. The UFOs off the searchlight lose their extra value.
+
 ## Version 13
 
 New in 13: lfo leaves more of the unit's working memory free.
