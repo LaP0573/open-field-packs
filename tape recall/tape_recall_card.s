@@ -22,7 +22,7 @@ op1f_card_tape_recall_level:
 .global op1f_card_tape_recall
 .type op1f_card_tape_recall, STT_OBJECT
 op1f_card_tape_recall:
-    .long 0x44524143, 64, 7, 5
+    .long 0x44524143, 64, 7, 6
     .ascii "tape recall"
     .fill 5, 1, 0
     .long tape_recall_frame
