@@ -89,7 +89,21 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 
 A sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. Your saved trains stay on the disk.
 
-fx train 29 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on the newest release, and the start screen then shows its number, such as `1.7.3 - open-field 0.38`.
+fx train 30 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on the newest release, and the start screen then shows its number, such as `1.7.3 - open-field 0.38`.
+
+## Version 30
+
+New in 30: a setting for a lighter train page, and less work for the processor.
+
+The setting is **LIGHT VISUALS**, off at first. In the unit's settings (shift + COM, then T1), go down to PACKS, turn the ochre knob to **FX TRAIN** and press it; the red knob turns it on or off, T1 goes back. It switches without a restart.
+
+On, the train page takes a simpler look a contributor made: each wagon's sound as a moving line in its knob's colour, with its effect's name under it. Off, the page is as in 29.
+
+The light page costs the processor less: about a quarter less time per frame than the full page, in my measure. And in either look fx train now does less every frame: it stops asking open-field for things it already has, and it checks the master's train only while the master is on **train**.
+
+Version 30 has run in atticusmas's emulator, op1emu, not on a unit, with open-field 0.46, the setting off and on.
+
+To go back, copy fx train 29 over it: [its file is at commit `1d71d7c`](https://raw.githubusercontent.com/LaP0573/open-field-packs/1d71d7c18d386cbf6cbcdfc2edff68024bf155e4/fx%20train.pack).
 
 ## Version 29
 

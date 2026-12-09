@@ -1,6 +1,14 @@
 {
   "changes": [
     {
+      "version": 11,
+      "date": "2026-12-09",
+      "items": [
+        "A new setting, LIGHT VISUALS, off at first (shift + COM, T1, PACKS, SIDECHAIN, red knob): a simpler page a contributor made, a minimal drawing of the duck's envelope. It switches without a restart.",
+        "In the light look the knobs follow its labels: blue source, ochre attack, grey hold, red release, and with shift sensitivity, look-ahead, amount and tone. Off, the page and its knobs are as in 10."
+      ]
+    },
+    {
       "version": 10,
       "date": "2026-11-21",
       "items": [

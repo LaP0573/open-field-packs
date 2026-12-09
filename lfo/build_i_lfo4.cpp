@@ -99,6 +99,12 @@ enum { KEY_T1 = 6, KEY_T4 = 9, KEY_NOTES_FIRST = 13, KEY_NOTES_LAST = 53, KEY_CL
 enum { PAGE_LFO = 3, CONTROLLER_PAGE = 0x28, CONTROLLER_LFO_ONOFF = 0x58, RECORD_LFO_APPLY = 0x14 };
 enum { ORDER_AS_KNOBS = 0xe4 };                                // the knob at each place, two bits a place: 0, 1, 2, 3
 enum { HOLD_MS = 400, CLEAN_MS = 120, SWALLOW_MS = 300 };      // the effect train's own times (Build H's chain unit, H4b)
+// lfo 15: an outside contributor's knob-click guard (their lfo 63, v41/v42): a knob's click opens its LFO's stock page
+// only after a clean press of that knob (pressed, armed, not acted, under HOLD_MS, or let go less than SWALLOW_MS ago)
+// with no turn of it in the last CLEAN_MS. 0: today's behaviour (every click not swallowed opens it). It is on (1): the contributor's work is kept as they made it.
+#ifndef LFO15_CLICK_GUARD
+#define LFO15_CLICK_GUARD 1
+#endif
 enum { RIDE_DELAY_FRAMES = 5, RIDE_TRY_FRAMES = 120, RIDE_LINES = 40 };   // 5: at least four of the base's frames also for a load fx train makes in its frame before this unit's (R15's review)   // a ride start after a load (design section 3)
 enum { PRINT_FRAMES = 232, EVENT_LINES = 160, SUMMARY_LINES = 240, CHANGE_LINES = 240, POPUP_LINES = 60, FAST_SUMMARIES = 30, LINES_A_SUMMARY = 4, SETTLE_FRAMES = 30 };
 enum { BY_PERIOD, BY_CHANGE, BY_POPUP, BUDGETS };              // a summary's budget: the three kinds never spend each other's lines
@@ -653,6 +659,10 @@ static struct {
     int choice;                                                // the page last asked for (OP1F_LFO4_WANT_OWN or _UNIT)
     u32 down_taken[KEYS_KEPT / 32];                            // the keys whose down was taken: their up is too
     int pressed[WAGONS], armed[WAGONS], acted[WAGONS];
+#if LFO15_CLICK_GUARD
+    int tap_ready[WAGONS];                                     // lfo 15's guard: a clean press let go, its click awaited
+    u32 tap_ms[WAGONS];
+#endif
     u32 press_ms[WAGONS], last_turn_ms[WAGONS], swallow_until[WAGONS];
     int turn_knob, turn_move;
     u32 turn_frame;
@@ -1129,6 +1139,9 @@ static int page_key(int place, int key, int shifted) {
     if (key >= KEY_PRESS0 && key < KEY_PRESS0 + WAGONS) {      // a knob pressed: the hold's timer starts (the frame call fires it), unless the knob was just turned
         int k = key - KEY_PRESS0;
         u32 now = now_ms();
+#if LFO15_CLICK_GUARD
+        lt.tap_ready[k] = 0;
+#endif
         lt.pressed[k] = 1;
         lt.press_ms[k] = now;
         lt.acted[k] = 0;
@@ -1138,7 +1151,17 @@ static int page_key(int place, int key, int shifted) {
     if (key >= KEY_CLICK0 && key < KEY_CLICK0 + WAGONS) {      // the click stock makes of a release without a turn: the short press, unless a hold just acted
         int k = key - KEY_CLICK0;
         if ((i32)(lt.swallow_until[k] - now_ms()) > 0) { lt.swallow_until[k] = now_ms(); return 1; }
+#if LFO15_CLICK_GUARD
+        u32 now = now_ms();                                    // a turn alone never opens the page: a clean press first
+        int genuine = (lt.pressed[k] && lt.armed[k] && !lt.acted[k] && now - lt.press_ms[k] < (u32)HOLD_MS) ||
+                      (lt.tap_ready[k] && now - lt.tap_ms[k] < (u32)SWALLOW_MS);
+        lt.tap_ready[k] = 0;
+        if (!genuine || shifted || now - lt.last_turn_ms[k] < (u32)CLEAN_MS) return 1;
+        lt.acted[k] = 1;
+        ++lt.taps; click(place, k);
+#else
         if (!shifted) { ++lt.taps; click(place, k); }
+#endif
         return 1;
     }
     if (key == KEY_T4) {                                       // the presets unit away (or leaving T4): the down is the tap
@@ -1172,6 +1195,10 @@ extern "C" int op1f_lfo4_key(int place, int key, int what) {
         if (key >= KEY_PRESS0 && key < KEY_PRESS0 + WAGONS) {
             int k = key - KEY_PRESS0;
             if (lt.pressed[k] && lt.acted[k]) lt.swallow_until[k] = now_ms() + (u32)SWALLOW_MS;   // the click that follows a hold is not a short press
+#if LFO15_CLICK_GUARD
+            lt.tap_ready[k] = lt.pressed[k] && lt.armed[k] && !lt.acted[k] && now_ms() - lt.press_ms[k] < (u32)HOLD_MS;
+            lt.tap_ms[k] = now_ms();
+#endif
             lt.pressed[k] = 0;
         }
         return mine;
@@ -1195,6 +1222,9 @@ extern "C" int op1f_lfo4_turn(int place, int knob, int delta, int shifted) {
     if (&op1f_lfopresets_turn && op1f_lfopresets_turn(knob, delta)) return 1;   // I8: the list's scroll, caret and letter
     int k = knob;
     if (lt.pressed[k]) lt.acted[k] = 1;                        // a turn while pressed: no hold (stock sends no click either)
+#if LFO15_CLICK_GUARD
+    lt.tap_ready[k] = 0;
+#endif
     lt.last_turn_ms[k] = now_ms();
     if (shifted) move_place(place, k, delta);
     else pick_kind(place, k, delta);
@@ -1223,6 +1253,9 @@ extern "C" void op1f_lfo4_shown(int place, int up) {
         lt.choice = OP1F_LFO4_WANT_OWN;                         // the UFO page is the one the base shows
     } else {
         lt.open = 0;
+#if LFO15_CLICK_GUARD
+        for (int k = 0; k < WAGONS; ++k) lt.tap_ready[k] = 0;
+#endif
     }
 }
 
@@ -1257,6 +1290,21 @@ extern "C" void op1f_lfo4_view(int place, Op1fLfoTrainView* out) {
     out->notes = host_of(place) ? drum_notes_started : notes_started;
 }
 
+// lfo 15: the light look's read (an outside contributor's lfo19_read_block, their lfo 63): the eight stored words of a
+// knob's LFO at a place, their high halves, the lamp's from stock's words and the others from the store; for the
+// light UFO page's waves and labels (lfo/build_r4c_train.cpp), the display thread, read only.
+extern "C" void op1f_lfo15_read_block(int place, int knob, int* out) asm("op1f_lfo15_read_block");
+extern "C" void op1f_lfo15_read_block(int place, int knob, int* out) {
+    for (int i = 0; i < PARAMS; ++i) out[i] = 0;
+    if (!valid(place) || knob < 0 || knob >= WAGONS) return;
+    ensure_store();
+    const SlotStore* s = &store[place];
+    for (int i = 0; i < PARAMS; ++i) {
+        u32 w = knob == s->lamp ? stock_word(place, i) : s->wagon[knob].words[i];
+        out[i] = (int)w >> 16;
+    }
+}
+
 // ---------------------------------------------------------------- the GUI thread: what the presets ask (I8)
 
 extern "C" const char* op1f_lfo4_kind_name(int kind) { return kind_name(kind); }
@@ -1271,6 +1319,9 @@ extern "C" int op1f_lfo4_release_knobs() {
         if (lt.pressed[k]) down |= 1 << k;
         lt.pressed[k] = 0;
         lt.acted[k] = 0;
+#if LFO15_CLICK_GUARD
+        lt.tap_ready[k] = 0;
+#endif
     }
     return down;
 }

@@ -22,7 +22,7 @@ op1f_card_sidechain_level:
 .global op1f_card_sidechain
 .type op1f_card_sidechain, STT_OBJECT
 op1f_card_sidechain:
-    .long 0x44524143, 64, 7, 10
+    .long 0x44524143, 64, 7, 11
     .ascii "sidechain"
     .fill 7, 1, 0
     .long sidechain_frame
@@ -32,13 +32,14 @@ op1f_card_sidechain:
     .long 0
     .long 0
     .long op1f_card_sidechain_asks
-    .long 2
+    .long 3
 .size op1f_card_sidechain, .-op1f_card_sidechain
 .global op1f_card_sidechain_asks
 .type op1f_card_sidechain_asks, STT_OBJECT
 op1f_card_sidechain_asks:
     .long 5, 36, op1f_card_sidechain_ask_0
     .long 6, 324, op1f_card_sidechain_ask_1
+    .long 10, 708, op1f_card_sidechain_ask_2
 .size op1f_card_sidechain_asks, .-op1f_card_sidechain_asks
 .global op1f_card_sidechain_ask_0
 .type op1f_card_sidechain_ask_0, STT_OBJECT
@@ -72,3 +73,26 @@ op1f_card_sidechain_ask_1:
     .long 4
     .fill 252, 1, 0
 .size op1f_card_sidechain_ask_1, .-op1f_card_sidechain_ask_1
+.global op1f_card_sidechain_ask_2
+.type op1f_card_sidechain_ask_2, STT_OBJECT
+op1f_card_sidechain_ask_2:
+    .long 708
+    .ascii "sidechain"
+    .fill 7, 1, 0
+    .long 0
+    .long 0
+    .long 0
+    .long 1
+    .ascii "light visuals"
+    .fill 3, 1, 0
+    .long 512
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 588, 1, 0
+.size op1f_card_sidechain_ask_2, .-op1f_card_sidechain_ask_2

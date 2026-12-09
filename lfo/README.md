@@ -55,6 +55,26 @@ open-field 0.19 or later for drum sounds. On 0.17 and 0.18 it works on synth sou
 
 Extra values (version 14, below) need open-field 0.44 or later. On older releases 14 works as 13 did.
 
+## Version 15
+
+New in 15: a setting for a lighter UFO page, and three fixes. Everything of 14 is in it.
+
+The setting is **LIGHT VISUALS**, off at first. In the unit's settings (shift + COM, then T1), go down to PACKS, turn the ochre knob to **LFO** and press it; the red knob turns it on or off, T1 goes back. It switches without a restart.
+
+On, the UFO page takes a simpler look a contributor made: each UFO's wave, with the name of its kind. Off, the page is as in 14.
+
+The fixes:
+
+- A tap on a knob opens that LFO's stock page only after a clean press. A tap straight after you turned the same knob no longer opens it. This guard is the contributor's.
+- On another pack's effect page, opened from fx train's train, lfo no longer catches your knob turns. The contributor reported it.
+- With open-field 0.46 (a change in open-field itself, not in lfo), turning a knob on the UFO page no longer flashes the stock LFO page for a moment.
+
+lfo also draws less while its page isn't on screen.
+
+Version 15 has run in atticusmas's emulator, op1emu, not on a unit, with open-field 0.46, the setting off and on.
+
+To go back, copy lfo 14 over it: [its file is at commit `1d71d7c`](https://github.com/LaP0573/open-field-packs/raw/1d71d7c18d386cbf6cbcdfc2edff68024bf155e4/lfo.pack).
+
 ## Version 14
 
 New in 14: each of the four UFOs keeps its own extra value.

@@ -77,8 +77,14 @@ static int riding(int place) { return place >= 0 && place < PLACES && ((op1f_lfo
 static int instrument(u32 mode) { return mode == (u32)MODE_SYNTH || mode == (u32)MODE_DRUM; }
 static int lfo_screen(u32 screen) { return (screen >= (u32)LFO_SCREEN_FIRST && screen <= (u32)LFO_SCREEN_LAST) || (unit_screen != 0 && screen == unit_screen); }
 
+// lfo 15: whether lfo's own page is the one on the screen, from the base's two facts, read on the key thread: `mine`
+// (the base's page on the screen is this card's: input_page in the base's cards unit, per event) and, beside it, the
+// layer's `shown` (UFO page up) or the presets' page over it. Another pack's page on 77 (an effect's page fx train
+// opened on a wagon) answers neither, so its knobs are never lfo's.
+static int own_page(const Op1fInput* e) { return e->mine && (shown_up || op1f_lfo12_presets_screen() != 0); }
+
 static int turn(const Op1fInput* e) {
-    if (!e->mine || !instrument(e->mode) || e->key >= (u32)KNOBS) return 0;
+    if (!own_page(e) || !instrument(e->mode) || e->key >= (u32)KNOBS) return 0;
     int place = op1f_lfo4_place();
     if (!riding(place)) return 0;
     int t = e->turn;
@@ -116,7 +122,7 @@ extern "C" int lfo_input(const Op1fInput* e) {
         }
         return 0;
     }
-    if (!e->mine) {
+    if (!own_page(e)) {
         if (key != (u32)KEY_T4 || what != (u32)OP1F_DOWN) return 0;
         if (page_now == (int)OP1F_LAYER_PAGE_UNIT && lfo_screen(e->screen)) {   // the stock page after a tap: back to the UFOs
             page_want = OP1F_LAYER_PAGE_OWN;
@@ -171,7 +177,11 @@ extern "C" int op1f_lfo12_ufo_place(const Op1fFrame* now) {
     int place = op1f_lfo4_place();
     if (!riding(place)) return -1;
     u32 s = now->screen;
-    if (s == (u32)PAGE_SCREEN || lfo_screen(s) || s == (u32)LFO_LIST_SCREEN || soon_frames != 0) return place;
+    // lfo 15: 77 counts only while the frame's `page` names lfo's card (its stand-in, or the base's blank page for the
+    // layer at its first opening); another pack's page on 77 is not dressed for (lfo 13 dressed the UFOs every frame
+    // under fx train's page and under an effect's page, seen on an emulated unit 2026-12-09: 232 frames a period).
+    int ours = s == (u32)PAGE_SCREEN && now->bytes >= (u32)FRAME_LEVEL_4 && now->page == &op1f_card_lfo;
+    if (ours || lfo_screen(s) || s == (u32)LFO_LIST_SCREEN || soon_frames != 0) return place;
     return -1;
 }
 

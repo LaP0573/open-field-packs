@@ -1,6 +1,15 @@
 {
   "changes": [
     {
+      "version": 15,
+      "date": "2026-12-09",
+      "items": [
+        "A new setting, LIGHT VISUALS, off at first (shift + COM, T1, PACKS, LFO, red knob): the UFO page in a simpler look a contributor made, each UFO's wave and the name of its kind. It switches without a restart.",
+        "A tap on a knob opens its LFO's page only after a clean press, not straight after you turned that knob. lfo no longer catches knob turns on another pack's effect page opened from fx train.",
+        "With open-field 0.46 (a change in open-field itself), turning a knob on the UFO page no longer flashes the stock LFO page."
+      ]
+    },
+    {
       "version": 14,
       "date": "2026-12-09",
       "items": [
