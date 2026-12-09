@@ -1,4 +1,8 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// Step p62 (lfo 15): lfo's copy draws the UFO page in one of two looks by the option `light visuals` (off: lfo 14's
+// page, as it was; on: an outside contributor's light page from the picture ufolight.svg), "lfo 15: the light look"
+// below. fx train's copy compiles as before.
+//
 // Step R31 (lfo 13): lfo's copy makes the UFOs' document from its fxtrain.svg only at the first frame the UFO page is
 // wanted (op1f_lfo_ufo_frame), no longer at its first frame: a unit that never opens the page keeps the parsed tree
 // out of the firmware's heap. fx train's copy compiles as before. What follows holds but for when the document is made.
@@ -1254,6 +1258,182 @@ static void* presets_asked;                         // the presets' document sho
 static void* presets_refused_doc;                   // the document the base last refused, 0 once another is wanted
 static u32 presets_shows, presets_closes, presets_refused, presets_said[3], presets_countdown;
 
+// ---------------------------------------------------------------- lfo 15: the light look, behind the option
+//
+// The option `light visuals` (the card's options ask, option 0, a switch, off at first, under PACKS) picks the UFO
+// page's look: off, the page as lfo 14 drew it (fxtrain.svg, dress_ufo above); on, an outside contributor's light page
+// (their lfo 63, `#ifdef OP1F_R2_LFO_COPY` in their build_r4c_train.cpp): on black, each LFO that runs drawn as a
+// vertical scrolling wave (its speed and width from the LFO's stored words 0 and 1), its destination over it and its
+// kind under it, from the picture ufolight.svg (theirs, its quadratic curves written as cubic ones). Keys, knobs,
+// sound and files are the same in both. The option is read while the page is wanted; a change gives the base the
+// other document as the layer's stand-in (the base puts it under 77 at its next frame), each document made when first
+// wanted. The destination labels decode the stored words by the contributor's measured codes (RANDOM: SYN 1024, ENV
+// 2986, FX 4261, VOL 6583; ELEMENT and VELOCITY bands; the ENV numbering and the ELEMENT bins provisional): values,
+// not addresses; a wrong band only mislabels. A base without op1f_option, or an answer but 1, is off.
+enum { LIGHT_OPTION = 0 };
+#ifdef OP1F_HOST
+static int light_wanted() { return 0; }             // the PC's harnesses: a base without op1f_option
+static void op1f_lfo15_read_block(int place, int knob, int* out) { (void)place; (void)knob; for (int i = 0; i < 8; ++i) out[i] = 0; }
+#else
+typedef int (*OptionAsk)(const Op1fCard* card, unsigned option);
+extern "C" int __attribute__((weak)) op1f_option(const Op1fCard* card, unsigned option) OP1F_NAMED("op1f_option");
+extern "C" void op1f_lfo15_read_block(int place, int knob, int* out) OP1F_NAMED("op1f_lfo15_read_block");   // build_i_lfo4.cpp
+static int light_wanted() {
+    OptionAsk ask = &op1f_option;                   // an optional name, through a pointer the compiler cannot see through (as maestro)
+    asm volatile("" : "+d"(ask));
+    return ask && ask(&OWN_CARD, (unsigned)LIGHT_OPTION) == 1;
+}
+#endif
+
+enum { WAVE_SEGMENTS = 32, WAVE_TOP = 50, WAVE_HEIGHT = 132, ROUTE_TOP_Y = 22, TYPE_BOTTOM_Y = 202, TYPE_BOTTOM_SCALE = 1408, ROUTE_TOP_SCALE = 1800, ROUTE_LABELS = 21 };
+static u32 light_object[16];                        // a holder as screen_object: the second word the light document
+static int light_built, light_failed, look;         // look: the document the stand-in holds, 0 lfo 14's, 1 the light one
+static u8* wave_node[WAGONS][WAVE_SEGMENTS];
+static u32 wave_phase[WAGONS];
+static u8* type_group[WAGONS][LFO_KINDS];
+static u8* route_group[WAGONS][ROUTE_LABELS];
+static u32 light_frames;
+
+static void light_find(void* s) {
+    for (int k = 0; k < WAGONS; ++k) {
+        for (int i = 0; i < WAVE_SEGMENTS; ++i) {
+            char id[] = "w000";
+            int tens = i >= 30 ? 3 : (i >= 20 ? 2 : (i >= 10 ? 1 : 0));
+            id[1] = (char)('0' + k); id[2] = (char)('0' + tens); id[3] = (char)('0' + i - tens * 10);
+            wave_node[k][i] = find(s, id);
+        }
+        for (int r = 0; r < LFO_KINDS; ++r) {
+            char id[] = "bt00";
+            id[2] = (char)('0' + k); id[3] = (char)('0' + r);
+            type_group[k][r] = find(s, id);
+        }
+        for (int r = 0; r < ROUTE_LABELS; ++r) {
+            char id[] = "rt00";
+            id[2] = (char)('0' + k); id[3] = (char)(r < 10 ? '0' + r : 'a' + r - 10);
+            route_group[k][r] = find(s, id);
+        }
+    }
+}
+
+static void light_hide() {
+    for (int k = 0; k < WAGONS; ++k) {
+        for (int i = 0; i < WAVE_SEGMENTS; ++i) show(wave_node[k][i], 0);
+        for (int r = 0; r < LFO_KINDS; ++r) show(type_group[k][r], 0);
+        for (int r = 0; r < ROUTE_LABELS; ++r) show(route_group[k][r], 0);
+    }
+}
+
+static void build_light() {
+    for (int i = 0; i < 16; ++i) light_object[i] = 0;
+    void* document = op1f_picture(&OWN_CARD, "ufolight.svg");
+    if (document == 0) {
+        light_failed = 1;
+        STOCK_LOG(1, LOG_FILE, 11, "ufo page: '%s' could not make its ufolight.svg, the light look stays off", OWN_CARD.name);
+        return;
+    }
+    light_object[1] = (u32)document;
+    u32 wanted = nodes_wanted, found = nodes_found;
+    light_find(light_object);
+    light_hide();
+    light_built = 1;
+    STOCK_LOG(3, LOG_FILE, 12, "ufo page: the light look's document %08x made from ufolight.svg, %u of %u nodes found", (u32)document, nodes_found - found, nodes_wanted - wanted);
+}
+
+static int wave_clamp(int n) { return n < 0 ? 0 : (n > 32767 ? 32767 : n); }
+
+// A wave: 32 sheared strips from y 50 to 182 about x; lower stored speed scrolls faster (the contributor's v35 to v61
+// tuning). Integers only, no division.
+static void wave_draw(int k, i32 x, int speed, int amount) {
+    speed = wave_clamp(speed); amount = wave_clamp(amount);
+    int travel;
+    if (speed < 4096) travel = 4096 - ((speed * 3072) >> 12);
+    else if (speed < 16384) travel = 1024 - (((speed - 4096) * 3641) >> 16);
+    else travel = 320 - (((speed - 16384) * 256) >> 14);
+    int span = 300 + ((travel * 724) >> 12);
+    int amp = 46 * amount;                                                         // Q10 pixels after the sine below
+    u32 step = ((u32)span * (u32)travel * 497u) >> 16;                             // 1/132 as 497/65536
+    step += (((step * (u32)travel) >> 12) * 307u) >> 10;
+    wave_phase[k] = step_wrap(wave_phase[k], step, 360u * Q);
+    int base = phase_deg(wave_phase[k]);
+    i32 xx = x + ((amp * sin_q(-base)) >> 15);
+    i32 yy = WAVE_TOP * Q;
+    for (int i = 0; i < WAVE_SEGMENTS; ++i) {
+        int deg = (((i + 1) * span) >> 5) - base;
+        i32 nx = x + ((amp * sin_q(deg)) >> 15);
+        i32 ny = WAVE_TOP * Q + ((((i + 1) * WAVE_HEIGHT) << 10) >> 5);
+        u32 m[MATRIX_WORDS] = { (u32)(15 * Q / 8), 0, 0, (u32)(nx - xx), (u32)(ny - yy + 32), 0, (u32)(xx - 7 * Q / 16), (u32)yy, Q };
+        apply(wave_node[k][i], m);
+        show(wave_node[k][i], 1);
+        xx = nx; yy = ny;
+    }
+}
+
+// The destination label over a wave, from the stored words (route[0] word 2, route[1] word 3, RANDOM's word 7).
+static void route_label(int k, int kind, const int* route, i32 x, i32 y_q, i32 scale_q) {
+    int label = 8;
+    int dest = route[0], param = route[1];
+    if (kind == KIND_VALUE) {
+        label = -1;
+        if (param >= 0 && param < 16384) {
+            if (dest >= 0 && dest < 4096) label = param >> 12;
+            else if (dest >= 8192 && dest < 12288) label = 4 + (param >> 12);
+            else if (dest >= 4096 && dest < 8192) label = 12 + (param >> 12);          // provisional envelope band
+        }
+        if (label < 0) label = 8;
+    } else if (kind == KIND_RANDOM) {
+        int index = -1;                                                            // five positions about 6898.5 apart
+        if (param >= 0 && param <= 32767) {
+            index = 0;
+            if (param >= 3449) ++index;
+            if (param >= 10348) ++index;
+            if (param >= 17246) ++index;
+            if (param >= 24145) ++index;
+        }
+        if (dest >= 0 && dest < 2005) label = index < 0 ? 17 : (index == 4 ? 9 : index);
+        else if (dest >= 2005 && dest < 3624) label = index >= 0 && index < 4 ? 12 + index : 18;
+        else if (dest >= 3624 && dest < 5422) label = index < 0 ? 19 : (index == 4 ? 10 : 4 + index);
+        else if (dest >= 5422 && dest < 8192) label = 16;
+    } else if (kind == KIND_ELEMENT) {
+        int index = (param >= 0 && param < 16384) ? (param >> 12) : -1;
+        if (dest >= 0 && dest < 2336) label = index >= 0 ? index : 17;
+        else if (dest >= 2336 && dest < 3456) label = index >= 0 ? 12 + index : 18;
+        else if (dest >= 3456 && dest < 5696) label = index >= 0 ? 4 + index : 19;
+        else if (dest >= 5696 && dest < 8500) label = 16;
+    } else if (kind == KIND_VELOCITY) {
+        if (dest >= 0 && dest < 3232) label = 17;
+        else if (dest >= 3232 && dest < 4576) label = 19;
+        else if (dest >= 4576 && dest < 5928) label = 18;
+        else if (dest >= 5928 && dest < 8500) label = 16;
+    } else if (kind == KIND_TREMOLO) label = 11;
+    else if (kind == KIND_MIDI) label = 20;                                        // MULTI: four destinations
+    scale_about(route_group[k][label], scale_q, scale_q, 0, 202 * Q, x, y_q - 202 * Q);
+    show(route_group[k][label], 1);
+}
+
+// The light page dressed: everything hidden, then each LFO that runs: its wave, its destination, its kind.
+static void dress_light(const Op1fLfoTrainView& v) {
+    ++light_frames;
+    light_hide();
+    for (int p = 0; p < WAGONS; ++p) {
+        int k = v.order[p] & 3;
+        int kind = v.kind[k];
+        if (!ufo_seeded) wave_phase[k] = 0;
+        if (kind < 0 || kind >= LFO_KINDS || !v.on[k]) continue;
+        i32 x = (UFO_FIRST_X + UFO_PITCH * p) * Q;
+        int block[8] = { 0 };
+        op1f_lfo15_read_block(v.slot, k, block);
+        int speed = block[0], amount = block[1];
+        if (kind == KIND_TREMOLO && block[2] > amount) amount = block[2];
+        if (kind == KIND_MIDI || kind == KIND_VELOCITY) { speed = 4096; amount = 8192; }
+        wave_draw(k, x, speed, amount);
+        int route[2] = { block[2], kind == KIND_RANDOM ? block[7] : block[3] };
+        route_label(k, kind, route, x, ROUTE_TOP_Y * Q, ROUTE_TOP_SCALE);
+        scale_about(type_group[k][kind], TYPE_BOTTOM_SCALE, TYPE_BOTTOM_SCALE, 0, 202 * Q, x, (TYPE_BOTTOM_Y - 202) * Q);
+        show(type_group[k][kind], 1);
+    }
+    ufo_seeded = 1;
+}
+
 // Once a frame from lfo_frame: the document made once, given to the base as the page of the layer "ufo" (ask 0) until
 // it takes it, the UFO scene shown, and the UFOs dressed for the place op1f_lfo12_ufo_place names; with no place, or
 // another, the next dressing places the saucers where they stand. A line when frames were dressed in the period.
@@ -1265,30 +1445,39 @@ static u32 presets_shows, presets_closes, presets_refused, presets_said[3], pres
 extern "C" void op1f_lfo_ufo_frame(const Op1fFrame* now) OP1F_NAMED("op1f_lfo_ufo_frame");
 extern "C" void op1f_lfo_ufo_frame(const Op1fFrame* now) {
     int place = op1f_lfo12_ufo_place(now);
-    if (!screen_built) {
-        int other = now->screen == (u32)TRAIN_SCREEN_ID && now->page != 0 && now->page != &OWN_CARD;
-        if (place < 0 || other || screen_failed) return;
-        build_screen();
-        if (!screen_built) return;
-        STOCK_LOG(3, LOG_FILE, 10, "ufo page: the document made when first wanted, at frame %u (screen %u, place %d)", now->frame, now->screen, place);
+    int other = now->screen == (u32)TRAIN_SCREEN_ID && now->page != 0 && now->page != &OWN_CARD;
+    if (place >= 0 && !other) {                     // lfo 15: the look the option asks, its document made when first wanted
+        int want = light_wanted();
+        if (want && !light_built && !light_failed) build_light();
+        if (!light_built) want = 0;
+        if (!want && !screen_built && !screen_failed) {
+            build_screen();
+            if (screen_built) STOCK_LOG(3, LOG_FILE, 10, "ufo page: the document made when first wanted, at frame %u (screen %u, place %d)", now->frame, now->screen, place);
+        }
+        if (want != look && (want || screen_built)) { look = want; stand_given = 0; ufo_seeded = 0; }   // the other document to the base
     }
+    if (look ? !light_built : !screen_built) return;
     if (!stand_given) {
-        stand_given = op1f_page_stand_in(&OWN_CARD, ASK_UFO, (void*)screen_object[1]);
+        u32 document = look ? light_object[1] : screen_object[1];
+        stand_given = op1f_page_stand_in(&OWN_CARD, ASK_UFO, (void*)document);
         if (!stand_given) ++stand_refusals;
         if (stand_lines < (u32)STAND_LINES && (stand_given || stand_refusals == 1u)) {
             ++stand_lines;
-            STOCK_LOG(3, LOG_FILE, 8, "ufo page: the document %08x %s by the base as the page of the layer ufo at frame %u", screen_object[1], stand_given ? "taken" : "refused", now->frame);
+            STOCK_LOG(3, LOG_FILE, 8, "ufo page: the document %08x %s by the base as the page of the layer ufo at frame %u", document, stand_given ? "taken" : "refused", now->frame);
         }
     }
-    if (scene_is_ufo != 1) { show_scene(1); scene_is_ufo = 1; }
+    if (!look && scene_is_ufo != 1) { show_scene(1); scene_is_ufo = 1; }
     lfo_mode = 1;
     if (place >= 0) {
         if (place != dressed_place) ufo_seeded = 0;
         dressed_place = place;
         Op1fLfoTrainView lv;
         op1f_lfo4_view(place, &lv);
-        advance_phases(0);
-        dress_ufo(lv);
+        if (look) dress_light(lv);                 // lfo 15: the light look
+        else {
+            advance_phases(0);
+            dress_ufo(lv);
+        }
         ++lfo_frames;
         ++frames_shown;
         ++frames_period;
@@ -1300,8 +1489,8 @@ extern "C" void op1f_lfo_ufo_frame(const Op1fFrame* now) {
     if (++print_countdown < (u32)PRINT_FRAMES) return;
     print_countdown = 0;
     if (!frames_period) return;
-    STOCK_LOG(3, LOG_FILE, 4, "ufo page: %u frames dressed this period (%u in all), place %d, %u card shows, %u ufo moves, %u landings and take-offs; the stand-in %s",
-              frames_period, lfo_frames, last_shown_host, card_shows, ufo_moves, ufo_landings, stand_given ? "taken" : "not taken");
+    STOCK_LOG(3, LOG_FILE, 4, "ufo page: %u frames dressed this period (%u in all), place %d, %u card shows, %u ufo moves, %u landings and take-offs; the stand-in %s%s",
+              frames_period, lfo_frames, last_shown_host, card_shows, ufo_moves, ufo_landings, stand_given ? "taken" : "not taken", look ? ", the light look" : "");
     frames_period = 0;
 }
 

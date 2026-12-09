@@ -91,9 +91,15 @@ Off at first. In the unit's settings (shift + COM, then T1), go down to PACKS, t
 
 With it on, a suggestion stored onto a key that already holds a chord doesn't go on right away. The key blinks: press the grey knob while you still hold the suggestion to store it, or let go to leave the key as it was. An empty key takes the suggestion at once, as before.
 
+## A setting: LIGHT VISUALS
+
+Off at first. It's the row under GREY CONFIRM, in the same place (shift + COM, then T1, PACKS, MAESTRO): the ochre knob moves down to it, the red knob turns it on or off, T1 goes back. It switches without a restart.
+
+On, the page takes a simpler look a contributor made: the chords as tiles, coloured by the kind of chord, in place of the animated scene. It takes a small part of the processor time the scene does. Off, the page is the scene described above.
+
 ## A sound for each part
 
-The melody, the chords and the bass can each play on a sound of their own, beside the sound you're on. In the same place as GREY CONFIRM (shift + COM, then T1, PACKS, MAESTRO), three rows follow it: MELODY, CHORDS and BASS. The ochre knob moves down the rows, the red knob changes the sound, T1 goes back.
+The melody, the chords and the bass can each play on a sound of their own, beside the sound you're on. In the same place as GREY CONFIRM (shift + COM, then T1, PACKS, MAESTRO), three rows follow LIGHT VISUALS: MELODY, CHORDS and BASS. The ochre knob moves down the rows, the red knob changes the sound, T1 goes back.
 
 - **CURRENT**, the start: the part plays on the sound you're on, as before.
 - **SYNTH 1** to **SYNTH 8**, **DRUM 1** to **DRUM 8**: the part plays on that sound, whichever sound you're on. On a drum sound each note is moved by octaves onto its 24 keys.
@@ -117,6 +123,16 @@ open-field 0.14 or later. From 0.19 melody mode redraws only what moved and runs
 A sound for each part needs open-field 0.40 or later. On an older release the rows offer CURRENT only, and every part plays on the sound you're on, as in version 11.
 
 The quick first opening needs open-field 0.43 or later, which finds the parts of a pack's picture at once.
+
+## Version 17
+
+Version 17 adds the setting LIGHT VISUALS (above): the chords as tiles, a lighter page a contributor made. Off, the page is as in 16.
+
+The settings under PACKS, MAESTRO now read GREY CONFIRM, LIGHT VISUALS, MELODY, CHORDS, BASS. What you picked before keeps its value.
+
+Version 17 has run in atticusmas's emulator, op1emu, not on a unit, with open-field 0.46, the setting off and on.
+
+The way back: version 16 is `maestro.pack` at commit `1d71d7c`.
 
 ## Version 15
 

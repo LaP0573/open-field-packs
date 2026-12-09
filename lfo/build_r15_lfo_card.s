@@ -29,7 +29,7 @@ op1f_card_lfo_layer:
 .global op1f_card_lfo
 .type op1f_card_lfo, STT_OBJECT
 op1f_card_lfo:
-    .long 0x44524143, 64, 8, 14
+    .long 0x44524143, 64, 8, 15
     .ascii "lfo"
     .fill 13, 1, 0
     .long lfo_frame
@@ -39,7 +39,7 @@ op1f_card_lfo:
     .long op1f_card_lfo_folders
     .long 2
     .long op1f_card_lfo_asks
-    .long 1
+    .long 2
 .size op1f_card_lfo, .-op1f_card_lfo
 .global op1f_card_lfo_folders
 .type op1f_card_lfo_folders, STT_OBJECT
@@ -59,6 +59,7 @@ op1f_card_lfo_folders:
 .type op1f_card_lfo_asks, STT_OBJECT
 op1f_card_lfo_asks:
     .long 11, 28, op1f_card_lfo_ask_0
+    .long 10, 708, op1f_card_lfo_ask_1
 .size op1f_card_lfo_asks, .-op1f_card_lfo_asks
 .global op1f_card_lfo_ask_0
 .type op1f_card_lfo_ask_0, STT_OBJECT
@@ -69,3 +70,26 @@ op1f_card_lfo_ask_0:
     .long 1
     .long lfo_ufo_shown
 .size op1f_card_lfo_ask_0, .-op1f_card_lfo_ask_0
+.global op1f_card_lfo_ask_1
+.type op1f_card_lfo_ask_1, STT_OBJECT
+op1f_card_lfo_ask_1:
+    .long 708
+    .ascii "lfo"
+    .fill 13, 1, 0
+    .long 0
+    .long 0
+    .long 0
+    .long 1
+    .ascii "light visuals"
+    .fill 3, 1, 0
+    .long 512
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 588, 1, 0
+.size op1f_card_lfo_ask_1, .-op1f_card_lfo_ask_1

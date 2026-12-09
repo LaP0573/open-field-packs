@@ -1533,12 +1533,24 @@ extern "C" int op1f_fx_train_page_ready() { return screen_built; }
 // the mixer (op1f_page_show with OP1F_PAGE_STAYS). A sound's train page is R14's (op1f_train_frame and
 // op1f_train_page_frame below). What follows is fx train 17's step as it stood, with the master as its one host.
 //
+#ifndef OP1F_R2_LFO_COPY
+// P62 (fx train 30): the train's document: the light look's (fx train/build_p62_train_light.cpp) while the base holds it as
+// the layer's page (its switch on), else this unit's own. One word, from any thread. Either look's document is the
+// train (a switch just turned leaves the other asked for a frame).
+static void* volatile light_doc;                    // the light look's document the base was last given as the layer's page, 0 for ours
+static void* volatile light_made;                   // the light look's document once it was given, else 0
+static void* train_document() { void* light = light_doc; return light ? light : (void*)screen_object[1]; }
+static int is_train_document(void* d) { return d == (void*)screen_object[1] || (d != 0 && d == light_made); }
+#else
+static void* train_document() { return (void*)screen_object[1]; }
+static int is_train_document(void* d) { return d == (void*)screen_object[1]; }
+#endif
 // R2: the document the page shows for the master now, 0 for none (the mixer's own screen): the presets' save screen or
 // list over the train, the train.
 static void* page_wanted(int host) {
     if (host != MASTER_HOST) return 0;
     if (&op1f_presets_available != 0 && op1f_presets_available() && &op1f_chain_screen_wanted != 0) { int id = op1f_chain_screen_wanted(MASTER_HOST); if (id) return PRESETS_DOCUMENT(id); }
-    if (screen_built && &op1f_chain_train_open != 0 && op1f_chain_train_open(MASTER_HOST)) return (void*)screen_object[1];
+    if (screen_built && &op1f_chain_train_open != 0 && op1f_chain_train_open(MASTER_HOST)) return train_document();
     return 0;
 }
 
@@ -1647,7 +1659,7 @@ static void seen_frame(const Op1fFrame* now, int host) {
     int seen = SEEN_AWAY;
     if (host >= 0 && now->mode == mode_of_host(host)) {
         if (now->page != &OWN_CARD) seen = SEEN_NONE;
-        else seen = screen_built && page_asked == (void*)screen_object[1] && page_view(host) == 1u ? SEEN_TRAIN : SEEN_OURS;
+        else seen = screen_built && is_train_document(page_asked) && page_view(host) == 1u ? SEEN_TRAIN : SEEN_OURS;
     }
     seen_state = seen;
     seen_host = host;
@@ -1691,6 +1703,10 @@ static void master_page_frame(const Op1fFrame* now) {
 enum { ASK_TRAIN = 2, PLACES = 16, PLACE_DRUM = 8, MASTER_PLACE = 16, STAND_LINES = 4 };
 extern "C" int op1f_train14_place(const Op1fFrame* now) OP1F_NAMED("op1f_train14_place");   // build_r14_train_input.cpp: the place to dress, or -1
 extern "C" int op1f_train14_up() OP1F_NAMED("op1f_train14_up");                             // build_r14_train_input.cpp: the place whose train page is up, or -1
+#ifndef OP1F_R2_LFO_COPY
+extern "C" void* op1f_p62_light_want() OP1F_NAMED("op1f_p62_light_want");                                     // P62: build_p62_train_light.cpp
+extern "C" void op1f_p62_light_dress(int host, int place, const Op1fChainView* view) OP1F_NAMED("op1f_p62_light_dress");
+#endif
 
 static int stand_given;                             // the base took the document as the page of the layer "train"
 static u32 stand_refusals, stand_lines;
@@ -1717,6 +1733,13 @@ extern "C" void op1f_train_frame(const Op1fFrame* now) {
             STOCK_LOG(3, LOG_FILE, 10, "train page: the document %08x %s by the base as the page of the layer train at frame %u", screen_object[1], stand_given ? "taken" : "refused", now->frame);
         }
     }
+#ifndef OP1F_R2_LFO_COPY
+    void* light = op1f_p62_light_want();                                           // P62: the light look's document while its switch is on, else 0
+    if (stand_given && light != light_doc && op1f_page_stand_in(&OWN_CARD, ASK_TRAIN, light ? light : (void*)screen_object[1])) {
+        if (light) light_made = light;
+        light_doc = light;                                                         // the base's page of the layer from the next frame
+    }
+#endif
     if (scene_is_ufo != 0) { show_scene(0); scene_is_ufo = 0; }                    // the train's world, the UFOs' nodes out
     lfo_mode = 0;
     int place = op1f_train14_place(now);
@@ -1738,6 +1761,14 @@ extern "C" void op1f_train_frame(const Op1fFrame* now) {
     }
     int running = run_hold > 0;
     int dressing = place >= 0 ? place : (host == MASTER_HOST && view.open ? (int)MASTER_PLACE : -1);   // 20: the master's train dressed while it is open
+#ifndef OP1F_R2_LFO_COPY
+    if (light_doc) {                                                               // P62: the light look dresses the train (its tap on for the host); ours as with nothing to dress
+        op1f_p62_light_dress(host, dressing >= 0 && have_view ? dressing : -1, &view);
+        dressing = -1;
+    } else if (light) {
+        op1f_p62_light_dress(-1, -1, &view);                                       // its document not taken yet: the tap off
+    }
+#endif
     if (dressing >= 0 && have_view) {
         if (dressing != dressed_place) {                                           // another place: its wagons where they stand
             positions_seeded = 0;

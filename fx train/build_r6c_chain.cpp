@@ -809,7 +809,7 @@ static void kept_drop(int host, u32 slot, int k) {             // the wagon's ef
     kept_name[CI(host, slot)][k][0] = 0;
 }
 static u32 rack_token[HOSTS][WAGONS];                          // the words of zeros the pack's wagons' Lives point at
-static const Op1fRackEntry* volatile rack_entries;             // the base's list, taken at each frame (the same from the first frame to the end)
+static const Op1fRackEntry* volatile rack_entries;             // the base's list, taken once given (the same from the first frame to the end)
 static volatile u32 rack_entry_count;
 static volatile u32 mirror_ride_id[HOSTS], mirror_ride_slot[HOSTS];   // the frame's op1f_rack_at for the slot on the screen: the id the place rides (0 none), and the slot
 static struct {                                                // the first wagon's own values put back after the unit's pick gave the effect its start values
@@ -1646,6 +1646,70 @@ static void run_rack(int host, int knob, const Wagon* w, Live* l, u32 id, const 
     if (dt > s->max) s->max = dt;
 }
 
+// P62 (fx train 30): the light look's tap (fx train/build_p62_train_light.cpp, the outside contributor's TRAIN v10 to v24,
+// their B1 display-only ring, taken as they wrote it less its peak envelope, which their page no longer reads): after
+// each wagon has run, every eighth sample of the block, the mean of left and right, into a ring of 32 for that wagon;
+// a sequence word odd while the audio thread writes. It runs only while op1f_p62_tap is the host's number plus one:
+// the frame sets it while the light look is on and its page dresses that host's train, 0 otherwise (one word read
+// and compared per wagon run, nothing else, while the look is off). No allocation, division or firmware call.
+#ifdef OP1F_HOST
+extern "C" volatile u32 op1f_p62_tap;
+volatile u32 op1f_p62_tap;
+#else
+extern "C" volatile u32 op1f_p62_tap asm("op1f_p62_tap");
+volatile u32 op1f_p62_tap;
+#endif
+#define TV_ON(host) (op1f_p62_tap == (u32)(host) + 1u)
+static volatile u32 tv_slot[HOSTS];
+struct WaveTap { volatile u32 seq, write, count; volatile int data[32]; };
+static WaveTap wave_tap[HOSTS][WAGONS];
+
+static void tv_begin_block(int host, u32 slot) {
+    if (tv_slot[host] != slot + 1u) {
+        for (int k = 0; k < WAGONS; ++k) {
+            WaveTap& t = wave_tap[host][k];
+            ++t.seq;
+            t.write = 0;
+            t.count = 0;
+            ++t.seq;
+        }
+        tv_slot[host] = slot + 1u;
+    }
+}
+static void tv_measure(int host, int knob) {
+    WaveTap& t = wave_tap[host][knob];
+    ++t.seq;
+    u32 at = t.write;
+    for (int i = 0; i < BUS_SAMPLES; i += 8) {
+        t.data[at] = ((run_left[i] >> 16) + (run_right[i] >> 16)) >> 1;
+        at = (at + 1u) & 31u;
+    }
+    t.write = at;
+    if (t.count < 32u) t.count += 8u;
+    ++t.seq;
+}
+// The frame's: the tap's word set (the host's number plus one, or 0); on a change every host's rings start again at
+// their next block.
+extern "C" void op1f_p62_tap_set(u32 word) asm("op1f_p62_tap_set");
+extern "C" void op1f_p62_tap_set(u32 word) {
+    if (op1f_p62_tap == word) return;
+    for (int h = 0; h < HOSTS; ++h) tv_slot[h] = 0;
+    op1f_p62_tap = word;
+}
+// The frame's snapshot of a wagon's ring, oldest first, 31 points: 0 when the audio thread changed it meanwhile, it is
+// not full, or it is another slot's; else its sequence word.
+extern "C" u32 op1f_p62_scope_read(int host, int slot, int knob, int* out) asm("op1f_p62_scope_read");
+extern "C" u32 op1f_p62_scope_read(int host, int slot, int knob, int* out) {
+    if (host < 0 || host >= HOSTS || knob < 0 || knob >= WAGONS || slot < 0 || tv_slot[host] != (u32)slot + 1u) return 0;
+    const WaveTap& t = wave_tap[host][knob];
+    u32 seq = t.seq;
+    if ((seq & 1u) || t.count < 32u) return 0;
+    u32 at = t.write;
+    for (int j = 0; j < 31; ++j) out[j] = t.data[(at + (u32)j) & 31u];
+    if (seq != t.seq || tv_slot[host] != (u32)slot + 1u) return 0;
+    return seq;
+}
+
 // 20: the wagons at the positions [from, to) of the slot's train, on run_left and run_right: the first wagon through
 // stock's object while `lamp` (a sound's: the master's own effect runs in the firmware, between the master's two
 // parts), every other wagon while `extras` (the place rides "train"). 18's loop, for a range of positions.
@@ -1661,23 +1725,23 @@ static void run_positions(int host, u32 slot, int from, int to, int lamp, int ex
         if (knob == mir) {
             u32 rack = live[host][knob].rack;                     // R38: a pack's effect on the first wagon of a place in the train: its run at the train's place (on the scratch's words), or silence; never the unit's object it stands on
             if (rack) {                                           // R38: the master's on its own eight words (no LFO turns them; its effect is switched off)
-                if (extras && rack != (u32)RACK_SILENT) run_rack(host, knob, w, &live[host][knob], rack, (const int*)(host == MASTER_HOST ? HOST[host].param_block : STOCK_CTX));
+                if (extras && rack != (u32)RACK_SILENT) { run_rack(host, knob, w, &live[host][knob], rack, (const int*)(host == MASTER_HOST ? HOST[host].param_block : STOCK_CTX)); if (TV_ON(host)) tv_measure(host, knob); }
                 continue;
             }
             if (mirror_held(host, slot)) continue;                // R38: its rack not ready while the slot holds its words: silence, never the unit's object on them
             if (!lamp || !RD8(HOST[host].fx_active + slot)) continue;
             void* obj = (void*)RD32(FX_PRODUCER);
-            if (obj) run_one(host, knob, obj, (void*)STOCK_CTX);
+            if (obj) { run_one(host, knob, obj, (void*)STOCK_CTX); if (TV_ON(host)) tv_measure(host, knob); }
         } else {
             if (!extras) continue;
             u32 rack = live[host][knob].rack;                     // R5: a pack's effect on this wagon: its run, or silence
             if (rack) {
-                if (rack != (u32)RACK_SILENT) run_rack(host, knob, w, &live[host][knob], rack, 0);
+                if (rack != (u32)RACK_SILENT) { run_rack(host, knob, w, &live[host][knob], rack, 0); if (TV_ON(host)) tv_measure(host, knob); }
                 continue;
             }
             if (!w->coupled) continue;
             void* obj = live[host][knob].obj;
-            if (obj) run_live(host, knob, obj, (fx_mod[host][knob].valid && fx_mod[host][knob].obj == obj) ? (void*)fx_mod[host][knob].words : (void*)live[host][knob].ctx);   // H4: the instance's fixed state on its own region; I2: the words stock's LFO turned this block, when it aims at this wagon
+            if (obj) { run_live(host, knob, obj, (fx_mod[host][knob].valid && fx_mod[host][knob].obj == obj) ? (void*)fx_mod[host][knob].words : (void*)live[host][knob].ctx); if (TV_ON(host)) tv_measure(host, knob); }   // H4: the instance's fixed state on its own region; I2: the words stock's LFO turned this block, when it aims at this wagon; P62: the light look's tap
         }
     }
 }
@@ -1886,6 +1950,7 @@ extern "C" void op1f_fx_chain_run(int host) {
     }
     run_left = (int*)L_BUS;                                    // 20: the instrument's buses
     run_right = (int*)R_BUS;
+    if (TV_ON(host)) tv_begin_block(host, slot);               // P62: the light look's tap, while its page shows this host
     if (chain_ready[host]) {
         u32 rides = op1f_train_rides;                             // R14: read once a call
         int extras = (int)((rides >> ((u32)host * (u32)SLOTS + slot)) & 1u);   // the other wagons play only while the place rides "train"
@@ -1937,10 +2002,16 @@ extern "C" void op1f_train_master_run(int part, int* left, int* right) {
     int split = position_of(host, 0, mirror[CI(host, 0)]);
     int amount = (int)ag_amount[CI(host, 0)];                  // R36: the autogain spans both parts, the master's effect between: only with the stage
     if (part == 0) {
+        if (TV_ON(host) && tv_slot[host] != 1u) tv_begin_block(host, 0);   // P62: the light look's tap
         if (amount && master_stage_ok) { ag_enter(host, CI(host, 0), left, right); ag[host].entered = 1; }
         else ag[host].entered = 0;                             // `on` stays for part 1's pause or fade
         if (split > 0) { run_positions(host, 0, 0, split, 0, 1); master_stat.before = master_stat.before + 1; }
     } else {
+        if (TV_ON(host)) {                                     // P62: the light look's tap; the master's own effect ran between the two parts: its output, before the wagons after it
+            tv_begin_block(host, 0);
+            int mir = mirror[CI(host, 0)];
+            if (!live[host][mir].rack && !mirror_held(host, 0) && wagons[CI(host, 0)][mir].type >= 0 && RD8(HOST[host].fx_active)) tv_measure(host, mir);
+        }
         if (!master_stage_ok && split > 0) { run_positions(host, 0, 0, split, 0, 1); master_stat.no_stage = master_stat.no_stage + 1; }
         run_positions(host, 0, split, WAGONS, 0, 1);
         master_stat.after = master_stat.after + 1;
@@ -6012,11 +6083,17 @@ static volatile u32 master_ride_began;
 static u32 master_ride_ended;                                     // R38: the master's ride of "train" ended at this frame
 static void rides_frame() {
     u32 rides = op1f_riding(&op1f_card_fx_train, (unsigned)TRAIN_ASK);
+    // 20: the stage's answer. P62: asked only while the master rides "train": its one reader, op1f_train_master_run (the
+    // audio thread), returns before reading it unless place_rides(MASTER_HOST, 0), which is op1f_train_rides' bit 16;
+    // set here before that word is published, so a ride that begins finds it current
+    if ((rides >> MASTER_PLACE) & 1u) {
+        master_stage_ok = op1f_stage(&op1f_card_fx_train, TRAIN_STAGE_ASK) ? 1u : 0u;
+        asm volatile("" ::: "memory");
+    }
     u32 turned = (rides ^ op1f_train_rides) & ((1u << PLACES) - 1u);
     if ((((rides & ~op1f_train_rides) >> MASTER_PLACE) & 1u) != 0) master_ride_began = 1;   // 20
     if ((((op1f_train_rides & ~rides) >> MASTER_PLACE) & 1u) != 0) master_ride_ended = 1;   // R38
     op1f_train_rides = rides;
-    master_stage_ok = op1f_stage(&op1f_card_fx_train, TRAIN_STAGE_ASK) ? 1u : 0u;          // 20
     for (int p = 0; p < PLACES; ++p) {
         if (!((turned >> p) & 1u)) continue;
         int host = p >> 3;
@@ -6139,7 +6216,7 @@ extern "C" void op1f_chain_frame(u16* fb) {
 #ifdef OP1F_FX_TRAIN_LIVE_FAST
     live_move_frame();                                             // FM3: before frame_host builds again what the move left unpublished
 #endif
-    {                                                              // R5: the base's list of every registered effect (the same from its first frame on)
+    if (rack_entries == 0) {                                       // R5: the base's list of every registered effect (the same from its first frame on); p62: asked until given, then kept (level-8.md: "a pointer to the base's static registry, unchanged from boot onward"), ~2,100 cycles a frame saved
         unsigned count = 0;
         const Op1fRackEntry* list = op1f_rack_list(&op1f_card_fx_train, &count);
         rack_entry_count = list ? count : 0u;

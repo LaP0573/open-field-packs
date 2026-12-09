@@ -1,6 +1,14 @@
 {
   "changes": [
     {
+      "version": 17,
+      "date": "2026-12-09",
+      "items": [
+        "A new setting, LIGHT VISUALS, off at first (shift + COM, T1, PACKS, MAESTRO, the row under GREY CONFIRM, red knob): the chords as tiles coloured by their kind, in place of the animated scene, a simpler look a contributor made. It takes a small part of the processor time the scene does, and switches without a restart.",
+        "The settings under PACKS, MAESTRO now read GREY CONFIRM, LIGHT VISUALS, MELODY, CHORDS, BASS. Your earlier picks keep their values."
+      ]
+    },
+    {
       "version": 16,
       "date": "2026-12-09",
       "items": [

@@ -612,6 +612,26 @@ extern "C" u32 op1f_duck_json_saves asm("op1f_duck_json_saves");
 extern "C" u32 op1f_duck_json_loads asm("op1f_duck_json_loads");
 u32 op1f_duck_knob_moves, op1f_duck_face_toggles, op1f_duck_key_selects, op1f_duck_json_saves, op1f_duck_json_loads;
 
+// ---- P62: the option "light visuals" (sidechain 11) -----------------------------------------------------------
+// The card's option 0 (the recipe's options ask), a switch that starts off: the page drawn the light way
+// (build_p62_duck_light.h). op1f_option is asked as an optional name (weak) and called through a pointer the
+// compiler cannot see through: on a base without it, or for any answer
+// but 1, the look is off. light_active: the light look was drawn at the last update, so its knob order holds.
+struct Op1fCard;
+extern "C" const Op1fCard op1f_card_sidechain asm("op1f_card_sidechain");
+extern "C" int __attribute__((weak)) op1f_option(const Op1fCard* card, unsigned option) asm("op1f_option");
+typedef int (*OptionFn)(const Op1fCard* card, unsigned option);
+static u8 light_active;
+// The knob each index turns in the light look: blue source / sens (div), ochre attack / pre, grey hold / amount,
+// red release / tone, as its labels name them (the contributor's op1f_duck_encoder's mapping).
+static const u8 LIGHT_KNOBS[8] = {0, 5, 2, 3, 4, 7, 1, 6};
+static int light_wanted() {
+    OptionFn ask = &op1f_option;
+    asm volatile("" : "+d"(ask));
+    return ask && ask(&op1f_card_sidechain, 0) == 1;
+}
+// ---- P62 end
+
 static void show_card(u32 index, u8 value) {
     card_index = index;
     card_value = value;
@@ -698,6 +718,7 @@ extern "C" int op1f_duck_encoder(void*, int index, int delta) {
     u32 t = selected_track();
     Params& p = params[t];
     u32 which = (u32)index;
+    if (light_active) which = LIGHT_KNOBS[index];                           // P62: the light look's knob order, as its labels name it
     if (which == 4 && p.source == SOURCE_BEAT) which = 9;                   // shift + blue with the beat: the division
     int value = param_of(p, which);
     if (which == 0) {                                                       // the source: off, the tracks there are (never the track itself), the beat
@@ -1061,8 +1082,10 @@ static void draw_trace(u32 source, u32 sens, int hit_now) {
 // Called at the end of build_e_screens.cpp's op1f_signalflow_vu_ext on every update of the signal-flow screen:
 // `vector` is stock's VU vector (the dB floats of tracks 1-4 at [vector + 4]), `ext_db` the dB floats of tracks 5-8
 // that E4's loop computed this update.
+#include "build_p62_duck_light.h"                                       // P62: the light look, drawn when its option is on
 extern "C" void op1f_duck_screen(u8* screen, const u8* vector, const u32* ext_db) asm("op1f_duck_screen");
 extern "C" void op1f_duck_screen(u8* screen, const u8* vector, const u32* ext_db) {
+    if (light_screen(screen)) return;                                      // P62: the light look drew the page
     if (duck_screen != (void*)screen) setup(screen);
     if (!node_flow || !node_duck) return;                                   // the device's own artwork: nothing to show
     int f = face;
@@ -1330,6 +1353,7 @@ extern "C" void op1f_duck_take(const int* values, int count) {
         for (u32 t = 0; t < TRACKS; ++t) { copy_params(params[t], DEFAULTS); bypass[t] = 0; }
     }
     path_key = 0xffffffff;
+    skin_key = 0xffffffffu;                                                 // P62: the light look's graph drawn anew too
     ++op1f_duck_json_loads;
     STOCK_LOG(3, LOG_FILE, 4, "duck settings %s the tape json (tag %d, track 1 <- %u)", loaded ? "loaded from" : "absent from, defaults;", loaded, params[0].source);
 }

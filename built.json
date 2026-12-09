@@ -6,16 +6,16 @@
    "sha256": "59d52504185eef832c1d47d1c5a733788db04dd117f47d8188f831220d2f5197"
   },
   "fx train.pack": {
-   "bytes": 441521,
-   "sha256": "038cb15e147d25bed8bf24069a8ae310291269c63286d9c7b561460a0db6e92a"
+   "bytes": 471625,
+   "sha256": "dfd09d8f84b6814b58d676a62de6b72a1ea3b0a608de4ca08355dab0ba783157"
   },
   "lfo.pack": {
-   "bytes": 434198,
-   "sha256": "8ed7934ad9c091d719ddb4e596971efcfd348020fac1d9d6a12e125520e35e17"
+   "bytes": 528916,
+   "sha256": "5b41d6b0f68d12def1cf212b319c969b3fcb601386dd67674d0ba4551ea431e3"
   },
   "sidechain.pack": {
-   "bytes": 107850,
-   "sha256": "2268639259142f81e703c24d6446e3be74406a6d5ce708b21b964cd8232f723e"
+   "bytes": 387962,
+   "sha256": "789e4b81b7ec5bfb7f882ae10b16301c9f942f3b5386253373f6ad62f521b033"
   },
   "tape automation.pack": {
    "bytes": 24664,

@@ -1,7 +1,7 @@
 {
   "about": "One tape track turned down by another, or by the beat, with a page of its own. Needs the base (base.pack) and nothing else. With the pack 8 tracks there it works on eight tracks; without it, on the original four.",
   "name": "sidechain",
-  "version": 10,
+  "version": 11,
   "interface": 2,
   "build": "build_r4c_sidechain",
   "sources": [
@@ -61,6 +61,19 @@
             "files": [
               "tape"
             ]
+          }
+        ]
+      },
+      {
+        "kind": "options",
+        "name": "sidechain",
+        "changed": null,
+        "options": [
+          {
+            "name": "light visuals",
+            "choices": null,
+            "first": false,
+            "category": "packs"
           }
         ]
       }
