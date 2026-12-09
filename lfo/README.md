@@ -53,15 +53,19 @@ T4 is stock again. A sound that was on ufo plays the LFO under the searchlight, 
 
 open-field 0.19 or later for drum sounds. On 0.17 and 0.18 it works on synth sounds only, and older releases leave it out (the start screen counts it as left out). The start screen shows the release: `1.7.3 - open-field 0.19`.
 
-The extra values below need open-field 0.44 or later. On older releases 14 works as 13 did.
+Extra values (version 14, below) need open-field 0.44 or later. On older releases 14 works as 13 did.
 
 ## Version 14
 
 New in 14: each of the four UFOs keeps its own extra value.
 
-Since open-field 0.44 the LFO page (T4) reaches a pack sound's extra values: on a value, element, velocity or random LFO, turn the red knob past the last parameter and the page shows the value's name. Up to 13 that choice belonged to the sound, so it went with the searchlight to whichever UFO was under it. Now each UFO keeps its own. Put one UFO on an extra value of the engine and another on an extra value of the effect, and both keep moving their own, wherever the searchlight is.
+Since open-field 0.44 the LFO page (T4) can move the extra values of a pack's engine or effect: on a value, element or velocity LFO, turn the red knob past the last parameter, and on a random LFO tap red past the last one. The page shows the value's name. Up to 13 that choice belonged to the sound, so it went with the searchlight to whichever UFO was under it. Now each UFO keeps its own. Put one UFO on an extra value of the engine and another on an extra value of the effect, and both keep moving their own, wherever the searchlight is.
 
-To give a UFO one, tap it so it takes the searchlight, then turn the red knob on its page past the last parameter. Move the searchlight on and the UFO keeps it. Turning a UFO to another kind clears its choice.
+To give a UFO one, tap it so it takes the searchlight, then pick the extra value on its page with the red knob as above. Move the searchlight on and the UFO keeps it. Turning a UFO to another kind clears its choice.
+
+With fx train, on a sound that's on **train**, a UFO moves an effect's extra value only while its FX destination is the same wagon as the UFO under the searchlight. Pointed at another wagon, it moves nothing.
+
+If you change the sound's engine or effect, the UFO under the searchlight loses its choice, as the LFO page always does. The other three keep theirs by number: on the new engine or effect they move the extra value with that number, if it has one. Pick again if that's not what you want.
 
 The choices stay with the sound over a restart, and in a saved synth sound file when fx train is on the unit. A saved set doesn't carry them: loading a set clears all four, because a set can land on a sound whose engine has no extra values.
 
