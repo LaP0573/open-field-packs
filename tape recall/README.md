@@ -29,6 +29,8 @@ The mixer settings, M1, M2 and the tape speed follow the tape either way.
 
 When you load another tape, its sounds come back one after the other. All sixteen take about nine seconds.
 
+Meanwhile a small note sits in the top-right corner of the screen: the word "sounds" over sixteen marks, the eight synth sounds then the eight drum sounds. Each mark lights up as its sound lands, the newest one in red, and the note goes away once all sixteen are back. A sound you play before its mark lights up is still the old tape's.
+
 Nothing is copied between two tapes that have their own sounds: the files are moved by renaming them. The other tapes' sounds wait in a folder of the pack's, `user/pf/tape sounds/`, which the disk mode doesn't show.
 
 ## Good to know

@@ -13,7 +13,7 @@ This page is for people who write packs. If you just want to play them, the [REA
 | [more sounds.pack](more%20sounds.pack) | No limit of 500 on your own sounds: saving keeps working past it. | tools | 1 | base.pack, level 1 | none: the file only | 900 bytes | `1b9cce49799b66db28db3aa2456df4a01c01420a1f1e883de3e269b0387c7619` |
 | [sidechain.pack](sidechain.pack) | One tape track ducks another, set on a page under shift and the mixer key. | mixer | 10 | base.pack, level 7 | [`sidechain/`](sidechain) | 107,850 bytes | `2268639259142f81e703c24d6446e3be74406a6d5ce708b21b964cd8232f723e` |
 | [tape automation.pack](tape%20automation.pack) | Track level automation: hold tape, turn the red knob to set a track's level along the tape, or ride it as it plays. | tape | 12 | base.pack, level 7 | [`tape automation/`](tape%20automation) | 24,664 bytes | `034c34dcb73ec5840a09e2a12b1c107eb24994c5a2073fc3fd4c06161a81cafd` |
-| [tape recall.pack](tape%20recall.pack) | Each tape keeps its own synth and drum sounds and master settings (EQ, effect, compressor, M1/M2, speed) and brings them back on load. | tape, mixer | 5 | base.pack, level 7 | [`tape recall/`](tape%20recall) | 32,116 bytes | `bc40fcfd6fb25df3a7f251e504892242f4ca072d2202f516536966950727e4a4` |
+| [tape recall.pack](tape%20recall.pack) | Each tape keeps its own synth and drum sounds and master settings (EQ, effect, compressor, M1/M2, speed) and brings them back on load. | tape, mixer | 6 | base.pack, level 7 | [`tape recall/`](tape%20recall) | 34,236 bytes | `19adf84c156a31eb3109fdeba8b33fee7f46c222631f16e96634b64c096733db` |
 
 `maestro` and `more sounds` are here as their finished files only. Their sources are not published, so `build.py` does not build them.
 
