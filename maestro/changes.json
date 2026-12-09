@@ -1,6 +1,14 @@
 {
   "changes": [
     {
+      "version": 16,
+      "date": "2026-12-09",
+      "items": [
+        "A melody on its own sound no longer drops out under heavy chords and bass: the oldest fading notes end a moment early to make room. Held notes are never cut.",
+        "This needs open-field 0.45 or later. On older versions maestro plays as before."
+      ]
+    },
+    {
       "version": 15,
       "date": "2026-12-08",
       "items": [
