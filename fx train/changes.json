@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "version": 31,
+      "date": "2026-12-10",
+      "items": [
+        "A wagon's knob passes by the unit's own effects that another pack hides from the unit's effect lists (open-field 0.40 or later). A wagon that already carries one keeps it and plays it. With no such pack, nothing changes."
+      ]
+    },
+    {
       "version": 30,
       "date": "2026-12-09",
       "items": [

@@ -51,7 +51,7 @@ A tap right after a turn waits for the new effect to settle on the wagon, a seco
 
 ## Which effects
 
-All the unit's own effects except the vocoder (fazer only if you've unlocked it), plus every effect your other packs add, on any of the four wagons. The same effect can sit on two wagons.
+All the unit's own effects except the vocoder (fazer only if you've unlocked it) and those another pack hides from the unit's lists, plus every effect your other packs add, on any of the four wagons. The same effect can sit on two wagons.
 
 - Tap a wagon carrying another pack's effect for that pack's own page for it. Its knobs set that wagon only, and the lamp stays put. `T3` brings you back.
 - A pack's effect can bring its own picture for its wagon.
@@ -122,3 +122,9 @@ On the stock LFO page, the FX destination knob steps through the train's wagons 
 - Without the pack, a sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. A master with another pack's effect under the lamp plays with no effect there. Your saved trains stay on the disk.
 - Sounds you set up with an older fx train, with two or more wagons coupled, come back on train by themselves a moment after they load, everything as you saved it. A sound with one wagon loads as that plain effect.
 - fx train needs open-field 0.26 or later. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. A tap on a master's wagon carrying another pack's effect needs 0.27. Open-field 0.31 takes up to 128 effects from other packs in all, older releases 16.
+
+## Version 31
+
+If another of your packs hides some of the unit's own effects from its lists (open-field 0.40 or later), a wagon's knob now skips them too. A wagon that already carries one of them keeps it and plays it. With no such pack, nothing changes.
+
+To go back, copy fx train 30 over it: [its file is at commit `aa4c26e`](https://raw.githubusercontent.com/LaP0573/open-field-packs/aa4c26eb96017a7131ed70299601434269ae92e7/fx%20train.pack).
