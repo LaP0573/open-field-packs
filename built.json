@@ -10,8 +10,8 @@
    "sha256": "dfd09d8f84b6814b58d676a62de6b72a1ea3b0a608de4ca08355dab0ba783157"
   },
   "lfo.pack": {
-   "bytes": 528916,
-   "sha256": "5b41d6b0f68d12def1cf212b319c969b3fcb601386dd67674d0ba4551ea431e3"
+   "bytes": 530484,
+   "sha256": "c1e8c632f05e79166c88e95b06e82c6b3acbbfe98b18be70f6a2e08e021a15d2"
   },
   "sidechain.pack": {
    "bytes": 387962,

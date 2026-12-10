@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "version": 16,
+      "date": "2026-12-09",
+      "items": [
+        "Picking another engine or effect on a sound clears all four UFOs' extra values of it, not only the searchlight's. A change from one pack's engine to another's, even by way of DSYNTH (on a drum sound, the drum sampler), is not seen yet."
+      ]
+    },
+    {
       "version": 15,
       "date": "2026-12-09",
       "items": [

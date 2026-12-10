@@ -55,6 +55,20 @@ open-field 0.19 or later for drum sounds. On 0.17 and 0.18 it works on synth sou
 
 Extra values (version 14, below) need open-field 0.44 or later. On older releases 14 works as 13 did.
 
+## Version 16
+
+New in 16: picking another engine or effect on a sound now clears the extra values of all four UFOs, not just the one under the searchlight. Everything of 15 is in it.
+
+Up to 15, when you changed a sound's engine or effect, the UFO under the searchlight lost its extra value, but the other three kept theirs by number and moved whatever value had that number on the new engine or effect. 16 remembers what each choice was made on. Pick another engine and the UFOs' engine extra values go; pick another effect and their effect extra values go. A UFO on one of the engine's extra values keeps it when you only change the effect, and the other way round. Pick again on the new one if you want it.
+
+Loading a sound doesn't count as a change: the choices saved with it come back with its engine and effect.
+
+One kind of engine change it can't see. Every pack engine plays on the unit's DSYNTH (on a drum sound, on the drum sampler), and open-field doesn't tell a pack which pack engine a sound plays. So going from one pack's engine to another's, even by way of DSYNTH or the drum sampler, looks like no change, and there the three UFOs keep their numbers, as in 15. A change to or from any other of the unit's engines is seen, and so is any change of effect, a pack's or the unit's.
+
+Version 16 has run in atticusmas's emulator, op1emu, not on a unit, with open-field 0.46, fx train 30 and a test pack with extra values on its engine and its effect. A UFO on one of the effect's extra values moved it from off the searchlight; after the effect was changed to SPRING and back, it moved nothing, and its page showed MIX, the last plain parameter. No faults in the log, before and after a restart.
+
+To go back, copy lfo 15 over it: [its file is at commit `4743d95`](https://github.com/LaP0573/open-field-packs/raw/4743d952bf8b2f4e7b25250bab1583c73b64026a/lfo.pack). Version 15 reads 16's sounds and saved sets as its own.
+
 ## Version 15
 
 New in 15: a setting for a lighter UFO page, and three fixes. Everything of 14 is in it.
