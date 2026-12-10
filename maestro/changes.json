@@ -1,6 +1,17 @@
 {
   "changes": [
     {
+      "version": 18,
+      "date": "2026-12-10",
+      "items": [
+        "Shift + blue goes on past the seven registers into twelve voicings: open, drop 2, drop 3 and spread, each from the root or the first or second inversion, named OPEN, D2, D3 or SPR with R, I1 or I2. A chord keeps its voicing in a saved progression.",
+        "The bass, built on the chord, starts on the lowest note the chord voices. A fresh install starts the bass pattern on hold; a state saved by 17 keeps its pattern.",
+        "On the right half, where two neighbouring suggestions are just as far from the left chord, the one that moves the voices less comes first. The twelve chords are 17's.",
+        "LIGHT VISUALS: round tiles with short chord names, coloured by their kind, a smaller top row, and the strum and the order shown while the red knob is held in chord play. With the setting off the page looks as in 17.",
+        "Version 17 reads 18's state. It skips a progression saved with a new voicing and leaves the file alone."
+      ]
+    },
+    {
       "version": 17,
       "date": "2026-12-09",
       "items": [

@@ -1,6 +1,14 @@
 {
   "changes": [
     {
+      "version": 17,
+      "date": "2026-12-10",
+      "items": [
+        "With LIGHT VISUALS on, the UFO page draws each kind of LFO as it moves: value and tremolo by their rate and amount, random as held steps, element as a trace of its source, velocity as a bar for each note, midi as the unit's four CC values. Element and velocity read synth sounds only; on a drum sound they show a straight line.",
+        "In the light look a switched-off UFO says NONE and a midi LFO says CC 1-4. The normal look is as in 16."
+      ]
+    },
+    {
       "version": 16,
       "date": "2026-12-09",
       "items": [

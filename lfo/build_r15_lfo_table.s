@@ -23,6 +23,8 @@ op1f_boot_table:
     .long 0x00000011, 0x11a03a48, op1f_lfo4_drum_c4_stub, 0x7dad539c, 0    /* A call to our stub, which runs our LFOs' part that comes once a block and then does the load. */
     .long 0x00000012, 0x8f0075fc, op1f_lfo4_reset_drum, 0x93114942, 0    /* A call to ours, which makes the firmware's call and then starts our LFOs anew for the same voice. */
     .long 0x00000012, 0x8f008338, op1f_lfo4_reset_drum, 0x93114942, 0    /* A call to ours, which makes the firmware's call and then starts our LFOs anew for the same voice. */
+    .long 0x00080014, 0x8d50b874, op1f_lfo4_element_stub, 0x7ad6f0a0, op1f_lfo4_element_room    /* A jump to our stub, which lets the firmware's function run (through a trampoline). Only while the light UFO page shows an ELEMENT LFO does it then keep the first value the function left, for the page to draw. */
+    .long 0x000a0014, 0x8d50ded6, op1f_lfo4_velocity_stub, 0x749bc7ee, op1f_lfo4_velocity_room    /* A jump to our stub, which lets the firmware's method run (through a trampoline). Only while the light UFO page shows a VELOCITY LFO does it first keep the note's level, for the page to draw. */
 .size op1f_boot_table, .-op1f_boot_table
 .global op1f_boot_table_end
 .type op1f_boot_table_end, STT_OBJECT

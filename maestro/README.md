@@ -38,7 +38,7 @@ A chord sequencer for synth sounds. One key plays a whole chord, in the key you 
 
 Under shift, three knobs reshape the chord you played last, and its key keeps the change as you turn:
 
-- **Shift + blue**: octave and inversion, seven steps (0 ROOT, -1 INV1, ...).
+- **Shift + blue**: octave and inversion, seven steps (0 ROOT, -1 INV1, ...), then twelve voicings (version 18): open, drop 2, drop 3 and spread, each from the root or the first or second inversion, named OPEN, D2, D3 or SPR with R, I1 or I2 after it.
 - **Shift + ochre**: maj, min, dim, aug, sus2, sus4.
 - **Shift + grey**: triad, 6th, 7th, maj7, 9th, 11th, 13th, add9. The 11th and 13th play five notes and leave out the plain fifth, so they don't turn to mud; a second inversion puts it back in the bass. 11sus2 and 11sus4 keep the fifth; 13sus2 and 13sus4 leave it out too and play the 11th instead.
 - **Shift + red**: HOLD (right) or FREE (left). With HOLD the last chord rings after you let go, until the next left key.
@@ -48,7 +48,7 @@ Under shift, three knobs reshape the chord you played last, and its key keeps th
 Hold the red knob down and the top row shows the play mode's settings. Turn any knob, the red one too, to set them; hold shift as well for more.
 
 - **chord**: blue the strum, 0 to 250 ms. Ochre the order: low-high, high-low, alternate, outside-in, inside-out, random. HUMANIZE plays here.
-- **bass**: each chord you hold plays a bass line instead. Blue the pattern: hold, pulse, root-fifth, octave, walk, 1-5-8-5, arpeggio, tresillo, offbeat. Ochre the rate: 1/4, 1/8, 1/8t, 1/16. Grey the swing, 0 to 100. Red the length, 10 to 100. With shift: blue the octave, -2 to 5; ochre the note it's built on: chord (its lowest), root, 3rd, 5th or 7th.
+- **bass**: each chord you hold plays a bass line instead. Blue the pattern: hold, pulse, root-fifth, octave, walk, 1-5-8-5, arpeggio, tresillo, offbeat. Ochre the rate: 1/4, 1/8, 1/8t, 1/16. Grey the swing, 0 to 100. Red the length, 10 to 100. With shift: blue the octave, -2 to 5; ochre the note it's built on: chord (the lowest note the chord voices), root, 3rd, 5th or 7th. A fresh install starts on hold.
 - **chord + bass** (+BASS on the page): each chord sounds, and its bass line plays under it. The knobs set the bass as in bass mode. With shift: blue the bass's octave, ochre its note, grey the chord's strum, red its order. They're the same settings as in the chord and bass modes: change one here and it's changed there too.
 - **arp**: the newest chord you hold plays one arpeggio. Blue the pattern: up, down, up-down, converge, diverge, thumb, pinky, up in 3rds, random, shuffle, walk. Ochre the rate, grey the swing, red the gate, 5 to 100. With shift: blue the notes (chord, +9, power, shell, penta), ochre the octave (-2 to 2), grey the span (1 to 3 octaves), red carry or restart at a new chord.
 
@@ -72,7 +72,7 @@ Where a layout would leave fewer than two different notes across the black keys,
 
 - Everything you set is kept over a restart.
 - **Hold the ochre knob** (a line fills under the set's name) to save. It goes to the first free of 64 slots as "my" and its number; the set's place shows SAVED! and the number, or NOT SAVED when all are taken.
-- A save keeps the twelve chords with their own octaves, the key, HUMANIZE, HOLD and the play mode. The play modes' settings, the chords' octave and the layout stay as you have them.
+- A save keeps the twelve chords with their own octaves and voicings, the key, HUMANIZE, HOLD and the play mode. The play modes' settings, the chords' octave and the layout stay as you have them.
 - Saves are files, `01.json` to `64.json`, in the `maestro` folder in disk mode. Copy them to your computer or swap them with friends. Delete one there to free its slot.
 - Going back to version 10: it skips a save that holds anything new to version 11 (an 11th or 13th, a chord's own octave, chord + bass) and leaves the file alone. If your current state holds any of them, a layout, or a cleared key as the last one you played, it starts afresh on C major and the first set. A few library sets now hold an 11th or a 13th, so a state on one of those starts afresh too.
 
@@ -95,7 +95,7 @@ With it on, a suggestion stored onto a key that already holds a chord doesn't go
 
 Off at first. It's the row under GREY CONFIRM, in the same place (shift + COM, then T1, PACKS, MAESTRO): the ochre knob moves down to it, the red knob turns it on or off, T1 goes back. It switches without a restart.
 
-On, the page takes a simpler look a contributor made: the chords as tiles, coloured by the kind of chord, in place of the animated scene. It takes a small part of the processor time the scene does. Off, the page is the scene described above.
+On, the page takes a simpler look a contributor made: the chords as round tiles with short names, coloured by the kind of chord, in place of the animated scene (version 18, below). It takes a small part of the processor time the scene does. Off, the page is the scene described above.
 
 ## A sound for each part
 
@@ -123,6 +123,25 @@ open-field 0.14 or later. From 0.19 melody mode redraws only what moved and runs
 A sound for each part needs open-field 0.40 or later. On an older release the rows offer CURRENT only, and every part plays on the sound you're on, as in version 11.
 
 The quick first opening needs open-field 0.43 or later, which finds the parts of a pack's picture at once.
+
+## Version 18
+
+New in 18:
+
+- **Voicings.** Shift + blue goes on past the seven registers into twelve voicings: open, drop 2, drop 3 and spread, each from the root or the first or second inversion. The top row names them OPEN, D2, D3 and SPR, with R, I1 or I2 after: D2 I1 is drop 2 from the first inversion. Open lifts every other note, from the second up, an octave; drop 2 and drop 3 take the second or third note from the top down an octave; spread lifts the upper half an octave. A chord keeps its voicing in a saved progression.
+- **The bass**, built on the chord, starts on the lowest note the chord actually voices, so under drop 2 or drop 3 it plays the note that went down. A fresh install starts the bass pattern on hold, where it was pulse. A state saved by 17 keeps its pattern.
+- **The right half.** Where two neighbouring suggestions are just as far from the left chord, the one that moves the voices less now comes first. Over C in C major the white keys read Fmaj7, F, Amin7, G7, Dmin7, Emin7, Bdim. The twelve chords are 17's, and the left chord's voicing doesn't move them.
+- **LIGHT VISUALS** has round tiles with their own lettering and short chord names, coloured by the kind of chord: M minor, J7 maj7, D dim, HD7 half-diminished, + aug, S2 and S4 sus, A9 add9. The top row is smaller: the set's name with its number joined, as "my07", in smaller letters when it's long, and HUMANIZE without its two quavers. Hold the red knob in chord play and the strum, as STRUM 40, and the order take the place of the key and the set's name. The light look's picture went from 105 KB to 6 KB.
+
+With LIGHT VISUALS off, the page looks as in 17 but for the voicings' names under shift and the right half's new order.
+
+A voicing past the seven registers is kept in a new file, `voicings.bin`, beside `current.bin` in the `maestro-state` folder. `current.bin` keeps its form, with the nearest of the seven registers in it.
+
+The round tiles and the top row are the work of the contributor who made 17's light look, and the voicings, the bass on hold and the new order on the right started in their version too. Thank you.
+
+Version 18 has run in atticusmas's emulator, op1emu, not on a unit, with open-field 0.46 and the other packs. A state and a progression saved by 17 came over as they were, the bass still on its pulse, and nothing was written until something changed. A chord put on OPEN R kept its voicing through a restart. With LIGHT VISUALS on, the tiles followed every key, and turning the setting off brought the scene back. Going back to 17 skipped the progression with the new voicing and left it alone, and 18 then took that chord on its nearest register. No faults in the log at any start.
+
+The way back: version 17 is [`maestro.pack` at commit `aa4c26e`](https://github.com/LaP0573/open-field-packs/raw/aa4c26eb96017a7131ed70299601434269ae92e7/maestro.pack). It reads 18's state, a chord on a new voicing taking the nearest of the seven registers. It skips a progression saved with a new voicing and leaves the file alone.
 
 ## Version 17
 

@@ -55,6 +55,30 @@ open-field 0.19 or later for drum sounds. On 0.17 and 0.18 it works on synth sou
 
 Extra values (version 14, below) need open-field 0.44 or later. On older releases 14 works as 13 did.
 
+## Version 17
+
+New in 17: with **LIGHT VISUALS** on (the setting from 15), the UFO page draws each kind of LFO as it moves, from the real values where lfo can read them. With the setting off, the page is as in 16. Everything of 16 is in it.
+
+What each UFO shows in the light look:
+
+- **Value** and **tremolo**: a wave that scrolls at the LFO's rate, thick when slow and thin when fast, as deep as its amount. Value keeps in step with the real LFO where lfo can read it.
+- **Random**: a line of held steps at its rate. The steps are the page's own, not the values the sound gets.
+- **Element**: a trace of what its source gives, the newest at the top.
+- **Velocity**: a bar for each note, as wide as its velocity, held until the next note.
+- **Midi**: four bands with the unit's four CC values as they come in.
+
+Element and velocity take their values from synth sounds only. On a drum sound they show a straight line.
+
+In the light look a UFO that's switched off now says NONE, and a midi LFO says CC 1-4.
+
+To read element and velocity, 17 hooks two more places in the unit's firmware. They do something only while the light page shows such an LFO. The rest of the time they go straight on to the firmware.
+
+The new drawing is the work of the contributor who made 15's light page. Thank you.
+
+Version 17 has run in atticusmas's emulator, op1emu, not on a unit, with open-field 0.46 and the other packs: each kind of LFO on the light page, the setting off and on, a restart. On the envelope source the element trace swung out with each note and came back after it; the other sources weren't tried there. The emulated unit had its keyboard velocity off, so every note came at one velocity and velocity showed one width.
+
+To go back, copy lfo 16 over it: [its file is at commit `aa4c26e`](https://github.com/LaP0573/open-field-packs/raw/aa4c26eb96017a7131ed70299601434269ae92e7/lfo.pack). Version 16 reads 17's sounds and saved sets as its own.
+
 ## Version 16
 
 New in 16: picking another engine or effect on a sound now clears the extra values of all four UFOs, not just the one under the searchlight. Everything of 15 is in it.
