@@ -9,7 +9,7 @@
 .global op1f_art_lfo
 .type op1f_art_lfo, STT_OBJECT
 op1f_art_lfo:
-    .long 0x31545241, 3, 337582, 13
+    .long 0x31545241, 4, 426836, 16
     .ascii "lfo"
     .fill 13, 1, 0
 .global op1f_art_lfo_path
@@ -25,4 +25,7 @@ op1f_art_lfo_path:
     .ascii "fxsave.svg"
     .fill 14, 1, 0
     .long 335734, 1848, 0x88ad9aec    /* shared/pictures/fxsave.svg.make */
+    .ascii "ufolight.svg"
+    .fill 12, 1, 0
+    .long 337582, 89254, 0x72c7724a    /* lfo/pictures/ufolight.svg.make */
 .size op1f_art_lfo, .-op1f_art_lfo

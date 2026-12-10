@@ -29,7 +29,7 @@ op1f_card_fx_train_layer:
 .global op1f_card_fx_train
 .type op1f_card_fx_train, STT_OBJECT
 op1f_card_fx_train:
-    .long 0x44524143, 64, 8, 29
+    .long 0x44524143, 64, 8, 31
     .ascii "fx train"
     .fill 8, 1, 0
     .long fx_train_frame
@@ -39,7 +39,7 @@ op1f_card_fx_train:
     .long op1f_card_fx_train_folders
     .long 2
     .long op1f_card_fx_train_asks
-    .long 4
+    .long 5
 .size op1f_card_fx_train, .-op1f_card_fx_train
 .global op1f_card_fx_train_folders
 .type op1f_card_fx_train_folders, STT_OBJECT
@@ -62,6 +62,7 @@ op1f_card_fx_train_asks:
     .long 6, 324, op1f_card_fx_train_ask_1
     .long 7, 180, op1f_card_fx_train_ask_2
     .long 3, 44, op1f_card_fx_train_ask_3
+    .long 10, 708, op1f_card_fx_train_ask_4
 .size op1f_card_fx_train_asks, .-op1f_card_fx_train_asks
 .global op1f_card_fx_train_ask_0
 .type op1f_card_fx_train_ask_0, STT_OBJECT
@@ -133,3 +134,26 @@ op1f_card_fx_train_ask_3:
     .long 0
     .long fx_train_master_before
 .size op1f_card_fx_train_ask_3, .-op1f_card_fx_train_ask_3
+.global op1f_card_fx_train_ask_4
+.type op1f_card_fx_train_ask_4, STT_OBJECT
+op1f_card_fx_train_ask_4:
+    .long 708
+    .ascii "train-look"
+    .fill 6, 1, 0
+    .long 0
+    .long 0
+    .long 0
+    .long 1
+    .ascii "light visuals"
+    .fill 3, 1, 0
+    .long 512
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 588, 1, 0
+.size op1f_card_fx_train_ask_4, .-op1f_card_fx_train_ask_4

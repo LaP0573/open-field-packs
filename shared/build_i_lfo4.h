@@ -12,6 +12,11 @@ enum { OP1F_LFO_WAGONS = 4, OP1F_LFO_KINDS = 6, OP1F_LFO4_PLACES = 16, OP1F_LFO4
 // I7 adds the order of the four on the page as one more integer (the knob at each place, two bits a place); a file
 // of I6's has the first forty-nine and reads as the knobs' own order. lfo 12: that integer carries
 // OP1F_LFO4_NOT_RIDING more when the place did not ride "ufo" at the save (the flag "kept, not riding").
+// lfo 14: bits 16 to 23 of a knob's fourth integer (above the midi kind's four, bits 0 to 15) are the more value its
+// LFO moves (base 65's choice: 0 none, 1 to 64 an engine's, 65 to 128 an effect's; above 128 reads as none), written
+// for a knob not under the lamp only on base 65 (the lamp's choice is the base's, kept with the sound), for the lamp's
+// knob too on a base before 65 (which carries it there). A file of lfo 13 has them
+// clear and reads as no choice; lfo 13 reading lfo 14's integers takes the four nibbles alone.
 enum { OP1F_LFO4_WAGON_INTS = 12, OP1F_LFO4_STORE_MIN = 1 + OP1F_LFO_WAGONS * OP1F_LFO4_WAGON_INTS, OP1F_LFO4_STORE_INTS = OP1F_LFO4_STORE_MIN + 1 };
 enum { OP1F_LFO4_NOT_RIDING = 256 };
 

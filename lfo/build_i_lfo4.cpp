@@ -99,9 +99,19 @@ enum { KEY_T1 = 6, KEY_T4 = 9, KEY_NOTES_FIRST = 13, KEY_NOTES_LAST = 53, KEY_CL
 enum { PAGE_LFO = 3, CONTROLLER_PAGE = 0x28, CONTROLLER_LFO_ONOFF = 0x58, RECORD_LFO_APPLY = 0x14 };
 enum { ORDER_AS_KNOBS = 0xe4 };                                // the knob at each place, two bits a place: 0, 1, 2, 3
 enum { HOLD_MS = 400, CLEAN_MS = 120, SWALLOW_MS = 300 };      // the effect train's own times (Build H's chain unit, H4b)
+// lfo 15: an outside contributor's knob-click guard (their lfo 63, v41/v42): a knob's click opens its LFO's stock page
+// only after a clean press of that knob (pressed, armed, not acted, under HOLD_MS, or let go less than SWALLOW_MS ago)
+// with no turn of it in the last CLEAN_MS. 0: today's behaviour (every click not swallowed opens it). It is on (1): the contributor's work is kept as they made it.
+#ifndef LFO15_CLICK_GUARD
+#define LFO15_CLICK_GUARD 1
+#endif
 enum { RIDE_DELAY_FRAMES = 5, RIDE_TRY_FRAMES = 120, RIDE_LINES = 40 };   // 5: at least four of the base's frames also for a load fx train makes in its frame before this unit's (R15's review)   // a ride start after a load (design section 3)
 enum { PRINT_FRAMES = 232, EVENT_LINES = 160, SUMMARY_LINES = 240, CHANGE_LINES = 240, POPUP_LINES = 60, FAST_SUMMARIES = 30, LINES_A_SUMMARY = 4, SETTLE_FRAMES = 30 };
 enum { BY_PERIOD, BY_CHANGE, BY_POPUP, BUDGETS };              // a summary's budget: the three kinds never spend each other's lines
+// lfo 14: a UFO's more value (base 65's choice numbers, build_r6e_card.h "Base 65"; this unit's own constants, as the
+// 1.7.0 copy of that header has none): 0 none, 1..64 an engine's, 65..128 an effect's; kept in bits 16..23 of a wagon's
+// fourth integer (build_i_lfo4.h).
+enum { MORE_NONE = 0, MORE_ENGINE = 1, MORE_EFFECT = 65, MORE_LAST = 128, MORE_SHIFT = 16, MORE_BITS = 255 };
 
 // The synth's places (OS 1.7.0).
 static const u32 BUILT_SLOT = 0x84a01524u;                    // the sound slot the audio thread plays
@@ -183,6 +193,7 @@ struct LfoWagon {
     u32 words[PARAMS];                                         // the eight parameters, as stock's block holds them
     u8 pick;                                                   // the effect wagon its effect destination turns: 0 the one under the effect train's lamp, 1..4 a knob's (as I2's choice)
     u8 midi_pick[MIDI_DESTS];                                  // the same for the midi kind's four destinations (as I4's)
+    u8 more;                                                   // lfo 14: the more value it moves (MORE_*); 0 under the lamp on base 65, where the choice is the base's
 };
 struct SlotStore {
     i32 lamp;                                                  // the knob whose wagon is the unit's own LFO
@@ -200,6 +211,17 @@ static struct {
     u32 started, given_up, lines;
 } rd;
 
+// lfo 16: the engine and the effect a place's UFO choices were made on (the GUI thread's; watch_parts). A part: 0 the
+// engine (choices 1..64), 1 the effect (65..128).
+enum { PART_ENGINE, PART_EFFECT, PARTS, LOAD_SETTLE_FRAMES = 136, PART_LINES = 40 };   // 136: the base waits up to 128 frames for a loaded sound's effect to reach its type word (build_r6d_effects.cpp), and the ride delay
+static struct {
+    u32 type[PLACES][PARTS];                                   // the slot's engine or effect type word when noted
+    u32 rack[PLACES][PARTS];                                   // the pack effect it rode then (op1f_rack_at; 0 for the engine)
+    u8 noted[PLACES][PARTS];
+    u32 settle_until[PLACES];                                  // the frame up to which a loaded place is noted afresh, nothing dropped
+    u32 drops, lines;
+} pc;
+
 // ---------------------------------------------------------------- the instances (built by the GUI thread, run by the audio thread)
 
 struct Inst {
@@ -212,6 +234,7 @@ struct Inst {
     u32 has_fx;
     u8 pick;
     u8 midi_pick[MIDI_DESTS];
+    u8 more;                                                   // lfo 14: the wagon's more value, marked for the base at its apply calls
 };
 static Inst inst[WAGONS];                                      // the synth's, by the wagon's knob; the lamp's is not used
 static Inst* volatile active[WAGONS];                          // published: the audio thread reads the pointer once a use
@@ -234,6 +257,7 @@ static struct {
     volatile u32 s1, s2, s3, c4, fx, note_ons, busy, bad_voice;
 } dcounts;                                                     // lfo 12: the drum's calls that reached an LFO of the module's
 static volatile u32 drum_notes_started;                        // lfo 12: every call of the drum's reset, for a drum place's page
+static volatile u32 more_marks;                                // lfo 14: the marks handed to the base (op1f_lfo_more_call), for the summary
 
 // The pack's card (build_r15_lfo_card.s): its ask 0 is the layer "ufo".
 extern "C" const Op1fCard op1f_card_lfo OP1F_NAMED("op1f_card_lfo");
@@ -257,6 +281,15 @@ extern "C" void __attribute__((weak)) op1f_lfo_file_frame() asm("op1f_lfo_file_f
 extern "C" int __attribute__((weak)) op1f_lfopresets_key_down(int key, int shifted) asm("op1f_lfopresets_key_down");
 extern "C" void __attribute__((weak)) op1f_lfopresets_key_up(int key) asm("op1f_lfopresets_key_up");
 extern "C" int __attribute__((weak)) op1f_lfopresets_turn(int knob, int delta) asm("op1f_lfopresets_turn");
+// lfo 14: base 65's more values (build_r6e_card.h, "Base 65: the unit's LFO reaches more values"): the choice of the
+// place's own LFO (the lamp's), read and set as a lamp move swaps LFOs, and the mark the audio thread gives right before
+// an apply of a UFO's own. Optional: on a base before 65 they are away and the UFOs' choices are carried untouched.
+extern "C" int __attribute__((weak)) op1f_lfo_more_get(const Op1fCard* card, unsigned place, unsigned* choice) asm("op1f_lfo_more_get");
+extern "C" int __attribute__((weak)) op1f_lfo_more_set(const Op1fCard* card, unsigned place, unsigned choice) asm("op1f_lfo_more_set");
+extern "C" void __attribute__((weak)) op1f_lfo_more_call(unsigned place, const void* block, unsigned choice) asm("op1f_lfo_more_call");
+// lfo 16: the pack effect a place rides (level 8, build_r6e_card.h: its id in the base's list, 0 for one of the unit's
+// own), for the effect its UFOs' choices were made on. Weak: away, the effect's type word alone is watched.
+extern "C" unsigned __attribute__((weak)) op1f_rack_at(const Op1fCard* card, unsigned place) asm("op1f_rack_at");
 
 // The core clock. The memory clobber keeps the read where it is written (I5: the compiler may move a volatile asm
 // past a call).
@@ -334,6 +367,47 @@ static int lfo_apply(Inst* in, u32* object, int cls) {
     return moved;
 }
 
+// lfo 14: a UFO's own more value (base 65). Right before an apply call of the instance's own, the base is told that the
+// next call with its block is the place's, with its choice: an engine's before the engine class (the synth's 0, the
+// drum's 3), an effect's before the effect class (2, 5); never the envelope (1) nor the drum's class 4. The base checks
+// the fit at that call (the kind, the destination, the parameter, the part's table), so a choice that does not fit
+// plays nothing. Only the kinds that pick one parameter: value, element, velocity, random.
+static int more_kind(const Inst* in) {
+    return in->kind == KIND_VALUE || in->kind == KIND_ELEMENT || in->kind == KIND_VELOCITY || in->kind == KIND_RANDOM;
+}
+
+static void more_mark(Inst* in, u32 place) {
+    op1f_lfo_more_call(place, in->block, in->more);
+    more_marks = more_marks + 1;
+}
+
+// Before the engine class: a choice of 1..64.
+static void mark_engine(Inst* in, u32 place) {
+    if (&op1f_lfo_more_call == 0 || !more_kind(in)) return;
+    if (in->more >= (u8)MORE_ENGINE && in->more < (u8)MORE_EFFECT) more_mark(in, place);
+}
+
+// Before the effect class: a choice of 65..128, where its apply runs on the place's own effect: fx train away (the
+// direct call), or fx train's op1f_lfofx_extra calling stock's apply on the scratch as it stands, which it does when
+// the wagon the UFO's pick turns is the one under its lamp (a pick naming the lamp's wagon or an empty one, or 0) or
+// the place does not ride "train": op1f_chain_lfo_knob answers the same knob for the pick as for 0 (it reads the same
+// arrays fx train's audio side reads). fx train there without that name: pick 0 alone. 1 when a mark was given.
+static int mark_effect(Inst* in, u32 place) {
+    if (&op1f_lfo_more_call == 0 || !more_kind(in)) return 0;
+    if (in->more < (u8)MORE_EFFECT || in->more > (u8)MORE_LAST) return 0;
+    if (&op1f_lfofx_extra != 0) {
+        int host = host_of((int)place);
+        u32 slot = slot_of((int)place);
+        if (&op1f_chain_lfo_knob != 0) {
+            if (op1f_chain_lfo_knob(host, slot, in->pick) != op1f_chain_lfo_knob(host, slot, 0)) return 0;
+        } else if (in->pick != 0) {
+            return 0;
+        }
+    }
+    more_mark(in, place);
+    return 1;
+}
+
 // The stub at 0x11a04334: the envelope's part of a voice, after stock's own LFO has had its call. Answers the
 // voice's level, which the velocity kind changes.
 extern "C" int op1f_lfo4_env(u32* frame, int level) asm("op1f_lfo4_env");
@@ -375,6 +449,7 @@ extern "C" void op1f_lfo4_eng(u32* frame) {
         Inst* in = active[k];
         if (in == 0 || in->slot != slot) continue;
         swap_keep(in);
+        mark_engine(in, slot);                                 // lfo 14: the place is the synth's slot
         moved |= lfo_apply(in, in->voice[voice], CLASS_ENGINE);
         swap_keep(in);
         called = 1;
@@ -405,6 +480,7 @@ static int drum_class3(u32 voice, int tremolo) {
         Inst* in = dactive[k];
         if (in == 0 || in->slot != slot || (in->kind == KIND_TREMOLO) != (tremolo != 0)) continue;
         swap_keep(in);
+        mark_engine(in, (u32)DRUM_PLACE + slot);               // lfo 14: a drum place is 8 + slot
         moved |= lfo_apply(in, in->voice[voice], CLASS_DRUM_VOICE);
         swap_keep(in);
         called = 1;
@@ -491,8 +567,13 @@ static void drum_block() {
         u8 latch = 0;
         if (in->kind == KIND_RANDOM) { latch = RD8(RANDOM_LATCH); *(volatile u8*)RANDOM_LATCH = 0; }
         swap_keep(in);
-        if (&op1f_lfofx_extra != 0) moved |= op1f_lfofx_extra(1, in->fx, in->block, in->pick, in->midi_pick);
-        else moved |= ((ApplyFn)((u32*)in->fx[0])[2])(in->fx, in->block, CLASS_DRUM_FX);
+        int marked = mark_effect(in, (u32)DRUM_PLACE + slot);  // lfo 14
+        if (&op1f_lfofx_extra != 0) {
+            moved |= op1f_lfofx_extra(1, in->fx, in->block, in->pick, in->midi_pick);
+            if (marked) op1f_lfo_more_call((u32)DRUM_PLACE + slot, 0, 0);   // a mark fx train's call did not take goes
+        } else {
+            moved |= ((ApplyFn)((u32*)in->fx[0])[2])(in->fx, in->block, CLASS_DRUM_FX);
+        }
         swap_keep(in);
         if (in->kind == KIND_RANDOM) *(volatile u8*)RANDOM_LATCH = latch;
         called = 1;
@@ -519,8 +600,13 @@ extern "C" void op1f_lfo4_block(int host) {
         u8 latch = 0;
         if (in->kind == KIND_RANDOM) { latch = RD8(RANDOM_LATCH); *(volatile u8*)RANDOM_LATCH = 0; }
         swap_keep(in);
-        if (&op1f_lfofx_extra != 0) moved |= op1f_lfofx_extra(0, in->fx, in->block, in->pick, in->midi_pick);
-        else moved |= ((ApplyFn)((u32*)in->fx[0])[2])(in->fx, in->block, CLASS_FX);   // J5h: the chain unit is away: stock's apply on the scratch as it stands, for the sound's one effect
+        int marked = mark_effect(in, slot);                    // lfo 14
+        if (&op1f_lfofx_extra != 0) {
+            moved |= op1f_lfofx_extra(0, in->fx, in->block, in->pick, in->midi_pick);
+            if (marked) op1f_lfo_more_call(slot, 0, 0);        // a mark fx train's call did not take goes
+        } else {
+            moved |= ((ApplyFn)((u32*)in->fx[0])[2])(in->fx, in->block, CLASS_FX);   // J5h: the chain unit is away: stock's apply on the scratch as it stands, for the sound's one effect
+        }
         swap_keep(in);
         if (in->kind == KIND_RANDOM) *(volatile u8*)RANDOM_LATCH = latch;
         called = 1;
@@ -587,6 +673,10 @@ static struct {
     int choice;                                                // the page last asked for (OP1F_LFO4_WANT_OWN or _UNIT)
     u32 down_taken[KEYS_KEPT / 32];                            // the keys whose down was taken: their up is too
     int pressed[WAGONS], armed[WAGONS], acted[WAGONS];
+#if LFO15_CLICK_GUARD
+    int tap_ready[WAGONS];                                     // lfo 15's guard: a clean press let go, its click awaited
+    u32 tap_ms[WAGONS];
+#endif
     u32 press_ms[WAGONS], last_turn_ms[WAGONS], swallow_until[WAGONS];
     int turn_knob, turn_move;
     u32 turn_frame;
@@ -684,6 +774,8 @@ extern "C" void op1f_lfo4_store_set(int slot, const int* values) {
             int one = (v[3] >> (4 * i)) & 15;
             w->midi_pick[i] = (u8)(one <= WAGONS ? one : 0);
         }
+        int more = (v[3] >> MORE_SHIFT) & MORE_BITS;           // lfo 14: the more value; clear in a file of lfo 13 (no choice)
+        w->more = (u8)(more <= MORE_LAST ? more : MORE_NONE);
         for (int i = 0; i < PARAMS; ++i) w->words[i] = (u32)(w->kind >= 0 ? hold_param(w->kind, i, v[4 + i]) : 0) << 16;
     }
     int packed = values[OP1F_LFO4_STORE_MIN], seen = 0;        // I7: the order; anything but the four knobs once each reads as the knobs' own order (a file of I6's has none: -1)
@@ -694,6 +786,8 @@ extern "C" void op1f_lfo4_store_set(int slot, const int* values) {
     for (int k = 0; k < WAGONS; ++k) s->order[k] = (u8)((packed >> (2 * k)) & 3);
     ++lt.loads;
     lt.want[host_of(slot)] = 1;
+    pc.noted[slot][PART_ENGINE] = pc.noted[slot][PART_EFFECT] = 0;   // lfo 16: the loaded choices go with the loaded sound's engine and effect, noted once they settle
+    pc.settle_until[slot] = lt.frames + (u32)LOAD_SETTLE_FRAMES;
     rd.due[slot] = 0;
     rd.no_flag[slot] = 0;
     if (!kept && !plain_store(s)) {
@@ -729,7 +823,8 @@ extern "C" int op1f_lfo4_store_get(int slot, int* values) {
         v[0] = w->kind < 0 ? 0 : w->kind + 1;
         v[1] = mine && w->on ? 1 : 0;
         v[2] = mine ? w->pick : 0;
-        v[3] = 0;
+        int more_mine = mine || (w->kind >= 0 && &op1f_lfo_more_call == 0);   // lfo 14: the lamp's too on a base before 65, which carries it there
+        v[3] = more_mine ? (int)w->more << MORE_SHIFT : 0;     // the more value above the midi kind's four; on base 65 the lamp's is the base's own (kept with the sound)
         for (int i = 0; i < MIDI_DESTS; ++i) v[3] |= (mine ? (int)w->midi_pick[i] : 0) << (4 * i);
         for (int i = 0; i < PARAMS; ++i) v[4 + i] = mine ? (int)w->words[i] >> 16 : 0;
     }
@@ -850,6 +945,7 @@ static int build_one(int host, int k, u32 slot, const LfoWagon* w) {
     in->has_fx = kind->vtable_fx != 0;
     in->pick = w->pick;
     for (int i = 0; i < MIDI_DESTS; ++i) in->midi_pick[i] = w->midi_pick[i];
+    in->more = w->more;                                        // lfo 14
     ++lt.built;
     return 1;
 }
@@ -867,17 +963,105 @@ static void build_all(int host, int place) {
     if (host) op1f_lfo4_drum_live = live; else op1f_lfo4_live = live;
 }
 
+// ---------------------------------------------------------------- the GUI thread: the engine and the effect the choices were made on
+
+// lfo 16. Base 65 drops the choice of the place's own LFO when another engine or effect is picked on the sound
+// (open-field's docs/more-values.md, "Moved by the unit's own LFO"); lfo drops its UFOs' choices of that part the same
+// way: an engine that changes clears every wagon's 1..64, an effect that changes 65..128 (the lamp's entry holds none on
+// base 65; on a base before 65 it is lfo's own, carried, and goes too). Before lfo 16 the UFOs off the searchlight kept
+// their number and moved the new engine's or effect's value of that number.
+// A place is watched for a part while one of its wagons holds a choice of it, once a frame and before the lamp's move
+// hands a choice over: the engine is the slot's engine type word, the effect the slot's effect type word and the pack
+// effect the place rides (op1f_rack_at). A synth engine of a pack reads as dsynth and a drum engine as the drum sampler,
+// and the base tells a pack no other engine's name: a change from one pack engine to another is not seen. For
+// LOAD_SETTLE_FRAMES after a load the place is noted afresh each frame and nothing is dropped, so the choices saved with
+// a sound stay with it while its engine and effect come in.
+static int part_choice(u8 more, int part) {
+    return more != (u8)MORE_NONE && more <= (u8)MORE_LAST && (more >= (u8)MORE_EFFECT) == (part == PART_EFFECT);
+}
+
+static int holds_part(int place, int part) {
+    const SlotStore* s = &store[place];
+    for (int k = 0; k < WAGONS; ++k) if (part_choice(s->wagon[k].more, part)) return 1;
+    return 0;
+}
+
+// The part's choices dropped on every wagon of the place, and on its built instances at once (a byte the audio thread
+// reads at its next mark). Answers the wagons cleared, a bit a knob.
+static int drop_part(int place, int part) {
+    SlotStore* s = &store[place];
+    int knobs = 0;
+    for (int k = 0; k < WAGONS; ++k) {
+        if (!part_choice(s->wagon[k].more, part)) continue;
+        s->wagon[k].more = MORE_NONE;
+        knobs |= 1 << k;
+    }
+    int h = host_of(place);
+    if (knobs && lt.built_place[h] == place)
+        for (int k = 0; k < WAGONS; ++k)
+            if ((knobs >> k) & 1) (h ? dinst : inst)[k].more = MORE_NONE;
+    return knobs;
+}
+
+// `fresh`: noted as it is now, nothing dropped (a load settling, or the lamp's move noting the choice it just took).
+static void watch_parts(int place, int fresh) {
+    for (int part = 0; part < PARTS; ++part) {
+        if (!holds_part(place, part)) {
+            pc.noted[place][part] = 0;
+            continue;
+        }
+        const Host* h = host_at(place);
+        u32 type = RD32((part == PART_EFFECT ? h->fx_type : h->engine_type) + 4u * slot_of(place));
+        u32 rack = (part == PART_EFFECT && &op1f_rack_at != 0) ? op1f_rack_at(&op1f_card_lfo, (unsigned)place) : 0u;
+        if (pc.noted[place][part] && !fresh && (type != pc.type[place][part] || rack != pc.rack[place][part])) {
+            int knobs = drop_part(place, part);
+            ++pc.drops;
+            if (pc.lines < (u32)PART_LINES) {
+                ++pc.lines;
+                if (part == PART_EFFECT)
+                    STOCK_LOG(3, LOG_FILE, 6, "lfo ufo: %c%u: the effect changed (type %u -> %u, pack effect %u -> %u): the UFOs' more values dropped, knobs %x (%u drops)",
+                              host_letter(place), slot_of(place), pc.type[place][part], type, pc.rack[place][part], rack, knobs, pc.drops);
+                else
+                    STOCK_LOG(3, LOG_FILE, 6, "lfo ufo: %c%u: the engine changed (type %u -> %u): the UFOs' more values dropped, knobs %x (%u drops)",
+                              host_letter(place), slot_of(place), pc.type[place][part], type, knobs, pc.drops);
+            }
+            pc.noted[place][part] = 0;
+            touch(place);
+            continue;
+        }
+        pc.type[place][part] = type;
+        pc.rack[place][part] = rack;
+        pc.noted[place][part] = 1;
+    }
+}
+
+static int settling(int place) { return (i32)(lt.frames - pc.settle_until[place]) < 0; }
+
 // ---------------------------------------------------------------- the GUI thread: the page's grammar
 
-static void event_line(const char* what, int place, int knob, int a, int b) {
+// lfo 14: the lamp's move adds its two more values (`more`: the one the leaving UFO took, the one the arriving UFO
+// brought, the base's answer to its set; 0 for the other events), or says they were carried (a base before 65).
+enum { MORE_LINE_NONE, MORE_LINE_SET, MORE_LINE_CARRIED };
+static void event_line(const char* what, int place, int knob, int a, int b, int more_line = MORE_LINE_NONE, const int* more = 0) {
     lt.summary_due = 1;
     lt.summary_at = lt.frames + (u32)SETTLE_FRAMES;                 // one summary for a run of changes: half a second after the last
     if (lt.event_lines >= (u32)EVENT_LINES) return;
     ++lt.event_lines;
-    STOCK_LOG(3, LOG_FILE, 1, "lfo ufo: %c%u knob %d %s: %s -> %s; lamp on knob %d, wagons %s/%s/%s/%s, on %d%d%d%d",
-              host_letter(place), slot_of(place), knob, what, kind_name(a), kind_name(b), store[place].lamp,
-              kind_name(wagon_kind(place, 0)), kind_name(wagon_kind(place, 1)), kind_name(wagon_kind(place, 2)), kind_name(wagon_kind(place, 3)),
-              wagon_on(place, 0), wagon_on(place, 1), wagon_on(place, 2), wagon_on(place, 3));
+    if (more_line == MORE_LINE_SET)
+        STOCK_LOG(3, LOG_FILE, 1, "lfo ufo: %c%u knob %d %s: %s -> %s; lamp on knob %d, wagons %s/%s/%s/%s, on %d%d%d%d; more %d left, %d set (answer %d)",
+                  host_letter(place), slot_of(place), knob, what, kind_name(a), kind_name(b), store[place].lamp,
+                  kind_name(wagon_kind(place, 0)), kind_name(wagon_kind(place, 1)), kind_name(wagon_kind(place, 2)), kind_name(wagon_kind(place, 3)),
+                  wagon_on(place, 0), wagon_on(place, 1), wagon_on(place, 2), wagon_on(place, 3), more[0], more[1], more[2]);
+    else if (more_line == MORE_LINE_CARRIED)
+        STOCK_LOG(3, LOG_FILE, 1, "lfo ufo: %c%u knob %d %s: %s -> %s; lamp on knob %d, wagons %s/%s/%s/%s, on %d%d%d%d; more %d left, %d arrived (carried: no base 65)",
+                  host_letter(place), slot_of(place), knob, what, kind_name(a), kind_name(b), store[place].lamp,
+                  kind_name(wagon_kind(place, 0)), kind_name(wagon_kind(place, 1)), kind_name(wagon_kind(place, 2)), kind_name(wagon_kind(place, 3)),
+                  wagon_on(place, 0), wagon_on(place, 1), wagon_on(place, 2), wagon_on(place, 3), more[0], more[1]);
+    else
+        STOCK_LOG(3, LOG_FILE, 1, "lfo ufo: %c%u knob %d %s: %s -> %s; lamp on knob %d, wagons %s/%s/%s/%s, on %d%d%d%d",
+                  host_letter(place), slot_of(place), knob, what, kind_name(a), kind_name(b), store[place].lamp,
+                  kind_name(wagon_kind(place, 0)), kind_name(wagon_kind(place, 1)), kind_name(wagon_kind(place, 2)), kind_name(wagon_kind(place, 3)),
+                  wagon_on(place, 0), wagon_on(place, 1), wagon_on(place, 2), wagon_on(place, 3));
 }
 
 static void set_text(void* doc, const char* key, const char* text) {
@@ -919,6 +1103,7 @@ static void pick_kind(int place, int k, int delta) {
         w->on = next >= 0;
         w->pick = 0;
         for (int i = 0; i < MIDI_DESTS; ++i) w->midi_pick[i] = 0;
+        w->more = MORE_NONE;                                   // lfo 14: a new LFO moves no more value
         for (int i = 0; i < PARAMS; ++i) w->words[i] = next >= 0 ? (u32)(i32)DEFAULTS[next][i] << 16 : 0;
         lt.want[host_of(place)] = 1;
     }
@@ -967,12 +1152,23 @@ static void toggle(int place, int k) {
 // through stock's two setters) and the record's own LFO apply, which is how stock puts a document's LFO on the stage
 // (0x8d4f64c0: the kind word, the eight words, the on byte, the objects built). An empty wagon under the lamp is the
 // unit's LFO switched off.
+// lfo 14, on base 65: the place's choice of a more value goes with the leaving LFO (read before its words, while the
+// base still holds it), and the arriving LFO's own is set once its words are on the slot, 0 for none or an empty
+// wagon (so a choice the leaving one left cannot play on the arriving words); a set the base refuses drops it. Under
+// the lamp the choice is the base's, so the arriving wagon's entry holds none. On a base before 65 both are carried.
 static void move_lamp(int place, int to) {
     SlotStore* s = &store[place];
     int from = s->lamp;
     if (to == from) return;
     void* record = record_of(place);
     LfoWagon* a = &s->wagon[from];
+    watch_parts(place, settling(place));                       // lfo 16: a choice the engine's or effect's change left stale goes before it could arrive on the slot
+    int base_more = &op1f_lfo_more_call != 0;
+    if (base_more) {
+        unsigned got = MORE_NONE;
+        int asked = op1f_lfo_more_get(&op1f_card_lfo, (unsigned)place, &got);
+        a->more = (u8)(asked == 0 && got <= (unsigned)MORE_LAST ? got : (unsigned)MORE_NONE);
+    }
     int a_kind = wagon_kind(place, from);
     a->kind = a_kind;
     a->on = stock_on(place);
@@ -991,11 +1187,20 @@ static void move_lamp(int place, int to) {
         STOCK_SET_LFO_ACTIVE_DOC(record, 0);
         picks(place, 1, &none, nones);
     }
+    int more[3] = { a->more, b->more, 0 };
+    if (base_more) {
+        u8 arriving = b->kind >= 0 ? b->more : (u8)MORE_NONE;
+        more[1] = arriving;
+        more[2] = op1f_lfo_more_set(&op1f_card_lfo, (unsigned)place, arriving);   // non-0: the arriving choice is dropped
+        if (more[2] != 0 && arriving != (u8)MORE_NONE) op1f_lfo_more_set(&op1f_card_lfo, (unsigned)place, MORE_NONE);   // and the place holds none: the leaving one's cannot play on these words
+        b->more = MORE_NONE;
+    }
     s->lamp = to;
+    watch_parts(place, 1);                                     // lfo 16: the choice the leaving LFO took was made on the engine and effect as they are
     lt.want[host_of(place)] = 1;
     ++lt.lamp_moves;
     touch(place);
-    event_line("pressed, the lamp moved here", place, to, a_kind, b->kind);
+    event_line("pressed, the lamp moved here", place, to, a_kind, b->kind, base_more ? MORE_LINE_SET : MORE_LINE_CARRIED, more);
 }
 
 // A knob's click on the page: the lamp moves to that wagon and its stock page is asked for. An empty wagon: nothing
@@ -1026,6 +1231,9 @@ static int page_key(int place, int key, int shifted) {
     if (key >= KEY_PRESS0 && key < KEY_PRESS0 + WAGONS) {      // a knob pressed: the hold's timer starts (the frame call fires it), unless the knob was just turned
         int k = key - KEY_PRESS0;
         u32 now = now_ms();
+#if LFO15_CLICK_GUARD
+        lt.tap_ready[k] = 0;
+#endif
         lt.pressed[k] = 1;
         lt.press_ms[k] = now;
         lt.acted[k] = 0;
@@ -1035,7 +1243,17 @@ static int page_key(int place, int key, int shifted) {
     if (key >= KEY_CLICK0 && key < KEY_CLICK0 + WAGONS) {      // the click stock makes of a release without a turn: the short press, unless a hold just acted
         int k = key - KEY_CLICK0;
         if ((i32)(lt.swallow_until[k] - now_ms()) > 0) { lt.swallow_until[k] = now_ms(); return 1; }
+#if LFO15_CLICK_GUARD
+        u32 now = now_ms();                                    // a turn alone never opens the page: a clean press first
+        int genuine = (lt.pressed[k] && lt.armed[k] && !lt.acted[k] && now - lt.press_ms[k] < (u32)HOLD_MS) ||
+                      (lt.tap_ready[k] && now - lt.tap_ms[k] < (u32)SWALLOW_MS);
+        lt.tap_ready[k] = 0;
+        if (!genuine || shifted || now - lt.last_turn_ms[k] < (u32)CLEAN_MS) return 1;
+        lt.acted[k] = 1;
+        ++lt.taps; click(place, k);
+#else
         if (!shifted) { ++lt.taps; click(place, k); }
+#endif
         return 1;
     }
     if (key == KEY_T4) {                                       // the presets unit away (or leaving T4): the down is the tap
@@ -1069,6 +1287,10 @@ extern "C" int op1f_lfo4_key(int place, int key, int what) {
         if (key >= KEY_PRESS0 && key < KEY_PRESS0 + WAGONS) {
             int k = key - KEY_PRESS0;
             if (lt.pressed[k] && lt.acted[k]) lt.swallow_until[k] = now_ms() + (u32)SWALLOW_MS;   // the click that follows a hold is not a short press
+#if LFO15_CLICK_GUARD
+            lt.tap_ready[k] = lt.pressed[k] && lt.armed[k] && !lt.acted[k] && now_ms() - lt.press_ms[k] < (u32)HOLD_MS;
+            lt.tap_ms[k] = now_ms();
+#endif
             lt.pressed[k] = 0;
         }
         return mine;
@@ -1092,6 +1314,9 @@ extern "C" int op1f_lfo4_turn(int place, int knob, int delta, int shifted) {
     if (&op1f_lfopresets_turn && op1f_lfopresets_turn(knob, delta)) return 1;   // I8: the list's scroll, caret and letter
     int k = knob;
     if (lt.pressed[k]) lt.acted[k] = 1;                        // a turn while pressed: no hold (stock sends no click either)
+#if LFO15_CLICK_GUARD
+    lt.tap_ready[k] = 0;
+#endif
     lt.last_turn_ms[k] = now_ms();
     if (shifted) move_place(place, k, delta);
     else pick_kind(place, k, delta);
@@ -1120,6 +1345,9 @@ extern "C" void op1f_lfo4_shown(int place, int up) {
         lt.choice = OP1F_LFO4_WANT_OWN;                         // the UFO page is the one the base shows
     } else {
         lt.open = 0;
+#if LFO15_CLICK_GUARD
+        for (int k = 0; k < WAGONS; ++k) lt.tap_ready[k] = 0;
+#endif
     }
 }
 
@@ -1154,6 +1382,21 @@ extern "C" void op1f_lfo4_view(int place, Op1fLfoTrainView* out) {
     out->notes = host_of(place) ? drum_notes_started : notes_started;
 }
 
+// lfo 15: the light look's read (an outside contributor's lfo19_read_block, their lfo 63): the eight stored words of a
+// knob's LFO at a place, their high halves, the lamp's from stock's words and the others from the store; for the
+// light UFO page's waves and labels (lfo/build_r4c_train.cpp), the display thread, read only.
+extern "C" void op1f_lfo15_read_block(int place, int knob, int* out) asm("op1f_lfo15_read_block");
+extern "C" void op1f_lfo15_read_block(int place, int knob, int* out) {
+    for (int i = 0; i < PARAMS; ++i) out[i] = 0;
+    if (!valid(place) || knob < 0 || knob >= WAGONS) return;
+    ensure_store();
+    const SlotStore* s = &store[place];
+    for (int i = 0; i < PARAMS; ++i) {
+        u32 w = knob == s->lamp ? stock_word(place, i) : s->wagon[knob].words[i];
+        out[i] = (int)w >> 16;
+    }
+}
+
 // ---------------------------------------------------------------- the GUI thread: what the presets ask (I8)
 
 extern "C" const char* op1f_lfo4_kind_name(int kind) { return kind_name(kind); }
@@ -1168,6 +1411,9 @@ extern "C" int op1f_lfo4_release_knobs() {
         if (lt.pressed[k]) down |= 1 << k;
         lt.pressed[k] = 0;
         lt.acted[k] = 0;
+#if LFO15_CLICK_GUARD
+        lt.tap_ready[k] = 0;
+#endif
     }
     return down;
 }
@@ -1235,6 +1481,7 @@ extern "C" int op1f_lfo4_preset_apply(const int* values) {
         const int* v = values + WAGONS + k * OP1F_LFO_PRESET_WAGON_INTS;
         LfoWagon* w = &s->wagon[k];
         w->kind = kinds[k];
+        w->more = MORE_NONE;                                   // lfo 14: a preset carries no more value (the lamp's entry holds none: its choice is the base's)
         w->on = w->kind >= 0 && v[1] != 0;
         w->pick = (u8)((w->kind >= 0 && v[2] >= 0 && v[2] <= WAGONS) ? v[2] : 0);
         for (int i = 0; i < MIDI_DESTS; ++i) w->midi_pick[i] = (u8)((w->kind == KIND_MIDI && v[3 + i] >= 0 && v[3 + i] <= WAGONS) ? v[3 + i] : 0);
@@ -1261,6 +1508,9 @@ extern "C" int op1f_lfo4_preset_apply(const int* values) {
         STOCK_SET_LFO_ACTIVE_DOC(record, 0);
         picks(place, 1, &none, nones);
     }
+    // lfo 14, on base 65: the place's own choice goes too, once the preset's words are on the slot, so an old choice
+    // that fits them does not play on (from lfo_input: the presets' keys come through op1f_lfo4_key).
+    if (&op1f_lfo_more_call != 0) op1f_lfo_more_set(&op1f_card_lfo, (unsigned)place, MORE_NONE);
     lt.want[host_of(place)] = 1;
     touch(place);
     event_line("preset loaded", place, lamp, b->kind, b->kind);
@@ -1314,7 +1564,8 @@ static void summary(int place, const char* why, int budget) {
     if (&op1f_lfofx_extra_counts != 0) op1f_lfofx_extra_counts(x);   // J5h: the chain unit's counts, when it is there
     STOCK_LOG(3, LOG_FILE, 3, "lfo4 time: env %u/%u over %u, eng %u/%u over %u, fx %u/%u over %u cycles (average/most a call, calls since the last line)",
               e[1], e[2], e[0], g[1], g[2], g[0], f[1], f[2], f[0]);
-    STOCK_LOG(3, LOG_FILE, 4, "lfo4 fx side: %u wagon turns, %u parked or not built, %u on the scratch (the lamp's effect or another destination)", x[0], x[1], x[2]);
+    STOCK_LOG(3, LOG_FILE, 4, "lfo4 fx side: %u wagon turns, %u parked or not built, %u on the scratch (the lamp's effect or another destination); %u more-value marks",
+              x[0], x[1], x[2], more_marks);   // lfo 14: the marks since the start, both hosts (the first line has no room left)
     STOCK_LOG(3, LOG_FILE, 5, "lfo4 drum: calls %u s1, %u s2, %u s3, %u c4, %u fx blocks, %u note-ons; %u busy, %u bad voices (since the start)",
               dcounts.s1, dcounts.s2, dcounts.s3, dcounts.c4, dcounts.fx, dcounts.note_ons, dcounts.busy, dcounts.bad_voice);
 }
@@ -1335,6 +1586,7 @@ extern "C" void op1f_lfo4_frame() {
         touch(p);
     }
     if (&op1f_lfo_file_frame != 0) op1f_lfo_file_frame();   // J5h: the start's choice between the chain's copy and the own file, and the own file's write
+    for (int p = 0; p < PLACES; ++p) watch_parts(p, settling(p));   // lfo 16: the choices of an engine or effect that changed dropped
     for (int h = 0; h < HOSTS; ++h) {                          // the wagon under the lamp was emptied and the unit's LFO is on again (a sound loaded, the unit's own list): it carries that LFO
         int p = gui_place(h);
         SlotStore* s = &store[p];

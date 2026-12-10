@@ -9,7 +9,7 @@
 .global op1f_art_sidechain
 .type op1f_art_sidechain, STT_OBJECT
 op1f_art_sidechain:
-    .long 0x31545241, 2, 76550, 10
+    .long 0x31545241, 2, 346866, 11
     .ascii "sidechain"
     .fill 7, 1, 0
 .global op1f_art_sidechain_path
@@ -18,8 +18,8 @@ op1f_art_sidechain_path:
     .fill 48, 1, 0
     .ascii "signalflow.svg"
     .fill 10, 1, 0
-    .long 0, 42454, 0x73a60beb    /* sidechain/pictures/signalflow.svg.make */
+    .long 0, 177612, 0x4d5da6ac    /* sidechain/pictures/signalflow.svg.make */
     .ascii "signalflow4.svg"
     .fill 9, 1, 0
-    .long 42454, 34096, 0x946d42b8    /* sidechain/pictures/signalflow4.svg.make */
+    .long 177612, 169254, 0x22fa72a0    /* sidechain/pictures/signalflow4.svg.make */
 .size op1f_art_sidechain, .-op1f_art_sidechain

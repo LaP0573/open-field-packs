@@ -71,10 +71,14 @@
 //   0x84c62228  the tape's speed, a 16-bit word, semitones x 1024
 //   0x8d50ff34  a function (which, step), which the pack calls with 0 and 0 after it has written the speed's word
 //   0x11902e24  which of the unit's effects is on the master: its type, a 32-bit word
+//   0x84a03c88  the master's effect object, a 32-bit word: 0 while the audio plays no effect. The pack writes 0 into it
+//               before it writes the type word
 //   0x8490e288  the firmware's eleven effects: pairs of words, the name (a text) and the type
-//   0x8f008e28  a function (which, type): the pack calls it with 1 (the master) and the type of one of the unit's own
-//               effects, then writes that type into the type word. The base ends a pack's effect riding the master
-//               when the type word no longer holds the effect it rides
+//   0x8f008e28  a function (which, type), which publishes the master's effect object: the pack calls it with 1 (the
+//               master) and the type of one of the unit's own effects, last, in the unit's own order: the object word
+//               0, that type into the type word, the eight values (the first four held to that type's rows), then this
+//               call. The base ends a pack's effect riding the master when the type word no longer holds the effect it
+//               rides
 //   0x840afe60  the knobs' ranges by type (their layout at KNOB_ROWS below): the first four of the eight values are
 //               held to the range of the effect that is on before they are written
 //   0x8d50424c  whether the master effect is switched on (no argument; 1 or 0); read for the switch kept with the tape
@@ -108,33 +112,55 @@ enum { SPEED_LEAST = -24 * 1024, SPEED_MOST = 12 * 1024 };
 enum { MEMORIES = 2, MEMORY_VALUES = 8, MEMORY_BYTES = 40, SUBSCREEN_MOST = 3, RETYPE_FRAMES = 4 };
 enum { PUT_DONE = 0, PUT_RETYPE = 1, PUT_PICKED = 2, PUT_LEFT = 3 };   // put_master_effect's answers
 
+typedef void (*SpeedStepFn)(int which, int step);
+typedef void (*EqApplyFn)();
+struct EffectName { const char* name; int id; };
+typedef void (*EffectBuildFn)(int which, int type);
+enum { BUILD_MASTER = 1 };
+// The knobs' ranges by type, as the pack reads them: 48 bytes a type, 6 a knob, the least (signed) and the
+// most (unsigned) of the knob's word's upper half. The base reads the first four, its effects' knobs, the same way.
+enum { ROW_BYTES = 48, KNOB_BYTES = 6, KNOBS = 4 };
+typedef unsigned (*MasterOnFn)();
+typedef void (*SetMasterOnFn)(unsigned on);
+typedef void* (*ControllerFn)();
+typedef void (*PickFn)(void* controller, unsigned id);
+enum { PICK_WORD = 0x28 };
+
+#if defined(OP1F_HOST)
+// On the PC (tools/tests/host/save_mod_test.cpp includes this file): the firmware's words and functions are the
+// harness's, declared by it before the include; its type word is an object that sees each write.
+static volatile int* const EQ_WORDS = hx_eq_words;
+static volatile int* const FX_WORDS = hx_fx_words;
+static volatile int* const MASTER_WORDS = hx_master_words;
+static volatile short* const TAPE_SPEED = &hx_tape_speed;
+#define STOCK_SPEED_STEP hx_speed_step
+#define STOCK_EQ_APPLY hx_eq_apply
+static HxTypeWord* const FX_TYPE = &hx_fx_type;
+static volatile u32* const FX_OBJECT = &hx_fx_object;
+static const EffectName* const EFFECT_NAMES = (const EffectName*)hx_effect_names;
+#define STOCK_EFFECT_BUILD hx_effect_build
+static const unsigned char* const KNOB_ROWS = hx_knob_rows;
+#define STOCK_MASTER_ON hx_master_on
+#define STOCK_SET_MASTER_ON hx_set_master_on
+#define STOCK_MIXER_CONTROLLER hx_mixer_controller
+static volatile u8* const MEMORY_BLOCKS = hx_memory_blocks;
+#else
 static volatile int* const EQ_WORDS = (volatile int*)0x849a8998u;
 static volatile int* const FX_WORDS = (volatile int*)0x11903be0u;
 static volatile int* const MASTER_WORDS = (volatile int*)0x11b01e8cu;
 static volatile short* const TAPE_SPEED = (volatile short*)0x84c62228u;
-typedef void (*SpeedStepFn)(int which, int step);
 #define STOCK_SPEED_STEP ((SpeedStepFn)0x8d50ff34u)
-typedef void (*EqApplyFn)();
 #define STOCK_EQ_APPLY ((EqApplyFn)0x8c0bacb4u)
 static volatile int* const FX_TYPE = (volatile int*)0x11902e24u;
-struct EffectName { const char* name; int id; };
+static volatile u32* const FX_OBJECT = (volatile u32*)0x84a03c88u;   // the master's effect object: 0 = the audio plays none
 static const EffectName* const EFFECT_NAMES = (const EffectName*)0x8490e288u;
-typedef void (*EffectBuildFn)(int which, int type);
 #define STOCK_EFFECT_BUILD ((EffectBuildFn)0x8f008e28u)
-enum { BUILD_MASTER = 1 };
-// The knobs' ranges by type, as the pack reads them: 48 bytes a type, 6 a knob, the least (signed) and the
-// most (unsigned) of the knob's word's upper half. The base reads the first four, its effects' knobs, the same way.
 static const unsigned char* const KNOB_ROWS = (const unsigned char*)0x840afe60u;
-enum { ROW_BYTES = 48, KNOB_BYTES = 6, KNOBS = 4 };
-typedef unsigned (*MasterOnFn)();
 #define STOCK_MASTER_ON ((MasterOnFn)0x8d50424cu)
-typedef void (*SetMasterOnFn)(unsigned on);
 #define STOCK_SET_MASTER_ON ((SetMasterOnFn)0x8d5042c0u)
-typedef void* (*ControllerFn)();
 #define STOCK_MIXER_CONTROLLER ((ControllerFn)0x8c0ba620u)
-typedef void (*PickFn)(void* controller, unsigned id);
-enum { PICK_WORD = 0x28 };
 static volatile u8* const MEMORY_BLOCKS = (volatile u8*)0x849a8a10u;
+#endif
 
 static const char LOG_FILE[] = "op1f/save_mod.cpp";       // the log shows "save_mod"
 static const char KEPT[] = "save_mod";
@@ -167,6 +193,7 @@ static struct {
     u32 lines;
     u32 said_saved;                                       // the line of a tape written said (once a start)
     u32 retype;                                           // frames left for the base to end a ride, `pending` to write after
+    int retype_type;                                      // the type that was on when that ride's end began
     u32 reride;                                           // 1: the effect `reride_id` was picked, its eight values of
     unsigned reride_id;                                   // `pending` to put again at the next frame
     Kept last;                                            // what was last read from or set into the tape
@@ -319,11 +346,26 @@ static int put_word(volatile int* w, int v) {
     return 1;
 }
 
-// One of the unit's own effects put on the master: the call with its type, then the type word set. The effect's eight
-// values are written after it.
-static void put_effect(int type) {
-    STOCK_EFFECT_BUILD(BUILD_MASTER, type);
+// One of the unit's own effects put on the master in the order of the unit's own load: the object word 0 (the audio
+// plays no effect meanwhile), the type word, the eight values (the four knobs' held to that type's rows), and only then
+// the build, which publishes the object. The audio runs between any two of these lines: an effect never plays on the
+// values of another (the unit's delay stops it on a first value outside its own row: "bad DssdSize").
+static int held_to_row(int type, int knob, int v);
+static void put_effect(int type, const int* fx) {
+    *FX_OBJECT = 0;
     *FX_TYPE = type;
+    for (int i = 0; i < FX_COUNT; ++i) put_word(&FX_WORDS[i], i < (int)KNOBS ? held_to_row(type, i, fx[i]) : fx[i]);
+    STOCK_EFFECT_BUILD(BUILD_MASTER, type);
+}
+
+// Another type than `type` put on for the frames in which the base ends a ride of `type`: the master switched off
+// first, and the values that are there held to that other type's rows, so that it would play in range even switched on.
+static void put_other(int type) {
+    if (STOCK_MASTER_ON()) STOCK_SET_MASTER_ON(0u);
+    int fx[FX_COUNT];
+    for (int i = 0; i < FX_COUNT; ++i) fx[i] = upper(FX_WORDS[i]);
+    s.retype_type = type;
+    put_effect(type == 0 ? 1 : 0, fx);
 }
 
 // A pack's effect put on the master through the controller's word at PICK_WORD, where the base stands, with the
@@ -380,15 +422,15 @@ static int put_master_effect(const Kept* k) {
     }
     if (riding) {                                         // a pack's effect rides the master, and the tape keeps none
         if (k->effect >= 0 && k->effect != *FX_TYPE) {
-            put_effect(k->effect);                        // another type: the base ends the ride
+            put_effect(k->effect, &k->v[EQ_COUNT]);       // another type: the base ends the ride
             return PUT_DONE;
         }
         int type = k->effect >= 0 ? k->effect : *FX_TYPE;
         if (type < 0 || type >= (int)EFFECTS) return PUT_DONE;
-        put_effect(type == 0 ? 1 : 0);                    // the same type: another one for a frame, so that the base ends it
+        put_other(type);                                  // the same type: another one for a frame, so that the base ends it
         return PUT_RETYPE;
     }
-    if (k->effect >= 0 && k->effect != *FX_TYPE) put_effect(k->effect);
+    if (k->effect >= 0 && k->effect != *FX_TYPE) put_effect(k->effect, &k->v[EQ_COUNT]);
     return PUT_DONE;
 }
 
@@ -447,9 +489,28 @@ static void reride_frame() {
 static void retype_frame() {
     if (op1f_rack_at(&op1f_card_tape_recall, (unsigned)OP1F_PLACE_MASTER) && --s.retype) return;
     s.retype = 0;
-    int type = s.pending.effect;
-    if (type >= 0 && type != *FX_TYPE) put_effect(type);
+    int type = s.pending.effect >= 0 ? s.pending.effect : s.retype_type;   // none kept: the type that was on
+    if (type >= 0 && type < (int)EFFECTS && type != *FX_TYPE) put_effect(type, &s.pending.v[EQ_COUNT]);
     write_rest(&s.pending, 1);
+}
+
+// What plays once a ride's end under way is done (retype_frame): what it writes (`pending`: the values, the switch, the
+// memories), the type it puts back, the effect's first four values held to that type's rows, and no pack's effect.
+static void as_ended(Kept* now) {
+    copy(now, &s.pending);
+    int type = s.pending.effect >= 0 ? s.pending.effect : s.retype_type;
+    if (type >= 0 && type < (int)EFFECTS) {
+        now->effect = type;
+        for (int i = 0; i < (int)KNOBS; ++i) now->v[EQ_COUNT + i] = held_to_row(type, i, s.pending.v[EQ_COUNT + i]);
+    }
+    copy_name(now->rack, "");
+}
+
+// The master effect as as_ended says a ride's end leaves it, put on at once: its type, its values and its switch.
+static void end_now(const Kept* now) {
+    if (now->effect >= 0 && now->effect != *FX_TYPE) put_effect(now->effect, &now->v[EQ_COUNT]);
+    else write_effect_values(now);
+    if ((STOCK_MASTER_ON() ? 1 : 0) != now->active) STOCK_SET_MASTER_ON((unsigned)now->active);
 }
 
 // ---------------------------------------------------------------- the member's text
@@ -713,10 +774,14 @@ static void text_kept(const Kept* k) {
 
 // A tape load told: its value read and put on. A tape with none keeps what plays; a value it cannot read leaves that
 // tape alone until the next load; a key the base keeps for another pack leaves this part idle until the next start. A
-// ride still to end for the tape before (`retype`) is ended and its values written unless this tape's values replace
-// them. A pack's effect picked for the tape gets the tape's values again a frame later (`reride`); a new load ends
+// ride's end still under way for the tape before (`retype`) goes on to its end for a tape with no value or one that
+// cannot be read; for a tape of values, what plays is what that end leaves (as_ended), and the tape is put on over it:
+// while the base has not ended the ride yet, a tape keeping no pack's effect lets the end go on with its own values,
+// and one keeping that ride's effect puts the ride's type back before the base ends it, so that the ride stays. A
+// pack's effect picked for the tape gets the tape's values again a frame later (`reride`); a new load ends
 // that wait, and the tape keeps nothing meanwhile. A pack's effect that cannot be put on leaves the master effect, its
-// values and its switch as they are, and the tape's value unset until a value changes.
+// values and its switch as they are (or as a ride's end under way leaves them), and the tape's value unset until a
+// value changes.
 static void tape_loaded() {
     int got = op1f_value_get(&op1f_card_tape_recall, OP1F_KEEP_TAPE, 0, KEPT, s.text, sizeof s.text);
     if (got == OP1F_NOT_NOW) return;                      // asked again at the next frame, nothing said
@@ -740,9 +805,11 @@ static void tape_loaded() {
         return;
     }
     s.tape = 1;
-    s.retype = 0;                                         // a ride still to end for the tape before: this tape's values instead
+    u32 ending = s.retype;                                // a ride's end under way for the tape before: what plays is what
+    s.retype = 0;                                         // it leaves, and this tape is put on over that
     Kept now;
     read_unit(&now);
+    if (ending) as_ended(&now);
     if (!(have & HAVE_ACTIVE)) {                         // forms 1 and 2: what they do not hold stays as it is
         k.active = now.active;                            // the switch
         copy_name(k.rack, now.rack);                      // a pack's effect riding the master
@@ -753,8 +820,30 @@ static void tape_loaded() {
         copy_name(k.rack, now.rack);
         for (int i = 0; i < FX_COUNT; ++i) k.v[EQ_COUNT + i] = now.v[EQ_COUNT + i];
     }
-    if (write_unit(&k)) copy(&s.last, &k);
-    else read_unit(&s.last);                              // the effect left as it is: the tape's value set again only by a change
+    unsigned riding = ending ? op1f_rack_at(&op1f_card_tape_recall, (unsigned)OP1F_PLACE_MASTER) : 0;
+    if (riding && !k.rack[0]) {                           // the base has not ended that ride yet, and this tape keeps no
+        copy(&s.pending, &k);                             // pack's effect: the end goes on, this tape's values written after
+        s.retype = (u32)RETYPE_FRAMES;
+        copy(&s.last, &k);
+    } else {
+        if (riding && rack_id(k.rack) == riding) put_effect(s.retype_type, &k.v[EQ_COUNT]);   // that ride's own effect:
+                                                          // its type back before the base ends the ride, which stays
+        if (write_unit(&k)) copy(&s.last, &k);
+        else if (riding) {                                // the tape's pack effect not put on while the base has not ended
+            Kept p;                                       // that ride yet: the end goes on, with this tape's other values,
+            copy(&p, &k);                                 // and the master as that end leaves it (putting the ride's type
+            p.effect = now.effect;                        // back now would keep the ride); the tape's value set again only
+            copy_name(p.rack, "");                        // by a change
+            for (int i = 0; i < FX_COUNT; ++i) p.v[EQ_COUNT + i] = now.v[EQ_COUNT + i];
+            p.active = now.active;
+            copy(&s.pending, &p);
+            s.retype = (u32)RETYPE_FRAMES;
+            copy(&s.last, &p);
+        } else {                                          // the effect left as it is: the tape's value set again only by a change
+            if (ending) end_now(&now);                    // as that end leaves it
+            read_unit(&s.last);
+        }
+    }
     s.held = 1;
     say(3, 2, "save_mod: the tape's values taken, tape speed %d", k.speed);
 }

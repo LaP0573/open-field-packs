@@ -1,6 +1,30 @@
 {
   "changes": [
     {
+      "version": 17,
+      "date": "2026-12-09",
+      "items": [
+        "A new setting, LIGHT VISUALS, off at first (shift + COM, T1, PACKS, MAESTRO, the row under GREY CONFIRM, red knob): the chords as tiles coloured by their kind, in place of the animated scene, a simpler look a contributor made. It takes a small part of the processor time the scene does, and switches without a restart.",
+        "The settings under PACKS, MAESTRO now read GREY CONFIRM, LIGHT VISUALS, MELODY, CHORDS, BASS. Your earlier picks keep their values."
+      ]
+    },
+    {
+      "version": 16,
+      "date": "2026-12-09",
+      "items": [
+        "A melody on its own sound no longer drops out under heavy chords and bass: the oldest fading notes end a moment early to make room. Held notes are never cut.",
+        "This needs open-field 0.45 or later. On older versions maestro plays as before."
+      ]
+    },
+    {
+      "version": 15,
+      "date": "2026-12-08",
+      "items": [
+        "The page comes up much faster the first time you open it after a start, where it took about two seconds.",
+        "The quick first opening needs open-field 0.43 or later."
+      ]
+    },
+    {
       "version": 13,
       "date": "2026-12-07",
       "items": [
