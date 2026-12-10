@@ -105,6 +105,20 @@
    "sum": "0x93114942",
    "group": "lfo",
    "name": "Where the drum begins a hit on a voice: the second of the two calls that set the voice back to its start."
+  },
+  {
+   "address": "0x8d50b874",
+   "length": 8,
+   "sum": "0x7ad6f0a0",
+   "group": "lfo",
+   "name": "The entry of the ELEMENT LFO's source, the function that gives that LFO its values."
+  },
+  {
+   "address": "0x8d50ded6",
+   "length": 8,
+   "sum": "0x1fbc0a6b",
+   "group": "lfo",
+   "name": "The entry of the VELOCITY LFO's method that is handed a note's level."
   }
  ],
  "image": [],
@@ -191,6 +205,23 @@
      "form": "call",
      "target": "op1f_lfo4_reset_drum",
      "does": "A call to ours, which makes the firmware's call and then starts our LFOs anew for the same voice."
+    },
+    {
+     "address": "0x8d50b874",
+     "form": "jump",
+     "target": "op1f_lfo4_element_stub",
+     "room": "op1f_lfo4_element_room",
+     "copies": 8,
+     "does": "A jump to our stub, which lets the firmware's function run (through a trampoline). Only while the light UFO page shows an ELEMENT LFO does it then keep the first value the function left, for the page to draw."
+    },
+    {
+     "address": "0x8d50ded6",
+     "form": "jump",
+     "target": "op1f_lfo4_velocity_stub",
+     "room": "op1f_lfo4_velocity_room",
+     "copies": 10,
+     "sum": "0x749bc7ee",
+     "does": "A jump to our stub, which lets the firmware's method run (through a trampoline). Only while the light UFO page shows a VELOCITY LFO does it first keep the note's level, for the page to draw."
     }
    ]
   }

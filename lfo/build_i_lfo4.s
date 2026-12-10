@@ -92,3 +92,144 @@ op1f_lfo4_eng_stub:
     P0.L = 0x2dd0;
     RTS;
 .size op1f_lfo4_eng_stub, .-op1f_lfo4_eng_stub
+
+/* lfo 17: the light UFO page's live ELEMENT and VELOCITY (entries of
+ * build_r15_lfo_table.s). At the head of the ELEMENT LFO's source and at the head of the VELOCITY LFO's level method
+ * the base writes a JUMP.a to the stubs below, and copies the instructions under each hook into the stub's room with a
+ * jump back behind them (8 bytes at the source's head, 10 at the method's): from its room stock's function runs whole.
+ * No instruction of stock's stands in this file.
+ *
+ * Each stub first reads its word of op1f_lfo4_watch (build_i_lfo4.cpp: 0 ELEMENT, 1 VELOCITY), which the display
+ * thread sets only while the light page shows such an LFO: 0, and it jumps to the room at once, one load and a compare
+ * more than stock's call. P1 and CC are free at both heads (each function sets them before it reads them).
+ *
+ *   ELEMENT: the stub calls the room as a function with the three arguments as they came, then hands those
+ *   arguments to op1f_lfo4_element_capture, which notes the first value the call left in the source's buffer.
+ *   VELOCITY: the stub hands the object (R0) and the note's level (R2) to op1f_lfo4_velocity_capture, then jumps to
+ *   the room: the method runs with the caller's registers and stack and answers the caller itself.
+ *
+ * Around each capture the stub keeps every register a compiled function may change (R0-R7, P0-P5, ASTAT, the
+ * accumulators, the loop registers, I0-I3 and M0-M3): the caller sees what stock's function leaves, as without lfo 17.
+ * The capture gets the caller's twelve bytes of argument space.
+ */
+
+/* The registers a capture may change, kept: 33 words, 132 bytes. */
+.macro lfo17_keep
+    [--SP] = (R7:0, P5:0);
+    [--SP] = ASTAT;
+    [--SP] = A0.x;
+    [--SP] = A0.w;
+    [--SP] = A1.x;
+    [--SP] = A1.w;
+    [--SP] = LC0;
+    [--SP] = LT0;
+    [--SP] = LB0;
+    [--SP] = LC1;
+    [--SP] = LT1;
+    [--SP] = LB1;
+    [--SP] = I0;
+    [--SP] = I1;
+    [--SP] = I2;
+    [--SP] = I3;
+    [--SP] = M0;
+    [--SP] = M1;
+    [--SP] = M2;
+    [--SP] = M3;
+.endm
+
+.macro lfo17_give_back
+    M3 = [SP++];
+    M2 = [SP++];
+    M1 = [SP++];
+    M0 = [SP++];
+    I3 = [SP++];
+    I2 = [SP++];
+    I1 = [SP++];
+    I0 = [SP++];
+    LB1 = [SP++];
+    LT1 = [SP++];
+    LC1 = [SP++];
+    LB0 = [SP++];
+    LT0 = [SP++];
+    LC0 = [SP++];
+    A1.w = [SP++];
+    A1.x = [SP++];
+    A0.w = [SP++];
+    A0.x = [SP++];
+    ASTAT = [SP++];
+    (R7:0, P5:0) = [SP++];
+.endm
+
+.text
+.align 2
+
+.global op1f_lfo4_element_stub
+.type op1f_lfo4_element_stub, STT_FUNC
+op1f_lfo4_element_stub:
+    P1.H = op1f_lfo4_watch;
+    P1.L = op1f_lfo4_watch;
+    P1 = [P1];                          /* ELEMENT's word */
+    CC = P1 == 0;
+    IF !CC JUMP .Lelement_watched;
+    P1.H = op1f_lfo4_element_room;      /* stock's way alone */
+    P1.L = op1f_lfo4_element_room;
+    JUMP (P1);
+.Lelement_watched:
+    [--SP] = RETS;
+    [--SP] = R0;                        /* the three arguments, for the capture */
+    [--SP] = R1;
+    [--SP] = R2;
+    SP += -12;
+    P1.H = op1f_lfo4_element_room;
+    P1.L = op1f_lfo4_element_room;
+    CALL (P1);                          /* stock's function, whole, from its room */
+    SP += 12;
+    lfo17_keep
+    R2 = [SP + 132];                    /* the arguments as they came */
+    R1 = [SP + 136];
+    R0 = [SP + 140];
+    SP += -12;
+    CALL op1f_lfo4_element_capture;     /* void (int mode, int cls, u32* state) */
+    SP += 12;
+    lfo17_give_back
+    SP += 12;                           /* the three arguments */
+    RETS = [SP++];
+    RTS;
+.size op1f_lfo4_element_stub, .-op1f_lfo4_element_stub
+
+.global op1f_lfo4_velocity_stub
+.type op1f_lfo4_velocity_stub, STT_FUNC
+op1f_lfo4_velocity_stub:
+    P1.H = op1f_lfo4_watch;
+    P1.L = op1f_lfo4_watch;
+    P1 = [P1 + 4];                      /* VELOCITY's word */
+    CC = P1 == 0;
+    IF CC JUMP .Lvelocity_stock;
+    [--SP] = RETS;
+    lfo17_keep
+    R1 = R2;                            /* the note's level; R0 the object */
+    SP += -12;
+    CALL op1f_lfo4_velocity_capture;    /* void (void* object, int level) */
+    SP += 12;
+    lfo17_give_back
+    RETS = [SP++];
+.Lvelocity_stock:
+    P1.H = op1f_lfo4_velocity_room;     /* stock's method, whole, from its room */
+    P1.L = op1f_lfo4_velocity_room;
+    JUMP (P1);
+.size op1f_lfo4_velocity_stub, .-op1f_lfo4_velocity_stub
+
+/* The rooms: zeroed data, which the base clears when it loads the pack and fills when it applies the table: the bytes
+ * its trampoline copies (8, 10) and the eight of the jump back. */
+.section .bss
+.balign 4
+.global op1f_lfo4_element_room
+.type op1f_lfo4_element_room, STT_OBJECT
+op1f_lfo4_element_room:
+    .space 16
+.size op1f_lfo4_element_room, .-op1f_lfo4_element_room
+.global op1f_lfo4_velocity_room
+.type op1f_lfo4_velocity_room, STT_OBJECT
+op1f_lfo4_velocity_room:
+    .space 20
+.size op1f_lfo4_velocity_room, .-op1f_lfo4_velocity_room

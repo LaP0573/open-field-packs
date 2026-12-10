@@ -1270,14 +1270,41 @@ static u32 presets_shows, presets_closes, presets_refused, presets_said[3], pres
 // wanted. The destination labels decode the stored words by the contributor's measured codes (RANDOM: SYN 1024, ENV
 // 2986, FX 4261, VOL 6583; ELEMENT and VELOCITY bands; the ENV numbering and the ELEMENT bins provisional): values,
 // not addresses; a wrong band only mislabels. A base without op1f_option, or an answer but 1, is off.
+// lfo 17: the contributor's newer page (their lfo 111) for three kinds and two labels. VALUE and TREMOLO: the stroke's
+// width by the rate (thick slow, thin fast), the scroll by the milliseconds at their nominal rates (.25 to 16 Hz, no
+// faster), the depth by the knob's own range and centred in the 92 px lane; VALUE in step with its LFO's phase where
+// that can be read, TREMOLO at its LFO's own step once read; RANDOM a stepped history of held values at its rate, from
+// the display's own random numbers (no sound's). NONE in grey over a slot that is off, CC 1-4 over a MIDI LFO (was
+// MULTI). lfo 17, part 2: ELEMENT as a trace of its source's values (a value each 64 ms over 2,048 ms, the display's
+// gain by the source: 1x, 16x, 16x, 24x), VELOCITY as bars as wide as each note's level (held to the next note, 2,048
+// ms), MIDI as four bands, the four CC values (16 rows of 128 ms and the newest row growing; a value over 127 keeps the
+// last), on synth sounds; their values noted by build_i_lfo4.cpp's captures only while this page shows such an LFO
+// (op1f_lfo17_watch). The readers of the LFO unit's words are build_i_lfo4.cpp's (op1f_lfo17_*, the display thread's,
+// read only); nothing here logs. Their log lines are left out.
 enum { LIGHT_OPTION = 0 };
 #ifdef OP1F_HOST
 static int light_wanted() { return 0; }             // the PC's harnesses: a base without op1f_option
 static void op1f_lfo15_read_block(int place, int knob, int* out) { (void)place; (void)knob; for (int i = 0; i < 8; ++i) out[i] = 0; }
+static int op1f_lfo17_range(int kind, int i, int* lo, int* hi) { (void)kind; (void)i; *lo = 0; *hi = 0; return 0; }
+static u32 op1f_lfo17_ms() { return 0; }
+static int op1f_lfo17_phase(int place, int knob, u32* out) { (void)place; (void)knob; (void)out; return 0; }
+static int op1f_lfo17_tremolo_clock(int place, int knob, u32 nominal, int calibrate, u32* out) { (void)place; (void)knob; (void)nominal; (void)calibrate; *out = 0; return 0; }
+static void op1f_lfo17_watch(int element, int velocity) { (void)element; (void)velocity; }
+static int op1f_lfo17_element_read(int place, int knob, int* out, u32* seq_out) { (void)place; (void)knob; *out = 0; *seq_out = 0; return -1; }
+static int op1f_lfo17_velocity_read(int place, int knob, int* out, u32* note_out) { (void)place; (void)knob; *out = 0; *note_out = 0; return -1; }
+static void op1f_lfo17_midi(u32* out) { for (int c = 0; c < 4; ++c) out[c] = 0; }
 #else
 typedef int (*OptionAsk)(const Op1fCard* card, unsigned option);
 extern "C" int __attribute__((weak)) op1f_option(const Op1fCard* card, unsigned option) OP1F_NAMED("op1f_option");
 extern "C" void op1f_lfo15_read_block(int place, int knob, int* out) OP1F_NAMED("op1f_lfo15_read_block");   // build_i_lfo4.cpp
+extern "C" int op1f_lfo17_range(int kind, int i, int* lo, int* hi) OP1F_NAMED("op1f_lfo17_range");          // build_i_lfo4.cpp, lfo 17
+extern "C" u32 op1f_lfo17_ms() OP1F_NAMED("op1f_lfo17_ms");
+extern "C" int op1f_lfo17_phase(int place, int knob, u32* out) OP1F_NAMED("op1f_lfo17_phase");
+extern "C" int op1f_lfo17_tremolo_clock(int place, int knob, u32 nominal, int calibrate, u32* out) OP1F_NAMED("op1f_lfo17_tremolo_clock");
+extern "C" void op1f_lfo17_watch(int element, int velocity) OP1F_NAMED("op1f_lfo17_watch");   // lfo 17, part 2
+extern "C" int op1f_lfo17_element_read(int place, int knob, int* out, u32* seq_out) OP1F_NAMED("op1f_lfo17_element_read");
+extern "C" int op1f_lfo17_velocity_read(int place, int knob, int* out, u32* note_out) OP1F_NAMED("op1f_lfo17_velocity_read");
+extern "C" void op1f_lfo17_midi(u32* out) OP1F_NAMED("op1f_lfo17_midi");
 static int light_wanted() {
     OptionAsk ask = &op1f_option;                   // an optional name, through a pointer the compiler cannot see through (as maestro)
     asm volatile("" : "+d"(ask));
@@ -1285,7 +1312,8 @@ static int light_wanted() {
 }
 #endif
 
-enum { WAVE_SEGMENTS = 32, WAVE_TOP = 50, WAVE_HEIGHT = 132, ROUTE_TOP_Y = 22, TYPE_BOTTOM_Y = 202, TYPE_BOTTOM_SCALE = 1408, ROUTE_TOP_SCALE = 1800, ROUTE_LABELS = 21 };
+enum { WAVE_SEGMENTS = 32, WAVE_TOP = 50, WAVE_HEIGHT = 132, ROUTE_TOP_Y = 22, TYPE_BOTTOM_Y = 202, TYPE_BOTTOM_SCALE = 1408, ROUTE_TOP_SCALE = 1800, ROUTE_LABELS = 22 };
+enum { ROUTE_CC = 20, ROUTE_NONE = 21 };            // lfo 17: rt?k CC 1-4 (was MULTI), rt?l NONE in grey
 static u32 light_object[16];                        // a holder as screen_object: the second word the light document
 static int light_built, light_failed, look;         // look: the document the stand-in holds, 0 lfo 14's, 1 the light one
 static u8* wave_node[WAGONS][WAVE_SEGMENTS];
@@ -1293,6 +1321,8 @@ static u32 wave_phase[WAGONS];
 static u8* type_group[WAGONS][LFO_KINDS];
 static u8* route_group[WAGONS][ROUTE_LABELS];
 static u32 light_frames;
+static void midi109_find(void* screen);
+static void midi109_hide(int k);
 
 static void light_find(void* s) {
     for (int k = 0; k < WAGONS; ++k) {
@@ -1313,6 +1343,7 @@ static void light_find(void* s) {
             route_group[k][r] = find(s, id);
         }
     }
+    midi109_find(s);
 }
 
 static void light_hide() {
@@ -1320,6 +1351,7 @@ static void light_hide() {
         for (int i = 0; i < WAVE_SEGMENTS; ++i) show(wave_node[k][i], 0);
         for (int r = 0; r < LFO_KINDS; ++r) show(type_group[k][r], 0);
         for (int r = 0; r < ROUTE_LABELS; ++r) show(route_group[k][r], 0);
+        midi109_hide(k);
     }
 }
 
@@ -1341,31 +1373,539 @@ static void build_light() {
 
 static int wave_clamp(int n) { return n < 0 ? 0 : (n > 32767 ? 32767 : n); }
 
-// A wave: 32 sheared strips from y 50 to 182 about x; lower stored speed scrolls faster (the contributor's v35 to v61
-// tuning). Integers only, no division.
-static void wave_draw(int k, i32 x, int speed, int amount) {
+// ---- lfo 17: VALUE, TREMOLO and RANDOM as the contributor's lfo 111 draws them (their v79 to v110), integers only,
+// no division. Rates are Q8 Hz; a stored rate below `split` is one of eight tempo steps, above it free.
+
+static u32 free_value_previous[WAGONS], free_value_display[WAGONS];   // VALUE in step: the last phase read, the one shown
+static u8 free_value_valid[WAGONS];
+static u32 value_rate[WAGONS], value_elapsed[WAGONS], value_predicted[WAGONS];   // Q20 turns a ms; a repeated read bridged
+
+static int wave_amount_abs(int n) {
+    if (n <= -32767 || n >= 32767) return 32767;
+    return n < 0 ? -n : n;
+}
+
+static int wave_rate_split(int kind) { return kind == KIND_VALUE ? 8192 : 16384; }   // the contributor's measure
+
+// part / whole in Q14, held to 0..16384, by fourteen fixed steps.
+static int wave_fraction(int part, int whole) {
+    if (part <= 0 || whole <= 0) return 0;
+    if (part >= whole) return 16384;
+    u32 r = (u32)part, d = (u32)whole, q = 0;
+    for (int i = 0; i < 14; ++i) {
+        r <<= 1; q <<= 1;
+        if (r >= d) { r -= d; q |= 1u; }
+    }
+    return (int)q;
+}
+
+// How far a free rate is from the slowest, Q14, over the rate knob's range.
+static int wave_free_fastness(int speed, int split, int max_rate) {
+    return wave_fraction(speed - split, max_rate - split);
+}
+
+// The stroke's width (Q10 px): widest at the slowest, 1600 at the fastest, linear through the eight tempo steps' centres
+// and then through the free range; the two meet at the same width.
+static i32 wave_rate_width(int speed, int split, int free_fastness, int max_width) {
+    const int min_width = 1600;
+    int bin = split >> 3;
+    int slow = speed < split ? wave_fraction(speed - (bin >> 1), split - bin) : 16384 - free_fastness;
+    return min_width + (((max_width - min_width) * slow) >> 14);
+}
+
+// The amount as a share of its knob's own range (Q15; a negative value of its lower end), the plain Q15 value where the
+// range is not there.
+static int wave110_normalized_amount(int value, int lo, int hi) {
+    int magnitude = wave_amount_abs(value);
+    if (lo >= hi || lo > 0 || hi < 0) return magnitude;
+    int limit = value < 0 ? -lo : hi;
+    if (limit <= 0 || limit >= 32767) return magnitude;
+    return wave_clamp(wave_fraction(magnitude, limit) << 1);
+}
+static int wave110_amount(int kind, int parameter, int value) {
+    int lo, hi;
+    op1f_lfo17_range(kind, parameter, &lo, &hi);
+    return wave110_normalized_amount(value, lo, hi);
+}
+
+// The rate knob's top: the descriptor's highest value (VALUE and TREMOLO: above `split`, else 2 x split - 1; RANDOM: above
+// 0, else 32767), as their lfo79_rate_max and lfo82_random_rate_max.
+static int light_rate_max(int kind) {
+    int lo, hi;
+    int known = op1f_lfo17_range(kind, 0, &lo, &hi) && lo <= 0;
+    if (kind == KIND_RANDOM) return known && hi > 0 ? hi : 32767;
+    if (kind != KIND_VALUE && kind != KIND_TREMOLO) return 32767;
+    int split = wave_rate_split(kind);
+    return known && hi > split ? hi : 2 * split - 1;
+}
+
+// The wave's half-width (Q10 px) in the 92 px lane, less the stroke's own half (the strip is +/-1.3 units wide).
+static i32 wave110_amp(i32 width, int amount) {
+    i32 half_stroke = (width * 1332 + 1023) >> 10;
+    i32 limit = 46 * Q - half_stroke;
+    if (limit <= 0) return 0;
+    amount = wave_clamp(amount);
+    return amount == 32767 ? limit : (limit * amount) >> 15;
+}
+
+// The nominal rate shown (Q8 Hz): .25, .5, 1, 2, 4, 8, 12, 16 Hz for the tempo steps, the free range between them.
+static u32 wave_visual_rate(int speed, int split, int free_fastness) {
+    static const u32 hz[8] = { 64u, 128u, 256u, 512u, 1024u, 2048u, 3072u, 4096u };
+    if (speed < split) return hz[7 - (speed >> (split == 8192 ? 10 : 11))];
+    u32 pos = (u32)free_fastness * 7u;
+    u32 i = pos >> 14;
+    if (i >= 7u) return hz[7];
+    return hz[i] + (((hz[i + 1] - hz[i]) * (pos & 16383u)) >> 14);
+}
+
+// n / d for n of 20 bits, by twenty fixed steps.
+static u32 wave_div20(u32 n, u32 d) {
+    u32 q = 0, r = 0;
+    if (!d) return 0;
+    for (int i = 19; i >= 0; --i) {
+        r = (r << 1) | ((n >> i) & 1u);
+        if (r >= d) { r -= d; q |= 1u << i; }
+    }
+    return q;
+}
+
+// VALUE's shown phase from the phase read: a fresh read moves it on by what the LFO moved (at most 16 Hz); a read that
+// repeats (the page faster than the LFO's word) is bridged at the last measured speed for up to 100 ms, and the next
+// fresh read pays back only what was not yet shown.
+static u32 wave_value_phase(int k, u32 phase, u32 dt, u32 nominal) {
+    const u32 rate_cap = 16777u;                                                   // 16 Hz in Q20 turns a ms
+    if (!free_value_valid[k]) {
+        free_value_previous[k] = free_value_display[k] = phase;
+        value_rate[k] = nominal;
+        value_elapsed[k] = value_predicted[k] = 0;
+        free_value_valid[k] = 1;
+        return phase;
+    }
+    u32 delta = phase - free_value_previous[k];
+    if (!dt) return free_value_display[k];                                         // two frames in one ms
+    u32 elapsed = value_elapsed[k] + dt;
+    u32 advance;
+    if (!delta) {
+        u32 rate = value_rate[k] ? value_rate[k] : nominal;
+        if (rate > rate_cap) rate = rate_cap;
+        advance = rate * dt;
+        if (elapsed <= 100u) {
+            value_elapsed[k] = elapsed;
+            value_predicted[k] += advance;
+        } else {                                                                   // too long to unwrap: wait for a change
+            value_elapsed[k] = 101u;
+            value_predicted[k] = 0;
+        }
+    } else {
+        u32 measured = elapsed <= 100u ? wave_div20(delta >> 12, elapsed) : value_rate[k];
+        if (measured) value_rate[k] = measured > rate_cap ? rate_cap : measured;
+        u32 expected = (value_rate[k] ? value_rate[k] : nominal) * dt;
+        if (expected > rate_cap * dt) expected = rate_cap * dt;
+        if (!value_elapsed[k]) {
+            advance = delta >> 12;
+            if (advance > rate_cap * dt) advance = rate_cap * dt;
+        } else if (elapsed <= 100u) {
+            u32 total = delta >> 12;
+            if (total > rate_cap * elapsed) total = rate_cap * elapsed;
+            i32 correction = (i32)total - (i32)value_predicted[k];
+            u32 lo = expected >> 1, hi = expected + (expected >> 1);
+            advance = correction < (i32)lo ? lo : ((u32)correction > hi ? hi : (u32)correction);
+            if (advance > rate_cap * dt) advance = rate_cap * dt;
+        } else advance = expected;
+        free_value_previous[k] = phase;
+        value_elapsed[k] = value_predicted[k] = 0;
+    }
+    free_value_display[k] += advance << 12;
+    return free_value_display[k];
+}
+
+// A wave for VALUE and TREMOLO: 32 sheared strips from y 50 to 182 about x, the stroke's width by the rate, the scroll
+// by the phase read (`native_phase`: a full turn 2^32) or else by `dt` ms at the nominal rate; the waves' density as
+// lfo 15's, a free rate mirrored onto the tempo steps'.
+static void wave110_draw(int k, i32 x, int speed, int amount, int kind, int native_phase, u32 phase, int max_rate, u32 dt) {
     speed = wave_clamp(speed); amount = wave_clamp(amount);
+    int split = wave_rate_split(kind), free_fastness = 0;
+    int shape_speed = speed;
+    if (speed >= split) {
+        free_fastness = wave_free_fastness(speed, split, max_rate);
+        shape_speed = split - 1 - ((free_fastness * (split - 1)) >> 14);
+    }
     int travel;
-    if (speed < 4096) travel = 4096 - ((speed * 3072) >> 12);
-    else if (speed < 16384) travel = 1024 - (((speed - 4096) * 3641) >> 16);
-    else travel = 320 - (((speed - 16384) * 256) >> 14);
+    if (shape_speed < 4096) travel = 4096 - ((shape_speed * 3072) >> 12);
+    else if (shape_speed < 16384) travel = 1024 - (((shape_speed - 4096) * 3641) >> 16);
+    else travel = 320 - (((shape_speed - 16384) * 256) >> 14);
     int span = 300 + ((travel * 724) >> 12);
-    int amp = 46 * amount;                                                         // Q10 pixels after the sine below
-    u32 step = ((u32)span * (u32)travel * 497u) >> 16;                             // 1/132 as 497/65536
-    step += (((step * (u32)travel) >> 12) * 307u) >> 10;
-    wave_phase[k] = step_wrap(wave_phase[k], step, 360u * Q);
+    i32 width = wave_rate_width(speed, split, free_fastness, 19500);
+    u32 hz = wave_visual_rate(speed, split, free_fastness);
+    i32 amp = wave110_amp(width, amount);
+    if (native_phase && kind == KIND_VALUE) {
+        u32 nominal = (hz * 4194u) >> 10;                                          // Q8 Hz as Q20 turns a ms (x 4.096)
+        u32 display = wave_value_phase(k, phase, dt, nominal);
+        wave_phase[k] = ((display >> 16) * 45u) >> 3;                              // a turn as 360 Q10 degrees
+    } else {
+        free_value_valid[k] = 0;
+        if (native_phase) wave_phase[k] = ((phase >> 16) * 45u) >> 3;
+        else wave_phase[k] = step_wrap(wave_phase[k], (hz * dt * 1475u) >> 10, 360u * Q);   // Q8 Hz x ms as Q10 degrees (x 1.44)
+    }
     int base = phase_deg(wave_phase[k]);
-    i32 xx = x + ((amp * sin_q(-base)) >> 15);
+    i32 xx = x + ((amp * sin_q(-base)) >> 10);
     i32 yy = WAVE_TOP * Q;
     for (int i = 0; i < WAVE_SEGMENTS; ++i) {
         int deg = (((i + 1) * span) >> 5) - base;
-        i32 nx = x + ((amp * sin_q(deg)) >> 15);
+        i32 nx = x + ((amp * sin_q(deg)) >> 10);
         i32 ny = WAVE_TOP * Q + ((((i + 1) * WAVE_HEIGHT) << 10) >> 5);
-        u32 m[MATRIX_WORDS] = { (u32)(15 * Q / 8), 0, 0, (u32)(nx - xx), (u32)(ny - yy + 32), 0, (u32)(xx - 7 * Q / 16), (u32)yy, Q };
+        u32 m[MATRIX_WORDS] = { (u32)width, 0, 0, (u32)(nx - xx), (u32)(ny - yy + 32), 0, (u32)xx, (u32)yy, Q };
         apply(wave_node[k][i], m);
         show(wave_node[k][i], 1);
         xx = nx; yy = ny;
     }
+}
+
+// RANDOM's strips: a vertical one (x0 == x1, held from y0 down to y1) or a step across, a pixel high, both upright
+// rectangles of positive scale. 32 at most; `n` counts them.
+static void random82_line(int k, int& n, i32 x0, i32 y0, i32 x1, i32 y1, i32 width) {
+    if (n >= WAVE_SEGMENTS || (x0 == x1 && y0 == y1)) return;
+    const i32 top = WAVE_TOP * Q, bottom = (WAVE_TOP + WAVE_HEIGHT) * Q;
+    i32 sy, sx, tx, ty;
+    if (x0 == x1) {
+        if (y1 <= y0) return;
+        sx = width; sy = y1 - y0; tx = x0; ty = y0;
+    } else {
+        i32 delta = x1 - x0;
+        if (delta < 0) delta = -delta;
+        sx = (delta * 395 + 1023) >> 10;
+        sy = Q; tx = (x0 + x1) >> 1;
+        ty = y0 - Q;
+        if (ty < top) return;
+        if (ty + sy > bottom) return;
+    }
+    u32 m[MATRIX_WORDS] = { (u32)sx, 0, 0, 0, (u32)sy, 0, (u32)tx, (u32)ty, Q };
+    apply(wave_node[k][n], m);
+    show(wave_node[k][n], 1);
+    ++n;
+}
+
+// RANDOM: the display's own sample-and-hold at the nominal rate, a value a period from a generator of its own (no
+// sound's value is read), the last 256 kept with their times; the newest at the top, older ones scrolling down over a
+// window of 256 ms (fastest) to 8 s (slowest).
+enum { RANDOM90_EVENTS = 256 };
+struct Random90History {
+    u32 when[RANDOM90_EVENTS];
+    int value[RANDOM90_EVENTS];
+    u32 seed, last_event, period;
+    int head, count, valid, dest, param;
+};
+static Random90History random90[WAGONS];
+
+static void random106_push(Random90History& h, u32 when) {
+    h.seed = h.seed * 1664525u + 1013904223u;
+    h.head = (h.head + 1) & (RANDOM90_EVENTS - 1);
+    h.when[h.head] = when;
+    h.value[h.head] = (int)(short)(h.seed >> 16);
+    if (h.count < RANDOM90_EVENTS) ++h.count;
+    h.last_event = when;
+}
+
+static i32 random110_offset(i32 amp, int value) {
+    return value == 32767 ? amp : (amp * value) >> 15;
+}
+
+static void random90_draw(int place, int k, i32 x, int speed, int amount, int max_rate, u32 now, int dest, int param) {
+    Random90History& h = random90[k];
+    if (h.valid && (h.dest != dest || h.param != param)) h.valid = 0;              // another destination: a new history
+    const int split = 16384;
+    speed = wave_clamp(speed);
+    int free_fastness = wave_free_fastness(speed, split, max_rate);
+    int bin = speed < split ? (speed >> 11) : 7 - ((free_fastness * 7) >> 14);
+    int window_shift = bin + 8;
+    if (window_shift > 13) window_shift = 13;
+    u32 window = 1u << window_shift;
+    u32 period = wave_div20(256000u, wave_visual_rate(speed, split, free_fastness));   // ms a value
+    if (!period) period = 1u;
+    i32 width = wave_rate_width(speed, split, free_fastness, 11700);
+    const i32 top = WAVE_TOP * Q;
+    int n = 0;
+    if (!h.valid || now - h.last_event > 16384u) {                                 // first shown, or away over 16 s
+        h.valid = 1; h.dest = dest; h.param = param;
+        h.head = RANDOM90_EVENTS - 1; h.count = 0;
+        h.seed = 0xa23f812du ^ ((u32)(place + 1) * 2654435761u) ^ ((u32)(k + 1) * 2246822519u) ^ now;
+        h.period = period;
+        random106_push(h, now - window);
+    } else if (h.period != period) {                                               // the rate turned: the new period from now
+        h.period = period; h.last_event = now;
+    }
+    for (int event = 0; event < 265; ++event) {                                    // at most 16384 ms / 62 ms due
+        if (now - h.last_event < h.period) break;
+        random106_push(h, h.last_event + h.period);
+    }
+    while (h.count > 1) {                                                          // the value across the bottom edge kept
+        int next_oldest = (h.head - h.count + 2) & (RANDOM90_EVENTS - 1);
+        if (now - h.when[next_oldest] < window) break;
+        --h.count;
+    }
+    i32 amp = wave110_amp(width, amount);
+    // Each row of the 132 its value's x; held values are disjoint bands. Over 16 bands: 16 evenly spaced samples.
+    i32 rows[WAVE_HEIGHT];
+    int index = h.head, row = 0;
+    for (int j = 0; j < h.count - 1; ++j) {
+        u32 age = now - h.when[index];
+        if (age >= window) break;
+        int end = (int)((age * WAVE_HEIGHT) >> window_shift);
+        i32 xx = x + random110_offset(amp, h.value[index]);
+        while (row < end) rows[row++] = xx;
+        index = (index + RANDOM90_EVENTS - 1) & (RANDOM90_EVENTS - 1);
+    }
+    i32 xx = x + random110_offset(amp, h.value[index]);
+    while (row < WAVE_HEIGHT) rows[row++] = xx;
+    int bands = 1;
+    for (int i = 1; i < WAVE_HEIGHT; ++i) if (rows[i] != rows[i - 1]) ++bands;
+    const int max_bands = (WAVE_SEGMENTS + 1) >> 1;
+    if (bands > max_bands) {
+        for (int i = 0; i < max_bands; ++i) {
+            int lo = (i * WAVE_HEIGHT) >> 4;
+            int hi = ((i + 1) * WAVE_HEIGHT) >> 4;
+            i32 sample = rows[(lo + hi) >> 1];
+            for (int j = lo; j < hi; ++j) rows[j] = sample;
+        }
+    }
+    int start = 0;
+    for (int i = 1; i <= WAVE_HEIGHT; ++i) {
+        if (i < WAVE_HEIGHT && rows[i] == rows[start]) continue;
+        i32 y0 = top + start * Q, y1 = top + i * Q;
+        random82_line(k, n, rows[start], y0, rows[start], y1, width);
+        if (i < WAVE_HEIGHT) random82_line(k, n, rows[start], y1, rows[i], y1, width);
+        start = i;
+    }
+}
+
+// ---- lfo 17, part 2: ELEMENT, VELOCITY and MIDI as the contributor's lfo 111 draws them (their v98 to v109).
+
+// ELEMENT: the values its source gave, a value each 64 ms, the newest at the top, 32 strips over 2,048 ms; the shown
+// value the source's times the LFO's amount, then the display's gain by the source (1x, 16x, 16x, 24x). While no
+// value is noted (a drum sound, the source not yet heard), a straight line. Display time runs on between values: the
+// last one is held.
+struct Element98History {
+    int value[64], current, head, count, valid, mode, dest, param;
+    u32 seq, elapsed;
+};
+static Element98History element98[WAGONS];
+
+static void element98_draw(int place, int k, i32 x, const int* block, u32 dt) {
+    Element98History& h = element98[k];
+    int mode = block[0] >> 11, dest = block[2] >> 11, param = block[3];
+    if (h.valid && (h.mode != mode || h.dest != dest || h.param != param)) h.valid = 0;
+    int raw = 0;
+    u32 seq = 0;
+    int live = op1f_lfo17_element_read(place, k, &raw, &seq);
+    if (live < 0) h.valid = 0;
+    if (h.valid) {
+        h.elapsed += dt;
+        while (h.elapsed >= 64u) {
+            h.elapsed -= 64u;
+            h.head = (h.head + 1) & 63;
+            h.value[h.head] = h.current;
+            if (h.count < 32) ++h.count;
+        }
+    }
+    if (live == 1 && (!h.valid || seq != h.seq)) {
+        int amount = block[1];
+        if (amount < -32767) amount = -32767;
+        if (amount > 32767) amount = 32767;
+        int sample = (raw * amount) >> 15;
+        if (mode == 1 || mode == 2) sample *= 16;
+        else if (mode == 3) sample *= 24;
+        if (sample > 32767) sample = 32767;
+        if (sample < -32768) sample = -32768;
+        if (!h.valid) {
+            h.valid = 1; h.mode = mode; h.dest = dest; h.param = param;
+            h.head = 0; h.count = 1; h.value[0] = sample; h.elapsed = 0;
+        }
+        h.seq = seq; h.current = sample;
+    }
+    const i32 top = WAVE_TOP * Q, bottom = (WAVE_TOP + WAVE_HEIGHT) * Q;
+    const i32 width = 3 * (Q + Q / 2);                                             // the stroke tripled
+    const i32 amp = 46 * Q - ((width * 1332 + 1023) >> 10);
+    int n = 0;
+    if (!h.valid) {
+        random82_line(k, n, x, top, x, bottom, width);
+        return;
+    }
+    i32 xx = x + ((amp * h.current) >> 15), yy = top;
+    for (int i = 0; i < h.count && n < WAVE_SEGMENTS; ++i) {
+        i32 nx = x + ((amp * h.value[(h.head - i) & 63]) >> 15);
+        i32 ny = top + (i32)(((h.elapsed + (u32)i * 64u) * (WAVE_HEIGHT * Q)) >> 11);
+        if (ny > bottom) break;
+        if (ny > yy) {
+            u32 m[MATRIX_WORDS] = { (u32)width, 0, 0, (u32)(nx - xx), (u32)(ny - yy + 32), 0, (u32)(xx - Q / 4), (u32)yy, Q };
+            apply(wave_node[k][n], m);
+            show(wave_node[k][n], 1);
+            ++n;
+        }
+        xx = nx; yy = ny;
+    }
+    if (h.count == 1 && n == 0) random82_line(k, n, xx, top, xx, top + 4 * Q, width);
+}
+
+// VELOCITY: a bar as wide as each note's level (times the larger of the LFO's two amounts), held until the next note,
+// release and silence included; the newest at the top, 2,048 ms of them on the 32 strips.
+enum { VELOCITY102_EVENTS = 32, VELOCITY104_WINDOW = 2048 };
+struct Velocity102History {
+    u32 when[VELOCITY102_EVENTS], seen;
+    int value[VELOCITY102_EVENTS], head, count, valid;
+};
+static Velocity102History velocity102[WAGONS];
+
+static i32 velocity104_width(int level) {
+    const i32 base = Q + Q / 2;
+    const i32 max_width = 36233;                                                   // the 92 px lane over the strip's 2.6 units, Q10
+    level = wave_clamp(level);
+    if (level == 32767) return max_width;
+    return base + (((max_width - base) * level) >> 15);
+}
+
+static void velocity104_draw(int place, int k, i32 x, const int* block, u32 now, u32 notes) {
+    Velocity102History& h = velocity102[k];
+    if (!h.valid) {
+        h.valid = 1; h.head = 0; h.count = 1; h.seen = notes;
+        h.when[0] = now; h.value[0] = 0;
+    }
+    int raw = 0;
+    u32 note = 0;
+    int live = op1f_lfo17_velocity_read(place, k, &raw, &note);
+    if (live == 1 && (i32)(note - h.seen) > 0) {
+        h.seen = note;
+        int amount = wave_amount_abs(block[0]);
+        int dest_amount = wave_amount_abs(block[1]);
+        if (dest_amount > amount) amount = dest_amount;
+        raw = wave_clamp(raw);
+        int level = amount == 32767 ? raw : (raw == 32767 ? amount : (raw * amount) >> 15);
+        if (level != h.value[h.head]) {
+            h.head = (h.head + 1) & (VELOCITY102_EVENTS - 1);
+            h.when[h.head] = now;
+            h.value[h.head] = level;
+            if (h.count < VELOCITY102_EVENTS) ++h.count;
+        }
+    }
+    while (h.count > 1) {                                                          // the value across the bottom edge kept
+        int next_oldest = (h.head - h.count + 2) & (VELOCITY102_EVENTS - 1);
+        if (now - h.when[next_oldest] < VELOCITY104_WINDOW) break;
+        --h.count;
+    }
+    const i32 top = WAVE_TOP * Q, bottom = (WAVE_TOP + WAVE_HEIGHT) * Q;
+    int n = 0, index = h.head;
+    i32 y = top;
+    for (int j = 0; j < h.count - 1; ++j) {
+        u32 age = now - h.when[index];
+        if (age >= VELOCITY104_WINDOW) break;
+        i32 yy = top + (i32)((age * (WAVE_HEIGHT * Q)) >> 11);
+        if (yy > y) random82_line(k, n, x, y, x, yy, velocity104_width(h.value[index]));
+        y = yy;
+        index = (index + VELOCITY102_EVENTS - 1) & (VELOCITY102_EVENTS - 1);
+    }
+    if (bottom > y) random82_line(k, n, x, y, x, bottom, velocity104_width(h.value[index]));
+}
+
+// MIDI: the four CC values as four bands side by side (23 px each at 127), in four shades of the knob's colour (the
+// rectangles m<knob><value><row> of ufolight.svg); a row each 128 ms, 16 rows and the newest growing at the top. A
+// value over 127 keeps the last one shown; after a gap of 16 rows or more the history is the last values.
+enum { MIDI109_ROWS = 16, MIDI109_STEP = 128, MIDI109_MASK = MIDI109_ROWS - 1 };
+static u8* midi109_node[WAGONS][MIDI109_ROWS + 1][4];
+struct Midi109History {
+    u32 anchor;
+    int valid, place, head;
+    u8 current[4], past[MIDI109_ROWS][4];
+};
+static Midi109History midi109[WAGONS];
+static u8 midi109_visible[WAGONS];
+
+static void midi109_find(void* screen) {
+    for (int k = 0; k < WAGONS; ++k) {
+        midi109[k].valid = 0;
+        midi109_visible[k] = 1;                                                    // hidden by the first light_hide
+        for (int r = 0; r <= MIDI109_ROWS; ++r) for (int c = 0; c < 4; ++c) {
+            char id[] = "m0000";
+            id[1] = (char)('0' + k); id[2] = (char)('0' + c);
+            id[3] = (char)('0' + (r >= 10)); id[4] = (char)('0' + r - (r >= 10 ? 10 : 0));
+            midi109_node[k][r][c] = find(screen, id);
+        }
+    }
+}
+
+static void midi109_hide(int k) {
+    if (!midi109_visible[k]) return;
+    for (int r = 0; r <= MIDI109_ROWS; ++r) for (int c = 0; c < 4; ++c) show(midi109_node[k][r][c], 0);
+    midi109_visible[k] = 0;
+}
+
+static void midi109_row(int k, int row, i32 x, i32 y, i32 height, const u8* values) {
+    i32 widths[4], total = 0;
+    for (int c = 0; c < 4; ++c) {                                                  // 23 px at 127: 23 x 1024 / 127 as 189900 / 1024
+        widths[c] = values[c] == 127 ? 23 * Q : ((int)values[c] * 189900 + 512) >> 10;
+        total += widths[c];
+    }
+    i32 left = x - (total >> 1);
+    for (int c = 0; c < 4; ++c) {
+        u8* node = midi109_node[k][row][c];
+        if (height > 0 && widths[c] > 0) {
+            u32 m[MATRIX_WORDS] = { (u32)widths[c], 0, 0, 0, (u32)height, 0, (u32)left, (u32)y, Q };
+            apply(node, m);
+            show(node, 1);
+        } else show(node, 0);
+        left += widths[c];
+    }
+}
+
+static void midi109_draw(int place, int k, i32 x, u32 now) {
+    Midi109History& h = midi109[k];
+    u32 raw[4];
+    u8 incoming[4];
+    op1f_lfo17_midi(raw);
+    for (int c = 0; c < 4; ++c) {
+        u32 value = raw[c] & 0xffffu;
+        incoming[c] = value <= 127u ? (u8)value : (h.valid && h.place == place ? h.current[c] : 0);
+    }
+    if (!h.valid || h.place != place) {
+        h.valid = 1; h.place = place; h.head = 0; h.anchor = now;
+        for (int c = 0; c < 4; ++c) h.current[c] = incoming[c];
+        for (int r = 0; r < MIDI109_ROWS; ++r) for (int c = 0; c < 4; ++c) h.past[r][c] = h.current[c];
+    }
+    u32 steps = (now - h.anchor) >> 7;
+    if (steps >= MIDI109_ROWS) {
+        for (int r = 0; r < MIDI109_ROWS; ++r) for (int c = 0; c < 4; ++c) h.past[r][c] = h.current[c];
+        h.head = 0;
+    } else {
+        for (u32 i = 0; i < steps; ++i) {
+            h.head = (h.head + 1) & MIDI109_MASK;
+            for (int c = 0; c < 4; ++c) h.past[h.head][c] = h.current[c];
+        }
+    }
+    h.anchor += steps << 7;
+    for (int c = 0; c < 4; ++c) h.current[c] = incoming[c];
+    const i32 top = WAVE_TOP * Q, bottom = (WAVE_TOP + WAVE_HEIGHT) * Q;
+    const i32 row_height = (WAVE_HEIGHT * Q) >> 4;
+    i32 height = (i32)((now - h.anchor) * (u32)row_height >> 7);
+    midi109_row(k, 0, x, top, height, h.current);
+    i32 y = top + height;
+    for (int r = 0; r < MIDI109_ROWS; ++r) {
+        i32 end = y + row_height;
+        if (end > bottom) end = bottom;
+        midi109_row(k, r + 1, x, y, end - y, h.past[(h.head - r) & MIDI109_MASK]);
+        y = end;
+    }
+    midi109_visible[k] = 1;
+}
+
+// The captures' gate (build_i_lfo4.cpp): set by each dressing of the light page for the ELEMENT and VELOCITY LFOs it
+// shows on a synth place, and cleared at the frame after one that did not dress it.
+static int light_watch_dressed, light_watch_set;
+static void light_watch(int element, int velocity) {
+    light_watch_dressed = 1;
+    light_watch_set = element || velocity;
+    op1f_lfo17_watch(element, velocity);
+}
+static void light_watch_frame() {
+    if (!light_watch_dressed && light_watch_set) { op1f_lfo17_watch(0, 0); light_watch_set = 0; }
+    light_watch_dressed = 0;
 }
 
 // The destination label over a wave, from the stored words (route[0] word 2, route[1] word 3, RANDOM's word 7).
@@ -1405,32 +1945,90 @@ static void route_label(int k, int kind, const int* route, i32 x, i32 y_q, i32 s
         else if (dest >= 4576 && dest < 5928) label = 18;
         else if (dest >= 5928 && dest < 8500) label = 16;
     } else if (kind == KIND_TREMOLO) label = 11;
-    else if (kind == KIND_MIDI) label = 20;                                        // MULTI: four destinations
+    else if (kind == KIND_MIDI) label = ROUTE_CC;                                  // CC 1-4: four destinations
     scale_about(route_group[k][label], scale_q, scale_q, 0, 202 * Q, x, y_q - 202 * Q);
     show(route_group[k][label], 1);
 }
 
-// The light page dressed: everything hidden, then each LFO that runs: its wave, its destination, its kind.
+// The light page dressed: everything hidden, then each LFO that runs: its wave, its destination, its kind; NONE over a
+// slot that is off (lfo 17). The milliseconds since the last frame drive the scroll: 0 at a first frame or another
+// place, at most 100. lfo 17, part 2: the captures' gate set for the ELEMENT and VELOCITY LFOs shown on a synth place.
 static void dress_light(const Op1fLfoTrainView& v) {
+    static u32 light_previous_ms;
+    static int light_previous_place = -1;
     ++light_frames;
+    u32 now = op1f_lfo17_ms();
+    u32 dt = now - light_previous_ms;
+    light_previous_ms = now;
+    int fresh = !ufo_seeded || light_previous_place != v.slot;
+    if (fresh) dt = 0;
+    else if (dt > 100u) dt = 100u;
+    int moved = light_previous_place != v.slot;
+    light_previous_place = v.slot;
     light_hide();
+    int watch_element = 0, watch_velocity = 0;
     for (int p = 0; p < WAGONS; ++p) {
         int k = v.order[p] & 3;
         int kind = v.kind[k];
         if (!ufo_seeded) wave_phase[k] = 0;
-        if (kind < 0 || kind >= LFO_KINDS || !v.on[k]) continue;
+        if (fresh) {
+            free_value_valid[k] = 0; random90[k].valid = 0; element98[k].valid = 0;
+            if (moved) { velocity102[k].valid = 0; midi109[k].valid = 0; }
+        }
         i32 x = (UFO_FIRST_X + UFO_PITCH * p) * Q;
-        int block[8] = { 0 };
+        u32 phase = 0;
+        if (kind != KIND_TREMOLO || !v.on[k]) op1f_lfo17_tremolo_clock(v.slot, k, 0, 0, &phase);   // its clock reset
+        if (kind < 0 || kind >= LFO_KINDS || !v.on[k]) {
+            free_value_valid[k] = 0; random90[k].valid = 0;
+            element98[k].valid = 0; velocity102[k].valid = 0; midi109[k].valid = 0;
+            scale_about(route_group[k][ROUTE_NONE], Q, Q, 0, 202 * Q, x, (ROUTE_TOP_Y - 202) * Q);
+            show(route_group[k][ROUTE_NONE], 1);
+            continue;
+        }
+        int block[8];                                                              // the read writes all eight, failing too
         op1f_lfo15_read_block(v.slot, k, block);
         int speed = block[0], amount = block[1];
-        if (kind == KIND_TREMOLO && block[2] > amount) amount = block[2];
+        if (kind == KIND_VALUE || kind == KIND_TREMOLO || kind == KIND_RANDOM) amount = wave110_amount(kind, 1, amount);
+        if (kind == KIND_TREMOLO) {                                                // the larger of its two amounts
+            int other = wave110_amount(kind, 2, block[2]);
+            if (other > amount) amount = other;
+        }
         if (kind == KIND_MIDI || kind == KIND_VELOCITY) { speed = 4096; amount = 8192; }
-        wave_draw(k, x, speed, amount);
+        if (kind != KIND_VELOCITY) velocity102[k].valid = 0;
+        if (kind != KIND_MIDI) midi109[k].valid = 0;
+        if (kind != KIND_ELEMENT) element98[k].valid = 0;
+        int synth = v.slot >= 0 && v.slot < OP1F_LFO4_DRUM_PLACE;
+        if (kind == KIND_ELEMENT && synth) watch_element = 1;
+        if (kind == KIND_VELOCITY && synth) watch_velocity = 1;
+        if (kind == KIND_RANDOM) {
+            free_value_valid[k] = 0;
+            random90_draw(v.slot, k, x, speed, amount, light_rate_max(kind), now, block[2], block[7]);
+        } else if (kind == KIND_ELEMENT) {
+            free_value_valid[k] = 0; random90[k].valid = 0;
+            element98_draw(v.slot, k, x, block, dt);
+        } else if (kind == KIND_MIDI) {
+            free_value_valid[k] = 0; random90[k].valid = 0;
+            midi109_draw(v.slot, k, x, now);
+        } else if (kind == KIND_VELOCITY) {
+            free_value_valid[k] = 0; random90[k].valid = 0;
+            velocity104_draw(v.slot, k, x, block, now, v.notes);
+        } else if (kind == KIND_VALUE || kind == KIND_TREMOLO) {
+            random90[k].valid = 0;
+            int max_rate = light_rate_max(kind), split = wave_rate_split(kind);
+            int use_native = speed >= (split >> 2);                                // the two slowest tempo steps: the nominal scroll
+            int native_phase = kind == KIND_VALUE && use_native && op1f_lfo17_phase(v.slot, k, &phase);
+            if (kind == KIND_TREMOLO) {
+                u32 nominal = wave_visual_rate(wave_clamp(speed), split, wave_free_fastness(speed, split, max_rate));
+                native_phase = op1f_lfo17_tremolo_clock(v.slot, k, nominal * 190u, use_native, &phase);   // Q8 Hz as a step a tick
+            }
+            wave110_draw(k, x, speed, amount, kind, native_phase, phase, max_rate, dt);
+        }
         int route[2] = { block[2], kind == KIND_RANDOM ? block[7] : block[3] };
         route_label(k, kind, route, x, ROUTE_TOP_Y * Q, ROUTE_TOP_SCALE);
         scale_about(type_group[k][kind], TYPE_BOTTOM_SCALE, TYPE_BOTTOM_SCALE, 0, 202 * Q, x, (TYPE_BOTTOM_Y - 202) * Q);
         show(type_group[k][kind], 1);
     }
+    light_watch(watch_element, watch_velocity);
     ufo_seeded = 1;
 }
 
@@ -1444,6 +2042,7 @@ static void dress_light(const Op1fLfoTrainView& v) {
 // document, the base's blank page with the name "ufo" stands in for one frame (the stand-in takes effect at the next).
 extern "C" void op1f_lfo_ufo_frame(const Op1fFrame* now) OP1F_NAMED("op1f_lfo_ufo_frame");
 extern "C" void op1f_lfo_ufo_frame(const Op1fFrame* now) {
+    light_watch_frame();                            // lfo 17: the captures' gate off once the light page is not dressed
     int place = op1f_lfo12_ufo_place(now);
     int other = now->screen == (u32)TRAIN_SCREEN_ID && now->page != 0 && now->page != &OWN_CARD;
     if (place >= 0 && !other) {                     // lfo 15: the look the option asks, its document made when first wanted

@@ -18,7 +18,7 @@ A chord sequencer for synth sounds. One key plays a whole chord, in the key you 
 - Left: wind chimes, one per key, a tube per note. Blue for a chord of the key, ochre for one from outside it. The chord you played last is lit.
 - Middle: the maestro on his podium, and a board naming the chord that sounds.
 - Under the board, small grey lines name the parts that play on a sound of their own (below), as **CHORDS 2** or **BASS D3** for drum 3. A part on the sound you're on shows no line.
-- Right, in **FIELD**: twelve kites, one suggestion per key. The colour is the mood, dark indigo to bright yellow; the height is how far the move goes. White keys stay in the key, black keys step outside it.
+- Right, in **FIELD**: twelve kites, one suggestion per key. The colour is the mood, dark indigo to bright yellow; the height is how far the move goes. White keys stay in the key, black keys step outside it. Where two neighbouring suggestions are just as far from the chord, the one that moves the voices less comes first.
 
 ![Maestro's page in FIELD: the chimes with G lit, the board naming G, twelve kites on the right](manual/field.png)
 
@@ -73,7 +73,9 @@ The key is any of the 24 major and minor keys, in one row. A press of `blue` put
 
 `shift` + press `orange` mutes the left chords (the chimes go dim): they still steer the kites and dolls, which always sound. Record the chords to tape, mute them, play a melody over them.
 
-Under `shift`, three knobs reshape the chord you played last, and its key keeps the change as you turn: `blue` octave and inversion, seven steps (**0 ROOT**, **-1 INV1**, ...); `ochre` maj, min, dim, aug, sus2, sus4; `grey` triad, 6th, 7th, maj7, 9th, 11th, 13th, add9. The 11th and 13th play five notes and leave out the plain fifth, so they don't turn to mud; a second inversion puts it back in the bass. 11sus2 and 11sus4 keep the fifth; 13sus2 and 13sus4 leave it out too and play the 11th instead.
+Under `shift`, three knobs reshape the chord you played last, and its key keeps the change as you turn: `blue` octave and inversion, seven steps (**0 ROOT**, **-1 INV1**, ...), then twelve voicings (below); `ochre` maj, min, dim, aug, sus2, sus4; `grey` triad, 6th, 7th, maj7, 9th, 11th, 13th, add9. The 11th and 13th play five notes and leave out the plain fifth, so they don't turn to mud; a second inversion puts it back in the bass. 11sus2 and 11sus4 keep the fifth; 13sus2 and 13sus4 leave it out too and play the 11th instead.
+
+Past the seven steps, `shift` + `blue` goes on into twelve voicings: open, drop 2, drop 3 and spread, each from the root or the first or second inversion. The top row names them **OPEN**, **D2**, **D3** or **SPR**, with **R**, **I1** or **I2** after: **D2 I1** is drop 2 from the first inversion. Open lifts every other note, from the second up, an octave; drop 2 and drop 3 take the second or third note from the top down an octave; spread lifts the upper half an octave.
 
 `shift` + `orange` sets **HOLD** (right) or **FREE** (left). With **HOLD** the last chord rings after you let go, until the next left key.
 
@@ -84,7 +86,7 @@ hold `orange`
 Hold `orange` down and the top row shows the play mode's settings. Turn any knob, `orange` too, to set them; hold `shift` as well for more.
 
 - **chord**: `blue` the strum, 0 to 250 ms. `ochre` the order: low-high, high-low, alternate, outside-in, inside-out, random. **HUMANIZE** plays here.
-- **bass**: each chord you hold plays a bass line instead. `blue` the pattern: hold, pulse, root-fifth, octave, walk, 1-5-8-5, arpeggio, tresillo, offbeat. `ochre` the rate: 1/4, 1/8, 1/8t, 1/16. `grey` the swing, 0 to 100. `orange` the length, 10 to 100. With `shift`: `blue` the octave, -2 to 5; `ochre` the note it's built on: chord (its lowest), root, 3rd, 5th or 7th.
+- **bass**: each chord you hold plays a bass line instead. `blue` the pattern: hold, pulse, root-fifth, octave, walk, 1-5-8-5, arpeggio, tresillo, offbeat. `ochre` the rate: 1/4, 1/8, 1/8t, 1/16. `grey` the swing, 0 to 100. `orange` the length, 10 to 100. With `shift`: `blue` the octave, -2 to 5; `ochre` the note it's built on: chord (the lowest note the chord voices, so under drop 2 or drop 3 the note that went down), root, 3rd, 5th or 7th. A fresh install starts on hold.
 - **chord + bass** (**+BASS** on the page): each chord sounds, and its bass line plays under it. The knobs set the bass as in bass mode. With `shift`: `blue` the bass's octave, `ochre` its note, `grey` the chord's strum, `orange` its order. They're the same settings as in the chord and bass modes: change one here and it's changed there too.
 - **arp**: the newest chord you hold plays one arpeggio. `blue` the pattern: up, down, up-down, converge, diverge, thumb, pinky, up in 3rds, random, shuffle, walk. `ochre` the rate, `grey` the swing, `orange` the gate, 5 to 100. With `shift`: `blue` the notes (chord, +9, power, shell, penta), `ochre` the octave (-2 to 2), `grey` the span (1 to 3 octaves), `orange` carry or restart at a new chord.
 
@@ -96,8 +98,9 @@ hold `ochre`
 
 Hold `ochre` until a line fills under the set's name. The save goes to the first free of 64 slots as "my" and its number; the set's place shows **SAVED!** and the number, or **NOT SAVED** when all are taken.
 
-- A save keeps the twelve chords with their own octaves, the key, **HUMANIZE**, **HOLD** and the play mode. The play modes' settings, the chords' octave and the layout stay as you have them.
-- Everything you set is kept over a restart.
+- A save keeps the twelve chords with their own octaves and voicings, the key, **HUMANIZE**, **HOLD** and the play mode. The play modes' settings, the chords' octave and the layout stay as you have them.
+- Everything you set is kept over a restart. A voicing goes into **voicings.bin** beside **current.bin** in the **maestro-state** folder.
+- Going back to version 17: it reads the state, a chord on a voicing taking the nearest of the seven steps. It skips a save that holds a voicing and leaves the file alone.
 - Going back to version 10: it skips a save that holds anything new to version 11 (an 11th or 13th, a chord's own octave, chord + bass) and leaves the file alone. If your current state holds any of them, a layout, or a cleared key as the last one you played, it starts afresh on C major and the first set. A few library sets now hold an 11th or a 13th, so a state on one of those starts afresh too.
 
 > Saves are files, **01.json** to **64.json**, in the **maestro** folder in disk mode. Copy them to your computer or swap them with friends. Delete one there to free its slot.
@@ -127,11 +130,25 @@ Off at first. In the unit's settings, go down to **PACKS**, turn `ochre` to **MA
 
 With it on, a suggestion stored onto a key that already holds a chord doesn't go on right away. The key blinks: press `grey` while you still hold the suggestion to store it, or let go to leave the key as it was. An empty key takes the suggestion at once, as before.
 
+## A setting: LIGHT VISUALS
+
+`shift` + `COM`, then `T1`
+
+Off at first. It's the row under **GREY CONFIRM**, in the same place: `ochre` moves down to it, `orange` turns it on or off, `T1` goes back. It switches without a restart.
+
+On, the page takes a simpler look a contributor made, in place of the animated scene. It takes a small part of the processor time the scene does.
+
+- The chords are round tiles, coloured by the kind of chord, with short names: **M** minor, **J7** maj7, **D** dim, **HD7** half-diminished, **+** aug, **S2** and **S4** sus, **A9** add9. The left tiles dim while the chords are muted.
+- The top row is smaller: the set's name with its number joined, as "my07", in smaller letters when it's long, and **HUMANIZE** without its two quavers.
+- Hold `orange` in chord play: the strum, as **STRUM 40**, and the order take the place of the key and the set's name.
+
+Off, the page is the scene described above.
+
 ## A sound for each part
 
 `shift` + `COM`, then `T1`
 
-The melody, the chords and the bass can each play on a sound of their own, beside the sound you're on. In the unit's settings, go down to **PACKS**, turn `ochre` to **MAESTRO** and press it. Three rows follow **GREY CONFIRM**: **MELODY**, **CHORDS** and **BASS**. `ochre` moves down the rows, `orange` changes the sound, `T1` goes back.
+The melody, the chords and the bass can each play on a sound of their own, beside the sound you're on. In the unit's settings, go down to **PACKS**, turn `ochre` to **MAESTRO** and press it. Three rows follow **LIGHT VISUALS**: **MELODY**, **CHORDS** and **BASS**. `ochre` moves down the rows, `orange` changes the sound, `T1` goes back.
 
 - **CURRENT**, the start: the part plays on the sound you're on, as before.
 - **SYNTH 1** to **SYNTH 8**, **DRUM 1** to **DRUM 8**: the part plays on that sound, whichever sound you're on. On a drum sound each note is moved by octaves onto its 24 keys.

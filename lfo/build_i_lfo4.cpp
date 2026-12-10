@@ -253,6 +253,7 @@ static struct {
 } counts;
 static volatile u32 note_busy;                                 // inside the note-ons of either reset's wrapper: the kinds' words outside their objects are one set for both hosts
 static volatile u32 notes_started;                             // I7: every call of the reset, for the page (the velocity kind's UFO)
+static volatile u32 note_voice;                                // lfo 17: the voice of the synth's last note-on, for the light page's ELEMENT and VELOCITY
 static struct {
     volatile u32 s1, s2, s3, c4, fx, note_ons, busy, bad_voice;
 } dcounts;                                                     // lfo 12: the drum's calls that reached an LFO of the module's
@@ -623,6 +624,7 @@ extern "C" void op1f_lfo4_reset_synth(u32 voice) asm("op1f_lfo4_reset_synth");
 extern "C" void op1f_lfo4_reset_synth(u32 voice) {
     STOCK_RESET_SYNTH(voice);
     notes_started = notes_started + 1;
+    if (voice < (u32)VOICES) note_voice = voice;               // lfo 17
     if (op1f_lfo4_live == 0 || voice >= (u32)VOICES) return;
     u32 slot = RD32(BUILT_SLOT) & 7u;
     note_busy = 1;
@@ -658,6 +660,66 @@ extern "C" void op1f_lfo4_reset_drum(u32 voice) {
     }
     note_busy = 0;
     dcounts.note_ons = dcounts.note_ons + 1;
+}
+
+// ---- lfo 17: the light look's captures (the audio thread)
+//
+// The light UFO page draws an ELEMENT LFO from the values its source gives and a VELOCITY LFO from each note's level,
+// as an outside contributor's lfo 111 does (their lfo98_element_capture and lfo102_velocity_capture). The stubs at the
+// two function heads (build_i_lfo4.s) call these only while that kind's word of op1f_lfo4_watch is set, which the
+// display thread does only while the light page shows such an LFO (op1f_lfo17_watch); else stock's function runs alone.
+// Each capture writes only its own ring or events: nothing logged, nothing divided, the method's arguments and answer
+// untouched (the stub keeps every register around the call).
+extern "C" volatile u32 op1f_lfo4_watch[2] asm("op1f_lfo4_watch");
+volatile u32 op1f_lfo4_watch[2];                               // 0 ELEMENT, 1 VELOCITY: nonzero while the light page shows one
+static const u32 ELEMENT_SOURCE = 0x080268c4u;                // the first of the words the ELEMENT LFO's source fills at each call
+static const u32 VOICE_OBJECTS = 0x84a03c90u;                 // + 4 x voice: the synth voices' LFO objects of stock's own LFO
+static const u32 FX_OBJECT = 0x84a01570u;                     // the synth's fx-side LFO object of stock's own LFO
+static const u32 MIDI_VALUES = 0x0802e3e0u;                   // four words: the MIDI LFO's four CC values, in their low halves
+
+// ELEMENT: after each call of the source, the object it ran for, the source (0..3) and its first value, stamped.
+enum { ELEMENT_RING = 128 };
+struct ElementSample { volatile u32 object, mode, raw, sequence; };
+static ElementSample element_ring[ELEMENT_RING];
+static volatile u32 element_sequence;
+extern "C" void op1f_lfo4_element_capture(int mode, int cls, u32* state) asm("op1f_lfo4_element_capture");
+extern "C" void op1f_lfo4_element_capture(int mode, int cls, u32* state) {
+    if ((u32)mode >= 4u || (u32)cls >= 6u || state == 0) return;
+    u32 seq = element_sequence + 1u;
+    ElementSample& e = element_ring[seq & (ELEMENT_RING - 1)];
+    e.object = (u32)state - 4u;
+    e.mode = (u32)mode;
+    e.raw = RD32(ELEMENT_SOURCE);
+    e.sequence = seq;
+    element_sequence = seq;
+}
+
+// VELOCITY: once a note, the level handed to the method of the last note's voice, for stock's own object (the last
+// entry) or one of the module's synth instances (by the knob). Never a drum's object (its class is another).
+struct VelocityEvent { volatile u32 note, object, slot, level; };
+static VelocityEvent velocity_events[WAGONS + 1];
+extern "C" void op1f_lfo4_velocity_capture(void* object, int level) asm("op1f_lfo4_velocity_capture");
+extern "C" void op1f_lfo4_velocity_capture(void* object, int level) {
+    u32 note = notes_started, voice = note_voice;
+    if (object == 0 || note == 0 || note_busy || voice >= (u32)VOICES) return;
+    if (RD32((u32)object) != KIND[KIND_VELOCITY].vtable_voice) return;
+    u32 slot = RD32(BUILT_SLOT) & 7u;
+    int index = -1;
+    if (RD32(VOICE_OBJECTS + 4u * voice) == (u32)object) index = WAGONS;
+    else {
+        for (int k = 0; k < WAGONS; ++k) {
+            Inst* in = active[k];
+            if (in && in->kind == KIND_VELOCITY && in->slot == slot && (void*)in->voice[voice] == object) { index = k; break; }
+        }
+    }
+    if (index < 0) return;
+    VelocityEvent& e = velocity_events[index];
+    if (e.note == note && e.object == (u32)object && e.slot == slot) return;
+    e.note = 0;                                                // the event unreadable while it changes
+    e.object = (u32)object;
+    e.slot = slot;
+    e.level = (u32)(i32)(i16)level;
+    e.note = note;
 }
 
 // ---------------------------------------------------------------- the GUI thread: the store
@@ -1384,17 +1446,214 @@ extern "C" void op1f_lfo4_view(int place, Op1fLfoTrainView* out) {
 
 // lfo 15: the light look's read (an outside contributor's lfo19_read_block, their lfo 63): the eight stored words of a
 // knob's LFO at a place, their high halves, the lamp's from stock's words and the others from the store; for the
-// light UFO page's waves and labels (lfo/build_r4c_train.cpp), the display thread, read only.
+// light UFO page's waves and labels (lfo/build_r4c_train.cpp), the display thread, read only. lfo 17 (their lfo
+// 111's lfo19_read_block): the eight are zeroed only when the read fails, every one written either way; the clearing
+// stores are volatile, so that the compiler makes no call of a memset (the loader offers none).
 extern "C" void op1f_lfo15_read_block(int place, int knob, int* out) asm("op1f_lfo15_read_block");
 extern "C" void op1f_lfo15_read_block(int place, int knob, int* out) {
-    for (int i = 0; i < PARAMS; ++i) out[i] = 0;
-    if (!valid(place) || knob < 0 || knob >= WAGONS) return;
+    if (!valid(place) || knob < 0 || knob >= WAGONS) {
+        volatile int* clear = out;
+        for (int i = 0; i < PARAMS; ++i) clear[i] = 0;
+        return;
+    }
     ensure_store();
     const SlotStore* s = &store[place];
     for (int i = 0; i < PARAMS; ++i) {
         u32 w = knob == s->lamp ? stock_word(place, i) : s->wagon[knob].words[i];
         out[i] = (int)w >> 16;
     }
+}
+
+// lfo 17: the light look's other reads (an outside contributor's lfo 111: their lfo79_rate_max, lfo79_ms, lfo73_phase,
+// lfo77_tremolo_clock, lfo82_random_rate_max), for the light UFO page's waves (lfo/build_r4c_train.cpp). The display
+// thread only, read only: none writes a word of the unit's or of an LFO's, none is called from the audio thread, none
+// logs. Integers only, no division.
+
+// A kind's parameter range as the descriptor row stands in memory (as hold_param reads it): 1 and its lowest and
+// highest value, or 0 for a kind or a parameter out of the rows.
+extern "C" int op1f_lfo17_range(int kind, int i, int* lo, int* hi) asm("op1f_lfo17_range");
+extern "C" int op1f_lfo17_range(int kind, int i, int* lo, int* hi) {
+    *lo = 0; *hi = 0;
+    if (kind < 0 || kind >= KINDS || i < 0 || i >= PARAMS) return 0;
+    const volatile i16* entry = (const volatile i16*)(LFO_DESCRIPTORS + 48u * (u32)kind + 6u * (u32)i);
+    *lo = entry[0]; *hi = entry[1];
+    return 1;
+}
+
+// The millisecond clock of the holds, for the light look's scroll.
+extern "C" u32 op1f_lfo17_ms() asm("op1f_lfo17_ms");
+extern "C" u32 op1f_lfo17_ms() { return now_ms(); }
+
+// The value kind's running phase (a full turn is 2^32), for its wave to scroll in step with it: 1 and the phase, or 0
+// where the read would not be that LFO's: only the lamp's wagon of a synth place, its slot the one the audio thread
+// plays, no other value LFO on at the place (an instance of the module's own takes its turn of the kind's shared words),
+// and words 4 to 7 all 0 (the one setting the contributor measured).
+extern "C" int op1f_lfo17_phase(int place, int knob, u32* out) asm("op1f_lfo17_phase");
+extern "C" int op1f_lfo17_phase(int place, int knob, u32* out) {
+    if (!valid(place) || knob < 0 || knob >= WAGONS || host_of(place)) return 0;
+    ensure_store();
+    if (knob != store[place].lamp) return 0;
+    if (wagon_kind(place, knob) != KIND_VALUE || !wagon_on(place, knob)) return 0;
+    if ((RD32(host_at(place)->built_slot) & 7u) != slot_of(place)) return 0;
+    for (int k = 0; k < WAGONS; ++k)
+        if (k != knob && wagon_kind(place, k) == KIND_VALUE && wagon_on(place, k)) return 0;
+    for (int i = 4; i < PARAMS; ++i) if ((int)stock_word(place, i) >> 16) return 0;
+    *out = RD32(KIND[KIND_VALUE].keep[0].addr);
+    return 1;
+}
+
+// The tremolo kind's display clock, a place's and a knob's: a phase (a full turn 2^32) advanced by the milliseconds
+// since its last call at a step a tick, 88,200 ticks a second (the contributor's measure). The step: the tremolo's own
+// step word once three reads in a row agree, for the rate setting it was read at (`calibrate` and the read safe: the
+// lamp's wagon of a synth place, its slot the one played, no note-on under way, no other tremolo on at the place);
+// until then `nominal`, the display's own. A change of the rate setting reads it afresh; a knob that is not an on
+// tremolo, or `nominal` 0 from the page, leaves the clock reset. Gaps over 10 s add nothing. 1 and the phase, or 0.
+struct TremoloClock {
+    u32 rate, previous_ms, phase, fraction, candidate;
+    int setting, samples, valid;
+};
+static TremoloClock tremolo_clock[PLACES][WAGONS];
+extern "C" int op1f_lfo17_tremolo_clock(int place, int knob, u32 nominal, int calibrate, u32* out) asm("op1f_lfo17_tremolo_clock");
+extern "C" int op1f_lfo17_tremolo_clock(int place, int knob, u32 nominal, int calibrate, u32* out) {
+    if (!valid(place) || knob < 0 || knob >= WAGONS) return 0;
+    ensure_store();
+    TremoloClock& c = tremolo_clock[place][knob];
+    if (wagon_kind(place, knob) != KIND_TREMOLO || !wagon_on(place, knob)) {
+        c.valid = c.samples = 0; c.rate = c.candidate = c.phase = c.fraction = 0;
+        return 0;
+    }
+    int native = knob == store[place].lamp;
+    int setting = (int)(native ? stock_word(place, 0) : store[place].wagon[knob].words[0]) >> 16;
+    u32 now = now_ms();
+    u32 dt = c.valid ? now - c.previous_ms : 0;
+    c.previous_ms = now;
+    if (dt > 10000u) dt = 0;
+    if (!c.valid || c.setting != setting) {
+        c.valid = 1; c.setting = setting; c.rate = c.candidate = 0; c.samples = 0;
+    }
+    if (!c.rate && calibrate && !host_of(place)) {
+        int safe = native && !note_busy && (RD32(host_at(place)->built_slot) & 7u) == slot_of(place);
+        for (int k = 0; k < WAGONS && safe; ++k)
+            if (k != knob && wagon_kind(place, k) == KIND_TREMOLO && wagon_on(place, k)) safe = 0;
+        u32 measured = safe ? RD32(KIND[KIND_TREMOLO].keep[1].addr) : 0;
+        if (!measured) { c.samples = 0; c.candidate = 0; }
+        else if (measured != c.candidate) { c.candidate = measured; c.samples = 1; }
+        else if (++c.samples >= 3) c.rate = c.candidate;
+    }
+    u32 rate = c.rate ? c.rate : nominal;                      // the measured step takes over in the same phase: no jump
+    if (rate > 779132u) rate = 779132u;                        // 16 Hz
+    // ticks = dt x 88.2: dt x 88 and (the carried fifths + dt) / 5 by eleven fixed steps (dt <= 10000), no division.
+    u32 remainder = c.fraction + dt;
+    u32 ticks = dt * 88u;
+    for (u32 bit = 1024u; bit; bit >>= 1) {
+        u32 chunk = (bit << 2) + bit;
+        if (remainder >= chunk) { remainder -= chunk; ticks += bit; }
+    }
+    c.fraction = remainder;
+    c.phase += rate * ticks;
+    *out = c.phase;
+    return 1;
+}
+
+// lfo 17, part 2 (their lfo98_element_read, lfo102_velocity_read and the MIDI read of their page): what the captures
+// above noted, and the MIDI LFO's four values, for the light page's ELEMENT, VELOCITY and MIDI drawings.
+
+// The captures' gate, a word each: set only while the light page shows an ELEMENT or a VELOCITY LFO of a synth place.
+extern "C" void op1f_lfo17_watch(int element, int velocity) asm("op1f_lfo17_watch");
+extern "C" void op1f_lfo17_watch(int element, int velocity) {
+    op1f_lfo4_watch[0] = element ? 1u : 0u;
+    op1f_lfo4_watch[1] = velocity ? 1u : 0u;
+}
+
+// An object stock's own LFO stands on: an aligned word in the data memory or in the L1 data bank, or 0.
+static u32 own_object(u32 address) {
+    if (address & 3u) return 0;
+    if ((address >> 24) == 0x84u && (address & 0x00ffffffu) <= 0xffffc0u) return address;
+    if ((address >> 16) == 0x1190u && (address & 0xffffu) <= 0x7fc0u) return address;
+    return 0;
+}
+
+// ELEMENT: the latest value noted for the knob's LFO on the last note's voice (stock's own object for the lamp's
+// wagon, the instance's for another), as a Q15 sample, and its stamp. 1 a value, 0 none yet, -1 not an ELEMENT LFO
+// that runs on a synth place.
+extern "C" int op1f_lfo17_element_read(int place, int knob, int* out, u32* seq_out) asm("op1f_lfo17_element_read");
+extern "C" int op1f_lfo17_element_read(int place, int knob, int* out, u32* seq_out) {
+    if (!valid(place) || knob < 0 || knob >= WAGONS || host_of(place)) return -1;
+    ensure_store();
+    if (wagon_kind(place, knob) != KIND_ELEMENT || !wagon_on(place, knob)) return -1;
+    if ((RD32(BUILT_SLOT) & 7u) != slot_of(place) || note_busy) return 0;
+    int native = knob == store[place].lamp;
+    int mode = -1, dest = -1;
+    u32 address = 0, vt = 0, raw = 0, found = 0, voice = note_voice;
+    Inst* in = 0;
+    if (native && stock_kind(place) == KIND_ELEMENT) {
+        mode = (int)stock_word(place, 0) >> 27;
+        dest = (int)stock_word(place, 2) >> 27;
+    } else if (!native) {
+        in = active[knob];
+        if (in && in->kind == KIND_ELEMENT && in->slot == slot_of(place)) {
+            mode = (int)in->block[0] >> 27;
+            dest = (int)in->block[2] >> 27;
+        } else in = 0;
+    }
+    if ((u32)mode < 4u && (u32)dest < 4u && voice < (u32)VOICES) {
+        int fx = dest == 2;
+        if (native) {
+            address = own_object(RD32(fx ? FX_OBJECT : VOICE_OBJECTS + 4u * voice));
+            if (address) vt = RD32(address);
+        } else if (in && (!fx || in->has_fx)) {
+            address = (u32)(fx ? in->fx : in->voice[voice]);
+            vt = RD32(address);
+        }
+        if (vt != 0 && vt == (fx ? KIND[KIND_ELEMENT].vtable_fx : KIND[KIND_ELEMENT].vtable_voice)) {
+            u32 latest = element_sequence;
+            for (u32 i = 0; i < (u32)ELEMENT_RING && i < latest; ++i) {   // the newest first; a cell written over is passed
+                u32 seq = latest - i;
+                const ElementSample& e = element_ring[seq & (ELEMENT_RING - 1)];
+                if (e.sequence != seq || e.object != address || e.mode != (u32)mode) continue;
+                u32 sample = e.raw;
+                if (e.sequence != seq) continue;
+                raw = sample; found = seq; break;
+            }
+        }
+    }
+    if (!found || note_busy || (!native && active[knob] != in)) return 0;
+    *out = (i32)raw >> 16;
+    *seq_out = found;
+    return 1;
+}
+
+// VELOCITY: the level of the last note on its voice for the knob's LFO, held to 0..32767, and the note's count. 1 a
+// level, 0 none for this note, -1 not a VELOCITY LFO that runs on a synth place. Never a level made up for a note missed.
+extern "C" int op1f_lfo17_velocity_read(int place, int knob, int* out, u32* note_out) asm("op1f_lfo17_velocity_read");
+extern "C" int op1f_lfo17_velocity_read(int place, int knob, int* out, u32* note_out) {
+    if (!valid(place) || host_of(place) || knob < 0 || knob >= WAGONS) return -1;
+    ensure_store();
+    if (wagon_kind(place, knob) != KIND_VELOCITY || !wagon_on(place, knob)) return -1;
+    if (note_busy || (RD32(BUILT_SLOT) & 7u) != slot_of(place)) return 0;
+    int native = knob == store[place].lamp;
+    u32 voice = note_voice;
+    if (voice >= (u32)VOICES) return 0;
+    u32 object = 0;
+    if (native && stock_kind(place) == KIND_VELOCITY) object = RD32(VOICE_OBJECTS + 4u * voice);
+    else if (!native) {
+        Inst* in = active[knob];
+        if (in && in->kind == KIND_VELOCITY && in->slot == slot_of(place)) object = (u32)in->voice[voice];
+    }
+    const VelocityEvent& e = velocity_events[native ? WAGONS : knob];
+    u32 note = e.note;
+    if (!object || !note || note != notes_started || e.object != object || e.slot != slot_of(place)) return 0;
+    int raw = (i32)e.level;
+    if (e.note != note || note != notes_started || voice != note_voice || note_busy) return 0;
+    *out = raw < 0 ? 0 : (raw > 32767 ? 32767 : raw);
+    *note_out = note;
+    return 1;
+}
+
+// MIDI: the four CC values' words as they stand (a value in each low half).
+extern "C" void op1f_lfo17_midi(u32* out) asm("op1f_lfo17_midi");
+extern "C" void op1f_lfo17_midi(u32* out) {
+    for (int c = 0; c < MIDI_DESTS; ++c) out[c] = RD32(MIDI_VALUES + 4u * (u32)c);
 }
 
 // ---------------------------------------------------------------- the GUI thread: what the presets ask (I8)

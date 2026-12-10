@@ -34,6 +34,10 @@ The audio of tracks 5 to 8 in the disk mode's `track_5.wav` to `track_8.wav`, in
 
 The simpler pages behind the setting LIGHT VISUALS, in `fx train` 30, `sidechain` 11, `lfo` 15 and `maestro` 17, are a contributor's work. In `lfo` 15 the knob-click guard is theirs too, and the fix for knob turns on another pack's effect page answers their report.
 
+The light UFO page of `lfo` 17, which draws each kind of LFO as it moves, is the same contributor's work.
+
+The round tiles of `maestro` 18's light look, with their lettering and short chord names, and its top row are the same contributor's work; the voicings, the bass on hold at first and the right half's order by how far the voices move started in their version too.
+
 The text on `sidechain` 11's light page is drawn from the [DejaVu fonts](https://dejavu-fonts.github.io/), under the Bitstream Vera licence: Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera is a trademark of Bitstream, Inc. DejaVu changes are in public domain.
 
 A wagon's knob passing by the unit's own effects that another pack hides, in `fx train` 31, is from [pull request 33](https://github.com/LaP0573/open-field-packs/pull/33), by [atticusmas](https://github.com/atticusmas).

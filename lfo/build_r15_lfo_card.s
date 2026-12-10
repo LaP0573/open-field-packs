@@ -29,7 +29,7 @@ op1f_card_lfo_layer:
 .global op1f_card_lfo
 .type op1f_card_lfo, STT_OBJECT
 op1f_card_lfo:
-    .long 0x44524143, 64, 8, 16
+    .long 0x44524143, 64, 8, 17
     .ascii "lfo"
     .fill 13, 1, 0
     .long lfo_frame

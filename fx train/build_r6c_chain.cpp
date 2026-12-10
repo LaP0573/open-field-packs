@@ -1311,12 +1311,12 @@ static void run_live(int host, int knob, void* obj, void* ctx) {         // I2: 
 // 0x840ae3bc, the word's top four bits 2). I3: the random, element and velocity LFOs (the applies 0x8d50bbc0,
 // 0x8d50a8b0, 0x8d50cf14, the vtables 0x840ae258, 0x840ae0b0, 0x840ae550, the word's top five bits 2 through the
 // decoders 0x8d50b8a6, 0x8d50a44c, 0x8d50cc2e; what else they read is their own: the random's generator and seed,
-// the element's and the velocity's source buffers at 0x080268a4 and 0x08026aa8, none of it the scratch or the
+// the element's and the velocity's source buffers at 0x080268c4 and 0x08026aa8, none of it the scratch or the
 // type word). Every other class and destination passes to stock's apply untouched.
 //
 // I4: the midi LFO (the apply 0x8d50a23c, the vtable 0x840adf4c) has four destinations of its own, the block's words
 // 4 to 7 (the same four classes as the three above), each with its parameter in the word four before it and its
-// value in the four words at 0x0802e3c4; the apply walks the four in one call and keeps nothing between calls. Each
+// value in the four words at 0x0802e3e0; the apply walks the four in one call and keeps nothing between calls. Each
 // destination has a choice of wagon of its own, so the wrapper calls stock's apply once for the lamp's effect with
 // the other wagons' destinations masked (the class 0, which this call's class does nothing with), then once per
 // other wagon with only that wagon's destinations left, that wagon's words and type swapped in as above. With no
