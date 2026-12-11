@@ -43,3 +43,5 @@ The text on `sidechain` 11's light page is drawn from the [DejaVu fonts](https:/
 A wagon's knob passing by the unit's own effects that another pack hides, in `fx train` 31, is from [pull request 33](https://github.com/LaP0573/open-field-packs/pull/33), by [atticusmas](https://github.com/atticusmas).
 
 The four names `tape automation` 13 offers to themes, so that a theme can draw the level page its own way, answer [issue 58](https://github.com/LaP0573/open-field-packs/issues/58), by [hasis](https://github.com/hasis).
+
+Counting each wagon at what its effect really takes, the free turn of an uncoupled wagon and the tap that only ends a stop, in `fx train` 32, answer [issue 26](https://github.com/LaP0573/open-field-packs/issues/26) by [hooligan333](https://github.com/hooligan333), who measured nine packs' effects on a unit.

@@ -58,6 +58,9 @@ extern "C" void op1f_train_paint(const Op1fFrame* now) OP1F_NAMED("op1f_train_pa
 extern "C" void op1f_train14_see(const Op1fFrame* now) OP1F_NAMED("op1f_train14_see");     // R14
 extern "C" void op1f_train14_rides(const Op1fFrame* now) OP1F_NAMED("op1f_train14_rides"); // R14
 extern "C" void op1f_train_master_frame(const Op1fFrame* now) OP1F_NAMED("op1f_train_master_frame");   // 20
+extern "C" int op1f_chain_notice(char* out, int room) OP1F_NAMED("op1f_chain_notice");                 // 32
+extern "C" void op1f_paint_box(void* canvas, int x, int y, int w, int h, unsigned colour) OP1F_NAMED("op1f_paint_box");   // 32
+extern "C" int op1f_paint_text(void* canvas, int x, int y, const char* text, unsigned colour, int scale) OP1F_NAMED("op1f_paint_text");   // 32
 
 extern "C" void fx_train_frame(const Op1fFrame* now) OP1F_NAMED("fx_train_frame");
 extern "C" void fx_train_frame(const Op1fFrame* now) {
@@ -71,4 +74,25 @@ extern "C" void fx_train_frame(const Op1fFrame* now) {
     op1f_presets_frame();
     op1f_train_page_frame(now);
     op1f_train_master_frame(now);                                           // 20: the master's frame step
+
+    // 32: the red box, on any screen, while the chain says a wagon was switched off for its weight: the base's LOW MEMORY
+    // box's look, mirrored to the top right (right edge x = 450), sized by the base's letters: (6 x characters - 1) wide, 7 tall.
+    if (now->bytes >= 40 && now->canvas != 0) {
+        char name[16];
+        char text[48];
+        if (op1f_chain_notice(name, 16)) {
+            int n = 0;
+            for (int i = 0; name[i] && i < 15; ++i) {
+                char c = name[i];
+                text[n++] = (c >= 'a' && c <= 'z') ? (char)(c - 32) : c;
+            }
+            static const char tail[] = " OFF: TOO HEAVY";
+            for (int i = 0; tail[i]; ++i) text[n++] = tail[i];
+            text[n] = 0;
+            int w = n * 6 - 1 + 8;                                          // the glyph advance 6, scale 1, 4 pixels each side
+            int x = 450 - w + 1;
+            op1f_paint_box(now->canvas, x, 3, w, 7 + 6, OP1F_COLOUR(0xe5, 0x28, 0x17));
+            op1f_paint_text(now->canvas, x + 4, 3 + 3, text, OP1F_COLOUR(0xff, 0xff, 0xff), 1);
+        }
+    }
 }
