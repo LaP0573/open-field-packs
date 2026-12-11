@@ -31,6 +31,25 @@ One thing to watch: if you record on that tape without the pack, the firmware ma
 
 MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), and the cassette and mini-disc tape styles with eight tracks. Importing a file onto `track_5.wav` to `track_8.wav` in disk mode is not supported: don't.
 
+## Next version: a stage for each tape track
+
+The next version changes nothing you see or hear either. It lets one other pack put effects on each tape track, tracks 5 to 8 included, through the two names below, and it offers `op1f_mixer_page`, so that pack can tell whether the mixer shows tracks 1 to 4 or 5 to 8. If none of your packs offers the two names, it does what 21 does.
+
+### For other packs: a stage for each tape track
+
+The firmware mixes tracks 1 to 4 into the tape's sums, and 8 tracks adds 5 to 8 to them, all in one call: there was no place where a pack could work on one track's sound. 8 tracks now calls two names that one other pack may offer, either or both. They are weak, so with no such pack nothing changes, not even the cost.
+
+| Name | When and what |
+| --- | --- |
+| `op1f_tapetrain_block()` | Every block, first in the tape mixer's call. Tracks 1 to 4 stand in the firmware's own per-track buffers, after their strip and the tape level, and in the tape's sums: the pack may change them there, and adds what it changed into the sums itself |
+| `op1f_tapetrain_ext_block(shares)` | Every block, after 8 tracks has made tracks 5 to 8. `shares` is `op1f_ext_share` itself: 4 tracks of 128 words (64 left, then 64 right, Q31), each track's share after its strip and the tape level, zeros for a track that added nothing. The pack changes them in place; 8 tracks then adds the four into the sums |
+
+So `op1f_ext_share` stays exactly what 8 tracks put into the sums, the stage included, and a pack that takes a track's share back out of the sums takes out what went in. A track whose stage still sounds (an echo's tail after the track went quiet) counts as adding that block: its `op1f_ext_share_at` moves on.
+
+Both run on the audio thread, inside the tape mixer's call, and that call only runs while the tape moves: with the tape stopped, neither runs. A pack that wants a tail to ring on after STOP has to play it from somewhere else. Nothing in them may wait: no log, no file, no division. Only one pack may offer each name (the loader leaves out a second). The names are the ones tape train already offers, so it works as it is.
+
+`op1f_mixer_page` is one byte: not 0 while the mixer key is held on the mixer's levels page, when the knobs and the screen address tracks 5 to 8. A pack reads it, never writes it, and declares it weak.
+
 ## Version 21
 
 Version 21 changes nothing you see or hear: its code is 20's, byte for byte. It offers one more name to other packs, `op1f_ext_params`: the level, pan and mute of tracks 5 to 8, kept the way the firmware keeps them for tracks 1 to 4. A pack that needs a track's mixer settings, say to bounce a track through its effects at the level it plays at, can now read them for all eight tracks. If none of your packs asks for it, 21 does exactly what 20 did.
