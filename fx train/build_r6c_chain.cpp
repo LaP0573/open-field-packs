@@ -4650,7 +4650,7 @@ static void save_pending() {
 // open, ten seconds after the last change and at most once a minute; a text whose sum and length match what the file
 // holds is not written; a failed write is counted, said (four times at most) and tried again at the next change.
 static const char MEASURES_NAME[] = "measures.txt", MEASURES_SPARE[] = "tmp/fxtrain_measures.part", MEASURES_HEAD[] = "fx train measures 1";
-static const u32 DISK_OPEN = 0x84d25bccu;             // not 0 while the disk mode is open (the base reads it into the frame's `disk`; mtp::init writes it, mtp::shutdown clears it)
+static const u32 DISK_OPEN = 0x84d25bccu;             // not 0 while the disk mode is open (the base reads it into the frame's `disk`)
 enum { MEASURES_FOLDER = 1, MEASURES_LINE = 64, MEASURES_CHUNK = 256, MEASURES_QUIET_MS = 10000, MEASURES_EVERY_MS = 60000,
        MEASURES_WRITE_LINES = 16, MEASURES_FAIL_LINES = 4, MEASURES_BAD_LINES = 8 };
 struct MeasureKept { char name[RACK_NAME]; u32 level, sound_runs; };
