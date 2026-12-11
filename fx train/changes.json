@@ -1,6 +1,15 @@
 {
   "changes": [
     {
+      "version": 32,
+      "date": "2026-12-11",
+      "items": [
+        "Each wagon counts what its effect really takes on your unit, measured while it plays, instead of what its pack declares. An effect not heard yet counts its declared figure until it has played a few seconds. The measures last through a restart.",
+        "If an effect starts taking more than the train has room for while you play, fx train switches that wagon off rather than let the sound crackle, and a red box says so on any screen for a few seconds.",
+        "A turn on an uncoupled wagon no longer stops at FULL, and a tap on a knob stopped on a grey name only ends the stop."
+      ]
+    },
+    {
       "version": 31,
       "date": "2026-12-10",
       "items": [

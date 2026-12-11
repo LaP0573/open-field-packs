@@ -57,9 +57,13 @@ All the unit's own effects except the vocoder (fazer only if you've unlocked it)
 - A pack's effect can bring its own picture for its wagon.
 - Remove a pack and its wagons stay, silent and drawn empty, with their settings kept. Put the pack back and they play again.
 
-The train has a processing budget. Turn onto an effect that won't fit and the knob stops on it anyway: its name shows in grey, **FULL** and the red needle show on the engine, and a line under the rails says what it needs and what is free, for example "needs 42%, 37% free". The wagon keeps playing the effect it had. Turn on to reach one that fits.
+The train has a processing budget. Each wagon counts what its effect really takes on your unit, measured while it plays, plus an eighth to spare; an effect that hasn't played about five seconds yet counts what its pack declares. The measures last through a restart.
 
-> Coupling a wagon with a hold is held to the budget too: if it won't fit, the wagon stays uncoupled and **FULL** shows for a second.
+Turn onto an effect that won't fit and the knob stops on it anyway: its name shows in grey, **FULL** and the red needle show on the engine, and a line under the rails says what it needs and what is free, for example "needs 42%, 37% free". The wagon keeps playing the effect it had. Turn on to reach one that fits. A tap on that knob only ends the stop; a second tap opens the page.
+
+> An uncoupled wagon costs nothing, so its knob never stops (the lamp's wagon still does: the unit's own effect switch can turn it on). Coupling a wagon with a hold is held to the budget: if it won't fit, the wagon stays uncoupled and **FULL** shows for a second.
+
+> If an effect climbs past the room while you play, fx train switches that wagon off and a red box such as **CUBE OFF: TOO HEAVY** shows at the top right of any screen for about five seconds.
 
 ## Auto gain
 
@@ -122,6 +126,12 @@ On the stock LFO page, the FX destination knob steps through the train's wagons 
 - Without the pack, a sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. A master with another pack's effect under the lamp plays with no effect there. Your saved trains stay on the disk.
 - Sounds you set up with an older fx train, with two or more wagons coupled, come back on train by themselves a moment after they load, everything as you saved it. A sound with one wagon loads as that plain effect.
 - fx train needs open-field 0.26 or later. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. A tap on a master's wagon carrying another pack's effect needs 0.27. Open-field 0.31 takes up to 128 effects from other packs in all, older releases 16.
+
+## Version 32
+
+Each wagon counts what its effect really takes on your unit instead of what its pack declares; a wagon whose effect climbs past the room is switched off, with a red box, rather than let the sound crackle; a turn on an uncoupled wagon no longer stops at **FULL**; a tap on a knob stopped on a grey name only ends the stop. From hooligan333's report.
+
+To go back, copy fx train 31 over it: [its file is at commit `d826d6d`](https://raw.githubusercontent.com/LaP0573/open-field-packs/d826d6d82827a77e902d2a94e5bd6295b6d046de/fx%20train.pack).
 
 ## Version 31
 

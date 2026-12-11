@@ -1215,6 +1215,180 @@ static void build_wagon(int host, int knob, const Wagon* w, const char* name) {
 // 20: the buses of the run in progress (the audio thread's): the instrument's two, or the master's sum.
 static int* run_left;
 static int* run_right;
+
+// 32 (open-field-packs issue 26): what a pack's effect costs as it plays, and the guard of a train that climbs past its
+// room. Per wagon a window of a second of the core clock (u32 differences: the wrap is harmless), tied to the effect's
+// id and the slot (a change of either starts a new one): the eight longest runs of the coupled effect (the base's rule,
+// a level reached eight times in a second, so a lone spike does not count) and the runs whose bus going in had sound
+// (an eighth of its samples, one at least 1 << 21, about -60 dB); at its end the eighth longest (0 under eight runs) and
+// that count to the frame (gauge_frame), a sequence word odd while written. Per host the block's wagons' run times
+// summed (guard_sum: the master's two parts together); eight blocks over the ceiling in a second flag the train to the
+// frame once (guard_frame), with each wagon's eighth longest run of its window so far. No division, no firmware call.
+// 32 (the reviews): each wagon's run time in the block too (block_dt: every run of its effect, coupled or ringing out,
+// or the unit's object; not a run the base answers without calling the effect); over the blocks over the ceiling, each
+// wagon's runs and counted figures summed (over_dt, over_counted). At the eighth such block (the master's fourth, before
+// the base's own eight switch a part of its train off) the audio thread itself picks, among the wagons whose pack's
+// effect ran in those blocks (a rack's, or a sound's first wagon's ride through the unit's object: carried), coupled or
+// not, the one whose runs went most over what it was counted at (wagon_counted, the frame's; 0 while uncoupled: a
+// ring-out counts nothing), if any went over, and the next ones after it while their mean runs fall short of the blocks'
+// mean overshoot; it holds them (held_off, held_id: their runs skipped from the next block on, while each carries that
+// effect) and hands each hold to the frame in the wagon's own record (hold_out, its own sequence word), and counts again
+// from zero: a train still over loses its next wagon at the next eight (four) blocks. None went over: said once a window
+// (guard_out). The frame switches a held wagon off (held_down) and releases the hold once it has acted on it and the
+// wagon is coupled again after that switch-off, or its Live carries another effect (a rack silent for a while, the
+// other instrument playing, is no change); a slot built anew releases its holds.
+enum { GAUGE_WINDOW = 1000 * CYCLES_PER_MS, GAUGE_TOP = 8, GAUGE_LOUD = 1 << 21, GUARD_SHIFT = 3, GUARD_SHIFT_MASTER = 2, GAUGE_RUNS_MOST = 1 << 20,
+       GUARD_MASTER_MARGIN = 8000 };                                         // 32: the master's cover goes this far under its ceiling
+struct Gauge { u32 id, slot, start, runs, loud, top[GAUGE_TOP]; };          // the window in progress (slot + 1; 0 none yet)
+struct GaugeOut { volatile u32 seq, id, slot, level, loud; };                // its last window, for the frame
+struct Guard { u32 slot, start, over, flagged; };                            // the host's window of blocks over the ceiling (slot + 1; flagged: none picked)
+struct GuardOut { volatile u32 seq, slot, sum, none, id[WAGONS], level[WAGONS]; };   // its last act, for the frame (32: none picked; the windows to fold)
+struct HoldOut { volatile u32 seq, slot, id, run, counted, sum; };           // 32: a wagon's hold, for the frame: its runs' and counts' mean over the blocks
+static Gauge gauge[HOSTS][WAGONS];
+static GaugeOut gauge_out[HOSTS][WAGONS];
+static Guard guard[HOSTS];
+static GuardOut guard_out[HOSTS];
+static HoldOut hold_out[HOSTS][WAGONS];
+static u32 guard_sum[HOSTS];                                                 // the block's wagons' run times so far
+static u32 block_dt[HOSTS][WAGONS];                                          // 32: each wagon's, in the block so far
+static u32 over_dt[HOSTS][WAGONS], over_counted[HOSTS][WAGONS], over_sum[HOSTS];   // 32: over the blocks over the ceiling counted so far (over_sum: their sums)
+static volatile u32 wagon_counted[HOSTS][WAGONS];                            // 32: the frame's: each wagon's counted figure, of the slot the audio thread runs
+static volatile u32 wagon_ride[HOSTS];                                       // 32: the frame's: the pack's effect a sound's first wagon rides there (0 none)
+static volatile u32 held_off[HOSTS][WAGONS], held_id[HOSTS][WAGONS];         // 32: the guard's holds: the slot + 1 (0 none) and the effect held
+
+static void guard_clear(int host) {                                          // 32: a new block's sums
+    guard_sum[host] = 0;
+    for (int k = 0; k < WAGONS; ++k) block_dt[host][k] = 0;
+}
+
+// 32: the pack's effect a wagon of the slot runs now: its rack's (0 while silent), or the first wagon's ride (a sound
+// that does not ride "train": the unit's object the base wraps runs it, timed in our run). Any thread.
+static u32 carried(int host, int knob, u32 slot) {
+    u32 rack = live[host][knob].rack;
+    if (rack) return rack == (u32)RACK_SILENT ? 0u : rack;
+    return knob == mirror[CI(host, slot)] ? wagon_ride[host] : 0u;
+}
+
+static int held(int host, int knob, u32 slot) {                              // 32: its runs skipped
+    return held_off[host][knob] == slot + 1u && held_id[host][knob] == carried(host, knob, slot);
+}
+
+static int loud_at(int v) { return v >= GAUGE_LOUD || v <= -GAUGE_LOUD; }
+static int bus_loud() {                                                      // 32: the bus going in had sound
+    for (int i = 0; i < BUS_SAMPLES; i += 8) if (loud_at(run_left[i]) || loud_at(run_right[i])) return 1;
+    return 0;
+}
+
+static void gauge_clear(Gauge* g, u32 now) {
+    g->start = now;
+    g->runs = 0;
+    g->loud = 0;
+    for (int i = 0; i < GAUGE_TOP; ++i) g->top[i] = 0;
+}
+
+// 32: a coupled pack's effect's run taken (`now` its start): into its wagon's window, the window ended first when a
+// second has passed.
+static void gauge_run(int host, int knob, u32 id, u32 slot, u32 now, u32 dt, int loud) {
+    Gauge* g = &gauge[host][knob];
+    if (g->id != id || g->slot != slot + 1u) {
+        g->id = id;
+        g->slot = slot + 1u;
+        gauge_clear(g, now);
+    } else if (now - g->start >= (u32)GAUGE_WINDOW) {
+        GaugeOut* o = &gauge_out[host][knob];
+        ++o->seq;
+        o->id = id;
+        o->slot = slot;
+        o->level = g->runs >= (u32)GAUGE_TOP ? g->top[GAUGE_TOP - 1] : 0u;
+        o->loud = g->loud;
+        ++o->seq;
+        gauge_clear(g, now);
+    }
+    if (g->runs < (u32)GAUGE_RUNS_MOST) ++g->runs;
+    if (loud && g->loud < (u32)GAUGE_RUNS_MOST) ++g->loud;
+    if (dt > g->top[GAUGE_TOP - 1]) {                                        // kept longest first
+        int i = GAUGE_TOP - 1;
+        while (i > 0 && g->top[i - 1] < dt) { g->top[i] = g->top[i - 1]; --i; }
+        g->top[i] = dt;
+    }
+}
+
+static void guard_count_clear(int host) {                                    // 32: count the blocks over the ceiling from zero
+    guard[host].over = 0;
+    over_sum[host] = 0;
+    for (int k = 0; k < WAGONS; ++k) { over_dt[host][k] = 0; over_counted[host][k] = 0; }
+}
+
+// 32: a block of the slot's train ended (the master's after its second part): its sum against the ceiling; a block over
+// adds its sum and each wagon's run and count to the sums. At the eighth (the master's fourth) the wagons that ran most
+// over their counts in them are held, largest first, then (none over, or not enough) the heaviest runs of the others,
+// as many as it takes for their mean runs to cover the blocks' mean overshoot (the third review's 1: on the master one
+// at a time would lose the race with the base's own eight; its 4: counts that rose with the runs leave none over), each
+// handed to the frame in its own record; the count starts again.
+static void guard_block(int host, u32 slot) {
+    u32 sum = guard_sum[host];
+    Guard* g = &guard[host];
+    u32 now = cycles();
+    if (g->slot != slot + 1u || now - g->start >= (u32)GAUGE_WINDOW) {
+        g->slot = slot + 1u;
+        g->start = now;
+        g->flagged = 0;
+        guard_count_clear(host);
+    }
+    if (sum > ceiling_of(host)) {
+        ++g->over;
+        over_sum[host] += sum;
+        for (int k = 0; k < WAGONS; ++k) { over_dt[host][k] += block_dt[host][k]; over_counted[host][k] += wagon_counted[host][k]; }
+        u32 shift = host == MASTER_HOST ? (u32)GUARD_SHIFT_MASTER : (u32)GUARD_SHIFT;
+        if (g->over >= (1u << shift)) {
+            u32 need = (over_sum[host] >> shift) - ceiling_of(host), covered = 0, picked = 0;   // the mean overshoot (each block was over)
+            if (host == MASTER_HOST) need += (u32)GUARD_MASTER_MARGIN;     // the fourth review's 2: the master left a margin under its ceiling, a part's peaks short of the base's own eight
+            while (covered < need) {
+                int pick = -1, most = 0, heaviest = -1;
+                u32 id = 0, id_heaviest = 0, run_most = 0;
+                for (int k = 0; k < WAGONS; ++k) {                           // a pack's effect's wagon that ran in those blocks (a held one ran in none)
+                    u32 c = carried(host, k, slot);
+                    if (((picked >> k) & 1u) || !c || over_dt[host][k] == 0u) continue;
+                    int over = (int)(over_dt[host][k] - over_counted[host][k]);
+                    if (over > most) { most = over; pick = k; id = c; }      // over its count first, the most over first
+                    if (over_dt[host][k] > run_most) { run_most = over_dt[host][k]; heaviest = k; id_heaviest = c; }
+                }
+                if (pick < 0) { pick = heaviest; id = id_heaviest; }         // the fourth: none over its count (their counts rose with them), the heaviest run
+                if (pick < 0) break;
+                picked |= 1u << pick;
+                covered += over_dt[host][pick] >> shift;
+                HoldOut* h = &hold_out[host][pick];
+                ++h->seq;
+                h->slot = slot;
+                h->id = id;
+                h->run = over_dt[host][pick] >> shift;
+                h->counted = over_counted[host][pick] >> shift;
+                h->sum = sum;
+                ++h->seq;
+                held_id[host][pick] = id;
+                held_off[host][pick] = slot + 1u;                            // skipped from the next block on
+            }
+            if (picked || !g->flagged) {
+                GuardOut* o = &guard_out[host];
+                ++o->seq;
+                o->slot = slot;
+                o->sum = sum;
+                o->none = picked ? 0u : 1u;
+                for (int k = 0; k < WAGONS; ++k) {
+                    const Gauge* w = &gauge[host][k];
+                    int same = w->slot == slot + 1u && w->id != 0u && w->id == live[host][k].rack;
+                    o->id[k] = same ? w->id : 0u;
+                    o->level[k] = same && w->runs >= (u32)GAUGE_TOP ? w->top[GAUGE_TOP - 1] : 0u;
+                }
+                ++o->seq;
+            }
+            if (!picked) g->flagged = 1;                                     // none: said once a window
+            guard_count_clear(host);
+        }
+    }
+    guard_clear(host);
+}
+
 static void run_one(int host, int knob, void* obj, void* ctx) {
     u32* vtable = *(u32**)obj;
     if (vtable == 0) return;
@@ -1225,6 +1399,8 @@ static void run_one(int host, int knob, void* obj, void* ctx) {
     s->sum += dt;
     s->count += 1;
     if (dt > s->max) s->max = dt;
+    guard_sum[host] += dt;                                                   // 32
+    block_dt[host][knob] += dt;                                              // 32: the wagon's, in the block
 }
 
 // H4: a module instance's call with its fixed state pointed at its private region (section 20): the pointer-table
@@ -1618,7 +1794,8 @@ extern "C" void op1f_lfofx_extra_counts(u32* out) {
 // without), fresh until a run has reached the effect. Timed into the wagon's own measure. A run the base refuses leaves
 // the buses as they were: the wagon is silent. No line, no division, nothing of the firmware's.
 // R38: `values` the words to run on where given (the first wagon's: the unit's scratch, which stock's LFOs turn).
-static void run_rack(int host, int knob, const Wagon* w, Live* l, u32 id, const int* values) {
+// 32: a coupled run taken goes into the wagon's window (gauge_run), every run taken into the block's sum.
+static void run_rack(int host, int knob, const Wagon* w, Live* l, u32 id, const int* values, u32 slot) {
     void* obj = l->obj;
     FxMod* m = &fx_mod[host][knob];
     Op1fRackRun run;
@@ -1631,6 +1808,7 @@ static void run_rack(int host, int knob, const Wagon* w, Live* l, u32 id, const 
     run.values = values ? values : (const int*)((m->valid && m->obj == obj) ? m->words : l->ctx);
     run.on = w->coupled ? 1u : 0u;
     run.fresh = l->fresh ? 1u : 0u;
+    int loud = run.on ? bus_loud() : 0;                       // 32: before the run, the bus going in
     u32 t = cycles();
     int answer = op1f_rack_run(&op1f_card_fx_train, rack_which(host, knob), &run);
     u32 dt = cycles() - t;
@@ -1644,6 +1822,9 @@ static void run_rack(int host, int knob, const Wagon* w, Live* l, u32 id, const 
     s->sum += dt;
     s->count += 1;
     if (dt > s->max) s->max = dt;
+    guard_sum[host] += dt;                                    // 32
+    if (run.on || l->tails) block_dt[host][knob] += dt;       // 32: a ring-out's too; not a run that called nothing
+    if (run.on) gauge_run(host, knob, id, slot, t, dt, loud);
 }
 
 // P62 (fx train 30): the light look's tap (fx train/build_p62_train_light.cpp, the outside contributor's TRAIN v10 to v24,
@@ -1722,10 +1903,11 @@ static void run_positions(int host, u32 slot, int from, int to, int lamp, int ex
         int knob = (int)((ord >> (8 * pos)) & 3u);
         Wagon* w = &ws[knob];
         if (w->type < 0) continue;
+        if (held(host, knob, slot)) continue;                     // 32: the guard's wagon, while it carries what was held: silent, a ring-out cut
         if (knob == mir) {
             u32 rack = live[host][knob].rack;                     // R38: a pack's effect on the first wagon of a place in the train: its run at the train's place (on the scratch's words), or silence; never the unit's object it stands on
             if (rack) {                                           // R38: the master's on its own eight words (no LFO turns them; its effect is switched off)
-                if (extras && rack != (u32)RACK_SILENT) { run_rack(host, knob, w, &live[host][knob], rack, (const int*)(host == MASTER_HOST ? HOST[host].param_block : STOCK_CTX)); if (TV_ON(host)) tv_measure(host, knob); }
+                if (extras && rack != (u32)RACK_SILENT) { run_rack(host, knob, w, &live[host][knob], rack, (const int*)(host == MASTER_HOST ? HOST[host].param_block : STOCK_CTX), slot); if (TV_ON(host)) tv_measure(host, knob); }
                 continue;
             }
             if (mirror_held(host, slot)) continue;                // R38: its rack not ready while the slot holds its words: silence, never the unit's object on them
@@ -1736,7 +1918,7 @@ static void run_positions(int host, u32 slot, int from, int to, int lamp, int ex
             if (!extras) continue;
             u32 rack = live[host][knob].rack;                     // R5: a pack's effect on this wagon: its run, or silence
             if (rack) {
-                if (rack != (u32)RACK_SILENT) { run_rack(host, knob, w, &live[host][knob], rack, 0); if (TV_ON(host)) tv_measure(host, knob); }
+                if (rack != (u32)RACK_SILENT) { run_rack(host, knob, w, &live[host][knob], rack, 0, slot); if (TV_ON(host)) tv_measure(host, knob); }
                 continue;
             }
             if (!w->coupled) continue;
@@ -1950,6 +2132,7 @@ extern "C" void op1f_fx_chain_run(int host) {
     }
     run_left = (int*)L_BUS;                                    // 20: the instrument's buses
     run_right = (int*)R_BUS;
+    guard_clear(host);                                         // 32: this block's sums
     if (TV_ON(host)) tv_begin_block(host, slot);               // P62: the light look's tap, while its page shows this host
     if (chain_ready[host]) {
         u32 rides = op1f_train_rides;                             // R14: read once a call
@@ -1962,6 +2145,7 @@ extern "C" void op1f_fx_chain_run(int host) {
         run_positions(host, slot, 0, WAGONS, 1, extras);
         if (amount) ag_leave(host, amount, (int*)L_BUS, (int*)R_BUS);
         else if (fade) ag_fade(host, (int*)L_BUS, (int*)R_BUS);
+        guard_block(host, slot);                               // 32: the train's sum against its ceiling
     } else {                                                   // as stock: the slot's producer while fx_active
         void* obj = (void*)RD32(FX_PRODUCER);
         if (obj && RD8(HOST[host].fx_active + slot) && !mirror_held(host, slot)) run_one(host, mirror[CI(host, slot)], obj, (void*)STOCK_CTX);   // R38: not on a first wagon's pack's effect's words (silence until its rack is ready)
@@ -1994,6 +2178,7 @@ extern "C" void op1f_train_master_run(int part, int* left, int* right) {
     if (!chain_ready[host] || !place_rides(host, 0)) {         // R36: a gain applied at the block before ends with part 1's ramp to unity (ag_fade)
         if (part != 0 && ag[host].on) ag_fade(host, left, right);
         ag[host].entered = 0;
+        guard_clear(host);                                     // 32: no train, no sum
         return;
     }
     u32 t0 = cycles();
@@ -2022,6 +2207,7 @@ extern "C" void op1f_train_master_run(int part, int* left, int* right) {
         } else if (ag[host].on) ag_fade(host, left, right);   // the amount at 0: a gain of before ramped to unity, then anew
         ag[host].entered = 0;
         peak_of(host, left);
+        guard_block(host, 0);                                  // 32: both parts' wagons (part 0's left in guard_sum), against the master's ceiling
     }
     u32 total = cycles() - t0;
     volatile Stat* c = &chain_stat[host];
@@ -2423,12 +2609,40 @@ static void mark_dirty(int host) {
     if (!ls.keep_loaded) ls.loaded_slot[host] = -1;            // H5: the chain changed, the lamp goes out
 }
 
+// 32: the frame's table of the packs' effects as this unit measured them (gauge_frame), by their place in the base's
+// list, kept over a restart by the effect's name (measures_frame): the highest window level folded (cycles a
+// block), the runs whose bus going in had sound (held at SOUND_RUNS_MOST), heard once those reach HEARD_RUNS (about
+// five seconds of blocks); the level last said in the log.
+enum { HEARD_RUNS = 3445, SOUND_RUNS_MOST = 1 << 24, LEVEL_MOST = 1 << 28, MEASURE_MOST = OP1F_EFFECTS_MOST };
+struct EffectMeasure { u32 level, sound_runs, heard, said; };
+static EffectMeasure measured[MEASURE_MOST];
+// 32: the table kept over a restart (measures_frame, user/pf/fxtrain/measures.txt): read once, then marked changed at a
+// level risen, runs with sound grown while not yet heard, an effect heard; the chain's clock (st.ms) of the last change.
+static struct { u32 read, no_path, changed, changed_ms, tried, tried_ms, known, sum, length, writes, failures, same; } mk;
+
+static const EffectMeasure* measure_of(const Op1fRackEntry* e) {
+    int i = rack_index(e);
+    return i >= 0 && i < (int)MEASURE_MOST ? &measured[i] : 0;
+}
+
+// 32: the figure a pack's effect counts against the ceiling: once heard, its measured level and an eighth more; until
+// then what it declares, or that measure where it is higher already (an effect that ran heavier than it says is never
+// let back on at what it says). Every count of a pack's effect goes through here.
+static u32 pack_figure(const Op1fRackEntry* e) {
+    if (e == 0 || e->effect == 0) return 0;
+    const EffectMeasure* m = measure_of(e);
+    u32 measure = m ? m->level + (m->level >> 3) : 0u;
+    if (m && m->heard) return measure;
+    return measure > e->effect->cycles ? measure : e->effect->cycles;
+}
+static int pack_heard(const Op1fRackEntry* e) { const EffectMeasure* m = e ? measure_of(e) : 0; return m && m->heard; }
+
 // R5: a wagon's cost: a pack's effect's is what it declares (nothing while its pack is away), the first wagon's riding
 // one's likewise; the unit's own as before. `with_type` with `with_cycles` stands for a pick on `except_knob`: a pack's
-// effect's declared cost, or -1 for the type's own.
+// effect's declared cost, or -1 for the type's own. 32: a pack's effect's its figure (pack_figure).
 static u32 cargo_cost(int type, const char* name, int coupled) {
     if (type < 0 || type >= TYPES || !coupled) return 0;
-    if (name && name[0]) { const Op1fRackEntry* e = rack_find(name); return e ? e->effect->cycles : 0u; }
+    if (name && name[0]) { const Op1fRackEntry* e = rack_find(name); return e ? pack_figure(e) : 0u; }
     return COST_MAX[type];
 }
 
@@ -2440,7 +2654,7 @@ static u32 mirror_runs(int host, u32 slot) {
     int type = slot_type(host, slot);
     if (type < 0 || type >= TYPES) return 0;
     const Op1fRackEntry* riding = mirror_riding(host, slot);
-    return riding && rack_rides(riding) == type ? riding->effect->cycles : COST_MAX[type];
+    return riding && rack_rides(riding) == type ? pack_figure(riding) : COST_MAX[type];   // 32: its figure
 }
 
 // 17: at a turn or a hold (`at_turn`) the first wagon counts no less than what runs there; the needle says what the
@@ -2606,6 +2820,7 @@ static u8 turn_passed[HOSTS][WAGONS];                          // 17: the knob's
 static volatile int browse_knob[HOSTS] = { -1, -1, -1 };      // the knob whose turn stands on such an effect, or -1
 static volatile int browse_item[HOSTS], browse_type[HOSTS];   // the effect, an item of the picker's order; the type it stands on
 static volatile u32 browse_slot[HOSTS], browse_need[HOSTS], browse_left[HOSTS];   // the slot; its cost, and what the ceiling leaves it (cycles a block)
+static volatile u32 browse_declared[HOSTS];                   // 32: that cost is what a pack's effect declares (not yet heard), for the line
 static volatile u32 browse_stands;                            // stands since the start, for the log
 
 static void browse_end(int host) { browse_knob[host] = -1; }
@@ -2652,8 +2867,11 @@ static void pick(int host, int knob, int delta) {
         if (!e && type >= 0 && type_in_use(host, slot, type, knob)) continue;
         int back = !e && type >= 0 && riding && type == rack_rides(riding);  // 17: such a pick brings the ride back
         const Op1fRackEntry* over_as = e;
-        int over = type >= 0 && chain_cost(host, slot, knob, type, e ? (int)e->effect->cycles : -1) > ceiling_of(host);
-        if (!over && back && chain_cost(host, slot, knob, type, (int)riding->effect->cycles) > ceiling_of(host)) {
+        // 32: an uncoupled wagon costs nothing: its turn walks on as on an empty train (its coupling is held to the ceiling);
+        // but the first wagon's turn is held to it still (31's rule): the unit's own effect switch couples it with no check
+        int held = w->coupled || knob == mirror[CI(host, slot)];
+        int over = held && type >= 0 && chain_cost(host, slot, knob, type, e ? (int)pack_figure(e) : -1) > ceiling_of(host);   // 32: a pack's effect at its figure
+        if (!over && back && held && chain_cost(host, slot, knob, type, (int)pack_figure(riding)) > ceiling_of(host)) {
             over = 1;                                                        // 17: and it has to fit as that too
             over_as = riding;
         }
@@ -2665,7 +2883,8 @@ static void pick(int host, int knob, int delta) {
             browse_item[host] = item;
             browse_type[host] = type;
             browse_slot[host] = slot;
-            browse_need[host] = over_as ? over_as->effect->cycles : COST_MAX[type];
+            browse_need[host] = over_as ? pack_figure(over_as) : COST_MAX[type];
+            browse_declared[host] = over_as && !pack_heard(over_as) && pack_figure(over_as) == over_as->effect->cycles ? 1u : 0u;   // 32: its figure is what it declares
             browse_left[host] = others >= ceiling ? 0u : ceiling - others;
             browse_knob[host] = knob;
             ++browse_stands;
@@ -2721,7 +2940,7 @@ static void move_wagon(int host, int knob, int delta) {
 static void couple(int host, u32 slot, int knob, int coupled) {
     Wagon* w = &wagons[CI(host, slot)][knob];
     const char* wish = rack_name[CI(host, slot)][knob];
-    w->coupled = coupled ? 1 : 0;
+    w->coupled = coupled ? 1 : 0;                                            // 32: coupled again, a guard's hold on it ends at the next frame (guard_frame)
     if (knob == mirror[CI(host, slot)]) {
         int owed = coupled && (w->type < 0 || slot_type(host, slot) != w->type || wish[0]);
         if (!coupled || w->type < 0 || (slot_type(host, slot) == w->type && !wish[0])) {
@@ -2744,8 +2963,8 @@ static void couple(int host, u32 slot, int knob, int coupled) {
 }
 
 // A hold of the wagon's knob couples or uncouples it. 17: a coupling is held to the ceiling as a pick is, a pack's
-// effect by what it declares: over it the wagon stays uncoupled, nothing is written and the refusal shows. Uncoupling
-// and coupling an empty wagon always go through.
+// effect by what it declares (32: by its figure, pack_figure): over it the wagon stays uncoupled, nothing is written
+// and the refusal shows. Uncoupling and coupling an empty wagon always go through.
 static void set_coupled(int host, int knob, int coupled) {
     u32 slot = gui_slot(host);
     Wagon* w = &wagons[CI(host, slot)][knob];
@@ -2758,6 +2977,183 @@ static void set_coupled(int host, int knob, int coupled) {
     }
     couple(host, slot, knob, coupled);
     mark_dirty(host);
+}
+
+// ---------------------------------------------------------------- 32: the measure and the guard, the frame's side
+
+// 32: the place in the base's list of the effect of an id (-1: none, or past the table).
+static int measure_index_of(u32 id) {
+    if (id == 0) return -1;
+    u32 n = rack_entry_count;
+    for (u32 i = 0; i < n && i < (u32)MEASURE_MOST; ++i) {
+        const Op1fRackEntry* e = rack_entry(i);
+        if (e && e->id == id) return (int)i;
+    }
+    return -1;
+}
+
+// 32: a window's level and its runs with sound folded into the effect's measure (the level the highest folded); answers
+// the figure the effect was counted at before (0 for an id of no effect in the list). Said in the log: the effect
+// heard, and its level risen by more than an eighth over what was said last.
+static u32 measure_fold(u32 id, u32 level, u32 loud) {
+    int i = measure_index_of(id);
+    const Op1fRackEntry* e = i >= 0 ? rack_entry((u32)i) : 0;
+    if (e == 0 || e->effect == 0) return 0;
+    u32 before = pack_figure(e);
+    EffectMeasure* m = &measured[i];
+    u32 was_level = m->level, was_runs = m->sound_runs, was_heard = m->heard;
+    if (level > (u32)LEVEL_MOST) level = LEVEL_MOST;
+    if (level > m->level) m->level = level;
+    m->sound_runs = loud >= (u32)SOUND_RUNS_MOST - m->sound_runs ? (u32)SOUND_RUNS_MOST : m->sound_runs + loud;
+    if (!m->heard && m->sound_runs >= (u32)HEARD_RUNS) {
+        m->heard = 1;
+        m->said = m->level;
+        STOCK_LOG(3, LOG_FILE, 54, "chain measure: '%s' heard: counted at %u a block from now on (its level %u, the 8th longest run of a second, + 1/8), not the %u declared",   // 32: within the logger's line
+                  rack_name_of(e), pack_figure(e), m->level, e->effect->cycles);
+    } else if (m->heard && m->level - m->said > (m->said >> 3)) {
+        STOCK_LOG(3, LOG_FILE, 55, "chain measure: '%s' rose to a level of %u cycles a block, more than an eighth over the %u said before: counted at %u from now on",
+                  rack_name_of(e), m->level, m->said, pack_figure(e));
+        m->said = m->level;
+    }
+    if (m->level > was_level || (!was_heard && (m->heard || m->sound_runs != was_runs))) {   // 32: the kept table changed
+        mk.changed = 1;
+        mk.changed_ms = st.ms;
+    }
+    return before;
+}
+
+// 32: each wagon's last window as the frame folded it: its effect's id, the slot, the level, and that level less the
+// figure the effect was counted at then (above 0: it ran heavier than it was counted).
+static u32 gauge_seen[HOSTS][WAGONS], gauge_id[HOSTS][WAGONS], gauge_slot[HOSTS][WAGONS], gauge_level[HOSTS][WAGONS];
+static int gauge_excess[HOSTS][WAGONS];
+static u32 guard_seen[HOSTS], guard_lines;
+enum { GUARD_LINES = 64, NOTICE_MS = 5000 };
+
+// 32: the warning of a wagon the guard switched off (his pick of 2026-12-11: a red box as the base's LOW MEMORY, on any
+// screen, in the top right corner, about five seconds; painted by the frame function, op1f_chain_notice): the effect's
+// name, and the chain's clock (st.ms) it shows until.
+static char notice_name[RACK_NAME];
+static u32 notice_until;
+static u32 notice_count;                                       // switch-offs warned since the start
+
+static void notice_put(const char* name) {
+    name_put(notice_name, name);
+    notice_until = st.ms + (u32)NOTICE_MS;
+    if (notice_until == 0) notice_until = 1;
+    ++notice_count;
+}
+
+// 32: the warning for the frame function: the effect's name into `out` (`room` bytes, at least 2) and 1 while it
+// shows; 0 and "" when none does. The frame's thread only.
+extern "C" int op1f_chain_notice(char* out, int room) asm("op1f_chain_notice");
+extern "C" int op1f_chain_notice(char* out, int room) {
+    if (out == 0 || room < 2) return 0;
+    out[0] = 0;
+    if (notice_until == 0 || (int)(notice_until - st.ms) <= 0) { notice_until = 0; return 0; }
+    int i = 0;
+    for (; i < room - 1 && i < RACK_NAME - 1 && notice_name[i]; ++i) out[i] = notice_name[i];
+    out[i] = 0;
+    return 1;
+}
+
+static void gauge_take(int host, int knob, u32 id, u32 slot, u32 level, u32 loud, int keep_larger) {
+    int excess = (int)level - (int)measure_fold(id, level, loud);
+    if (keep_larger && gauge_id[host][knob] == id && gauge_slot[host][knob] == slot && gauge_excess[host][knob] >= excess) return;
+    gauge_id[host][knob] = id;
+    gauge_slot[host][knob] = slot;
+    gauge_level[host][knob] = level;
+    gauge_excess[host][knob] = excess;
+}
+
+// 32: the audio thread's windows ended since the last frame, folded (one a wagon a frame; a window lasts a second).
+static void gauge_frame() {
+    for (int h = 0; h < HOSTS; ++h)
+        for (int k = 0; k < WAGONS; ++k) {
+            const GaugeOut* o = &gauge_out[h][k];
+            u32 seq = o->seq;
+            if ((seq & 1u) || seq == gauge_seen[h][k]) continue;
+            u32 id = o->id, slot = o->slot, level = o->level, loud = o->loud;
+            if (seq != o->seq) continue;                                   // written meanwhile: at the next frame
+            gauge_seen[h][k] = seq;
+            gauge_take(h, k, id, slot, level, loud, 0);
+        }
+}
+
+// 32: the guard's acts on the audio thread (a sound's eight blocks over its ceiling in a second, the master's four, counted
+// again after each). The host's last act first: the wagons' windows folded, and where none went over its count, a line.
+// Then every wagon's new hold, each in its own record, so that two holds between two frames are both taken: the wagon
+// switched off, a coupled one as a hold's uncoupling does, with the refusal's flash when that train is on the screen
+// (its hold then held to its new figure), an uncoupled one left so and silent; either way the red box and a line, and
+// the hold marked as the frame's switch-off (held_down), whatever the wagon carries by now (the fourth review's 1: a
+// turn off and back within the knob's rest left a coupled wagon silent for good): a hold couples it again.
+static u32 hold_seen[HOSTS][WAGONS];
+static u8 held_down[HOSTS][WAGONS];                                          // 32: the hold's wagon uncoupled (or left so) by the frame: a coupling again ends it
+
+static void guard_frame() {
+    for (int host = 0; host < HOSTS; ++host) {
+        u32 shift = host == MASTER_HOST ? (u32)GUARD_SHIFT_MASTER : (u32)GUARD_SHIFT;
+        u32 slots = host == MASTER_HOST ? 1u : (u32)SLOTS;
+        const GuardOut* o = &guard_out[host];
+        u32 seq = o->seq;
+        if (!(seq & 1u) && seq != guard_seen[host]) {
+            u32 slot = o->slot, sum = o->sum, none = o->none, ids[WAGONS], levels[WAGONS];
+            for (int k = 0; k < WAGONS; ++k) { ids[k] = o->id[k]; levels[k] = o->level[k]; }
+            if (seq == o->seq && slot < slots) {                           // else written meanwhile: at the next frame
+                guard_seen[host] = seq;
+                for (int k = 0; k < WAGONS; ++k) if (ids[k]) gauge_take(host, k, ids[k], slot, levels[k], 0, 1);   // their windows so far
+                if (none && guard_lines < (u32)GUARD_LINES) {
+                    ++guard_lines;
+                    STOCK_LOG(2, LOG_FILE, 56, "chain guard: %s s%u: block %u over ceiling %u %u times in 1 s: no pack's effect ran, none switched off",
+                              host_word(host), slot, sum, ceiling_of(host), 1u << shift);
+                }
+            }
+        }
+        for (int k = 0; k < WAGONS; ++k) {
+            const HoldOut* h = &hold_out[host][k];
+            u32 hs = h->seq;
+            if ((hs & 1u) || hs == hold_seen[host][k]) continue;
+            u32 slot = h->slot, id = h->id, run = h->run, counted = h->counted, sum = h->sum;
+            if (hs != h->seq) continue;                                    // written meanwhile: at the next frame
+            hold_seen[host][k] = hs;
+            held_down[host][k] = 0;
+            if (slot >= slots) continue;
+            int at = measure_index_of(id);
+            const Op1fRackEntry* e = at >= 0 ? rack_entry((u32)at) : 0; // the held effect (0: its pack away by now)
+            Wagon* w = &wagons[CI(host, slot)][k];
+            int was = w->coupled;
+            if (was) {                                                     // the fourth review's 1: whatever the wagon carries by now (a turn off and back
+                couple(host, slot, k, 0);                                  // within the rest, its pack away), so that a hold ends a hold
+                mark_dirty(host);
+                if (slot == gui_slot(host)) refuse(host, k, w->type, rack_name_of(e));
+            }
+            held_down[host][k] = 1;
+            if (e == 0) continue;                                          // the box and the line only for an effect still known
+            notice_put(rack_name_of(e));                                   // 32: the red box, on any screen
+            if (guard_lines < (u32)GUARD_LINES) {
+                ++guard_lines;
+                STOCK_LOG(2, LOG_FILE, 56, "chain guard: %s s%u knob %d '%s' switched off (%s): it ran %u, counted %u; block %u over ceiling %u %u times in 1 s",
+                          host_word(host), slot, k, rack_name_of(e), was ? "coupled" : "uncoupled", run, counted, sum, ceiling_of(host), 1u << shift);
+            }
+        }
+    }
+    // 32: each wagon's counted figure and a sound's first wagon's ride, of the slot the audio thread runs, for its next
+    // pick. Then the holds the frame has taken (held_off read before the record's sequence word: the audio thread runs
+    // whole between two of the frame's reads) end once their wagon, switched off by the frame, is coupled again by any
+    // path (a hold, a load, the unit's own switch), or once its Live carries another effect (the knob's rest after a
+    // turn); a rack silent for a while (the other instrument plays, its pack away) is no change (the third review's 2, 3).
+    for (int host = 0; host < HOSTS; ++host) {
+        u32 slot = host == MASTER_HOST ? 0u : RD32(HOST[host].built_slot) & 7u;
+        for (int k = 0; k < WAGONS; ++k) wagon_counted[host][k] = wagon_cost(host, slot, k, 0);
+        wagon_ride[host] = host < INSTRUMENTS && mirror_ride_slot[host] == slot ? mirror_ride_id[host] : 0u;
+        for (int k = 0; k < WAGONS; ++k) {
+            u32 at = held_off[host][k];
+            if (at == 0 || hold_out[host][k].seq != hold_seen[host][k]) continue;
+            int end = at > (host == MASTER_HOST ? 1u : (u32)SLOTS);
+            if (!end && live[host][k].rack != (u32)RACK_SILENT && held_id[host][k] != carried(host, k, at - 1u)) end = 1;
+            if (!end && held_down[host][k] && wagons[CI(host, at - 1u)][k].coupled) end = 1;
+            if (end) { held_off[host][k] = 0; held_down[host][k] = 0; }
+        }
+    }
 }
 
 // H3's whole-chain bypass under shift + T3 (toggle_bypass) is gone since H5: the key opens the presets list, and a
@@ -2876,10 +3272,15 @@ static void list_frame(int host);
 // while shift is held), its release as the same key at key-up; then, when the knob was not turned while pressed,
 // the key handler 0x8c0b1468 synthesizes a click, the key 54 + knob at key-down (shifted by shift at the release)
 // and at key-up. On the train the press starts the hold timer (frame_host fires it), the release ends it, and the
-// click is the tap unless a hold fired just before it.
+// click is the tap unless a hold fired just before it (32: or the press ended that knob's stand: it only ends it).
+static u8 stand_pressed[HOSTS][WAGONS];                         // 32: the press ended this knob's own stand: its click opens nothing
+
 static void knob_press(int host, int knob, int shifted) {
     int gap = (int)st.ms - st.last_turn_ms[host][knob];
+    int stood = browse_knob[host] == knob && browse_slot[host] == gui_slot(host);   // 32: the stand the page shows, on this knob
     browse_end(host);                                                        // 20: a press ends a turn's stand
+    if (stood && st.refused_knob[host] == knob) st.flash_until[host] = (int)st.frames;   // 32: and its refusal: the wagon's own name at once
+    stand_pressed[host][knob] = (u8)stood;
     st.pressed[host][knob] = 1;
     st.press_ms[host][knob] = (int)st.ms;
     st.press_shift[host][knob] = shifted;
@@ -2892,7 +3293,8 @@ static void knob_press(int host, int knob, int shifted) {
 }
 
 static void knob_release(int host, int knob) {
-    if (st.pressed[host][knob] && st.acted[host][knob]) st.swallow_until[host][knob] = (int)st.frames + SWALLOW_FRAMES;
+    if (st.pressed[host][knob] && (st.acted[host][knob] || stand_pressed[host][knob])) st.swallow_until[host][knob] = (int)st.frames + SWALLOW_FRAMES;   // 32: the click after a stand's press too
+    stand_pressed[host][knob] = 0;
     st.pressed[host][knob] = 0;
 }
 
@@ -2902,7 +3304,7 @@ static void knob_release(int host, int knob) {
 // first wagon's wish of one: nothing. 20: on the master's train as on a sound's (the input unit's frame closes the
 // master's train once the base says the page stands under it); the master's first wagon, its own effect, stays the unit's page.
 static int knob_click(int host, int knob, int shifted) {
-    if ((int)st.frames < st.swallow_until[host][knob]) {                   // the click after a hold
+    if ((int)st.frames < st.swallow_until[host][knob]) {                   // the click after a hold (32: or a stand's press)
         st.swallow_until[host][knob] = 0;
         ++st.swallowed;
         return 1;
@@ -4233,6 +4635,255 @@ static void save_pending() {
     if (!st.dirty[0] && !st.dirty[1] && !st.dirty[MASTER_HOST]) return;
     st.dirty[0] = st.dirty[1] = st.dirty[MASTER_HOST] = 0;
     save_file();
+}
+
+// ---------------------------------------------------------------- 32: the measures kept over a restart
+
+// 32: the packs' effects' measures (measured[]) in the pack's own folder, the second of its card (the place "fxtrain",
+// not shown in the disk mode): user/pf/fxtrain/measures.txt, its path asked of the base (op1f_path). Plain text: the
+// line MEASURES_HEAD, then a line an effect, `<level> <runs with sound> <name>`, in decimal, the name last (up to
+// fifteen characters, as the base lists it). Read once, at the first frame the base's list is known, before
+// gauge_frame folds: a line whose effect is in the list fills its measure (heard from HEARD_RUNS runs with sound on); a
+// line whose effect is not (its pack away) is kept aside and written back as it was. No file: nothing measured yet,
+// quietly; a wrong header: the file ignored; a line it cannot read: that line ignored; a line said for each. Written as
+// the chain's file is (a spare file in tmp/ renamed over the file), by the frame alone, never while the disk mode is
+// open, ten seconds after the last change and at most once a minute; a text whose sum and length match what the file
+// holds is not written; a failed write is counted, said (four times at most) and tried again at the next change.
+static const char MEASURES_NAME[] = "measures.txt", MEASURES_SPARE[] = "tmp/fxtrain_measures.part", MEASURES_HEAD[] = "fx train measures 1";
+static const u32 DISK_OPEN = 0x84d25bccu;             // not 0 while the disk mode is open (the base reads it into the frame's `disk`; mtp::init writes it, mtp::shutdown clears it)
+enum { MEASURES_FOLDER = 1, MEASURES_LINE = 64, MEASURES_CHUNK = 256, MEASURES_QUIET_MS = 10000, MEASURES_EVERY_MS = 60000,
+       MEASURES_WRITE_LINES = 16, MEASURES_FAIL_LINES = 4, MEASURES_BAD_LINES = 8 };
+struct MeasureKept { char name[RACK_NAME]; u32 level, sound_runs; };
+static MeasureKept measures_kept[MEASURE_MOST];       // the lines of effects not in the list, as read
+static char measures_path[PATH_ROOM], measures_text[MEASURES_CHUNK], measures_row[MEASURES_LINE];   // the frame's alone
+static struct { u32 lines, matched, kept, ignored, said; u32 seen[(MEASURE_MOST + 31) / 32]; } mr;    // the read's counts
+
+static u32 measures_sum(u32 h, const char* t, u32 n) {                       // FNV-1a, carried on
+    for (u32 i = 0; i < n; ++i) { h ^= (u8)t[i]; h *= 16777619u; }
+    return h;
+}
+
+// 32: a decimal number of up to nine digits at *p, held to `most`; 0 when there is none.
+static int measures_number(const char** p, const char* end, u32 most, u32* out) {
+    const char* q = *p;
+    u32 v = 0;
+    int digits = 0;
+    while (q < end && *q >= '0' && *q <= '9') {
+        if (++digits > 9) return 0;
+        v = v * 10u + (u32)(*q - '0');
+        ++q;
+    }
+    if (digits == 0) return 0;
+    *out = v > most ? most : v;
+    *p = q;
+    return 1;
+}
+
+static int measures_space(const char** p, const char* end) {                 // one space or more
+    const char* q = *p;
+    while (q < end && *q == ' ') ++q;
+    if (q == *p) return 0;
+    *p = q;
+    return 1;
+}
+
+static void measures_ignored(u32 number, const char* line, const char* why) {
+    ++mr.ignored;
+    if (mr.said >= (u32)MEASURES_BAD_LINES) return;
+    ++mr.said;
+    STOCK_LOG(2, LOG_FILE, 58, "chain measures: %s line %u ignored (%s): '%s'", measures_path, number, why, line);
+}
+
+// 32: one line of the file past its header (`n` characters, `long_line` when it ran past the row's room).
+static void measures_take(char* line, u32 n, int long_line, u32 number) {
+    while (n > 0 && line[n - 1] == '\r') line[--n] = 0;                      // a line ended as Windows ends them
+    if (n == 0 && !long_line) return;                                         // an empty line: nothing
+    ++mr.lines;
+    const char* p = line;
+    const char* end = line + n;
+    u32 level = 0, runs = 0;
+    if (long_line || !measures_number(&p, end, (u32)LEVEL_MOST, &level) || !measures_space(&p, end) ||
+        !measures_number(&p, end, (u32)SOUND_RUNS_MOST, &runs) || !measures_space(&p, end)) {
+        measures_ignored(number, line, long_line ? "too long" : "not '<level> <runs with sound> <name>'");
+        return;
+    }
+    u32 chars = (u32)(end - p);
+    char name[RACK_NAME];
+    int fine = chars >= 1 && chars < (u32)RACK_NAME;
+    for (u32 i = 0; fine && i < chars; ++i) fine = p[i] >= 0x20 && p[i] <= 0x7e;
+    if (!fine) { measures_ignored(number, line, "a name of 1 to 15 plain characters"); return; }
+    for (u32 i = 0; i < (u32)RACK_NAME; ++i) name[i] = i < chars ? p[i] : 0;
+    const Op1fRackEntry* e = rack_find(name);
+    int i = e ? rack_index(e) : -1;
+    if (i >= 0 && i < (int)MEASURE_MOST) {
+        u32 bit = 1u << (i & 31);
+        if (mr.seen[i >> 5] & bit) { measures_ignored(number, line, "the effect's second line"); return; }
+        mr.seen[i >> 5] |= bit;
+        EffectMeasure* m = &measured[i];
+        m->level = level;
+        m->sound_runs = runs;
+        m->heard = runs >= (u32)HEARD_RUNS ? 1u : 0u;
+        m->said = m->heard ? level : 0u;
+        ++mr.matched;
+        return;
+    }
+    for (u32 k = 0; k < mr.kept; ++k)
+        if (name_same(measures_kept[k].name, name)) { measures_ignored(number, line, "the effect's second line"); return; }
+    if (mr.kept >= (u32)MEASURE_MOST) { measures_ignored(number, line, "no room to keep it"); return; }
+    MeasureKept* k = &measures_kept[mr.kept++];
+    name_put(k->name, name);
+    k->level = level;
+    k->sound_runs = runs;
+}
+
+// 32: the header (1) or not (0).
+static int measures_header(char* line, u32 n, int long_line) {
+    while (n > 0 && line[n - 1] == '\r') line[--n] = 0;
+    if (long_line) return 0;
+    u32 i = 0;
+    for (; MEASURES_HEAD[i]; ++i) if (i >= n || line[i] != MEASURES_HEAD[i]) return 0;
+    return i == n;
+}
+
+static void measures_read() {
+    int got = op1f_path(&op1f_card_fx_train, (unsigned)MEASURES_FOLDER, MEASURES_NAME, measures_path, (unsigned)PATH_ROOM);
+    if (got <= 0) {
+        mk.no_path = 1;
+        measures_path[0] = 0;
+        STOCK_LOG(2, LOG_FILE, 57, "chain measures: no path for %s in the pack's second folder (%d): the measures last this start only", MEASURES_NAME, got);
+        return;
+    }
+    int size = STOCK_FILE_SIZE(measures_path);
+    if (size <= 0) return;                                                    // nothing measured yet, quietly
+    int handle = STOCK_OPEN(measures_path, SAVE_READ_MODE);
+    if (handle < 0) return;
+    u32 at = 0, number = 0, total = 0, h = 2166136261u;
+    int long_line = 0, header = -1;                                           // header: -1 not read yet, 0 wrong, 1 read
+    while (total < (u32)size && header != 0) {
+        u32 ask = (u32)size - total;
+        if (ask > (u32)MEASURES_CHUNK) ask = MEASURES_CHUNK;
+        int n = STOCK_READ(measures_text, 1, ask, handle);
+        if (n <= 0) break;
+        h = measures_sum(h, measures_text, (u32)n);
+        total += (u32)n;
+        for (int i = 0; i < n && header != 0; ++i) {
+            char c = measures_text[i];
+            if (c != '\n') {
+                if (at < (u32)MEASURES_LINE - 1) measures_row[at++] = c; else long_line = 1;
+                continue;
+            }
+            measures_row[at] = 0;
+            ++number;
+            if (header < 0) header = measures_header(measures_row, at, long_line); else measures_take(measures_row, at, long_line, number);
+            at = 0;
+            long_line = 0;
+        }
+    }
+    STOCK_CLOSE(handle);
+    if (header != 0 && (at || long_line)) {                                   // the last line, no newline behind it
+        measures_row[at] = 0;
+        ++number;
+        if (header < 0) header = measures_header(measures_row, at, long_line); else measures_take(measures_row, at, long_line, number);
+    }
+    if (header <= 0) {
+        STOCK_LOG(2, LOG_FILE, 74, "chain measures: %s does not begin with '%s': the file ignored, written anew at the next change", measures_path, MEASURES_HEAD);
+        return;
+    }
+    if (total == (u32)size) { mk.known = 1; mk.sum = h; mk.length = total; }
+    STOCK_LOG(3, LOG_FILE, 57, "chain measures: %s read: %u lines, %u effects of the list, %u kept aside (their packs away), %u ignored",
+              measures_path, mr.lines, mr.matched, mr.kept, mr.ignored);
+}
+
+// 32: the text, gathered in measures_text and written to `handle` when it is 0 or more: its sum and length, the lines
+// of effects of the list and kept aside (MEASURE_MOST lines in all at most); 0 when a write fell short.
+static int measures_put(int handle, u32* sum, u32* length, u32* effects, u32* kept) {
+    u32 h = 2166136261u, total = 0, at = 0, lines = 0;
+    int fine = 1;
+    *effects = *kept = 0;
+    char* t = measures_text;
+    u32 head = 0;
+    for (; MEASURES_HEAD[head]; ++head) t[head] = MEASURES_HEAD[head];
+    t[head] = '\n';
+    at = head + 1;
+    u32 n = rack_entry_count;
+    for (u32 i = 0; i < n + mr.kept && lines < (u32)MEASURE_MOST; ++i) {
+        u32 level = 0, runs = 0;
+        const char* name = "";
+        if (i < n) {
+            const Op1fRackEntry* e = i < (u32)MEASURE_MOST ? rack_entry(i) : 0;
+            if (e == 0 || e->effect == 0 || (measured[i].level == 0 && measured[i].sound_runs == 0) || rack_name_of(e)[0] == 0) continue;
+            level = measured[i].level; runs = measured[i].sound_runs; name = rack_name_of(e);
+            ++*effects;
+        } else {
+            const MeasureKept* k = &measures_kept[i - n];
+            level = k->level; runs = k->sound_runs; name = k->name;
+            ++*kept;
+        }
+        ++lines;
+        if (at + (u32)MEASURES_LINE > (u32)MEASURES_CHUNK) {                 // the gathered lines out first
+            h = measures_sum(h, t, at);
+            total += at;
+            if (handle >= 0 && fine) fine = STOCK_WRITE(t, 1, at, handle) == (int)at;
+            at = 0;
+        }
+        char* p = put_int(t + at, (int)level);
+        *p++ = ' ';
+        p = put_int(p, (int)runs);
+        *p++ = ' ';
+        for (int c = 0; c < RACK_NAME - 1 && name[c]; ++c) *p++ = name[c];
+        *p++ = '\n';
+        at = (u32)(p - t);
+    }
+    h = measures_sum(h, t, at);
+    total += at;
+    if (handle >= 0 && fine && at) fine = STOCK_WRITE(t, 1, at, handle) == (int)at;
+    *sum = h;
+    *length = total;
+    return fine;
+}
+
+static void measures_write() {
+    mk.changed = 0;
+    u32 sum = 0, length = 0, effects = 0, kept = 0;
+    measures_put(-1, &sum, &length, &effects, &kept);
+    if (mk.known && sum == mk.sum && length == mk.length) { ++mk.same; return; }   // what the file holds already
+    mk.tried = 1;
+    mk.tried_ms = st.ms;
+    int handle = STOCK_OPEN(MEASURES_SPARE, SAVE_WRITE_MODE);
+    int done = handle >= 0 ? measures_put(handle, &sum, &length, &effects, &kept) : 0;
+    if (handle >= 0) STOCK_CLOSE(handle);
+    int renamed = done ? STOCK_RENAME(MEASURES_SPARE, measures_path) : 0;
+    int size = renamed ? STOCK_FILE_SIZE(measures_path) : -1;
+    if (size != (int)length) {
+        mk.known = 0;                                                         // written whatever the next text is
+        ++mk.failures;
+        if (mk.failures <= (u32)MEASURES_FAIL_LINES)
+            STOCK_LOG(1, LOG_FILE, 73, "chain measures: %s NOT written (%u bytes; spare %d, written %d, renamed %d, size %d): tried again at the next change",
+                      measures_path, length, handle, done, renamed, size);
+        return;
+    }
+    mk.known = 1;
+    mk.sum = sum;
+    mk.length = length;
+    ++mk.writes;
+    if (mk.writes <= (u32)MEASURES_WRITE_LINES)
+        STOCK_LOG(3, LOG_FILE, 59, "chain measures: %s written, %u bytes: %u effects of the list, %u kept aside (their packs away); write %u of this start",
+                  measures_path, length, effects, kept, mk.writes);
+}
+
+// 32: the frame's step, before gauge_frame: the file read once the base's list is known, then written when due.
+static void measures_frame() {
+    if (!mk.read) {
+        if (rack_entries == 0) return;                                        // the base's list not known yet
+        mk.read = 1;
+        measures_read();
+        return;
+    }
+    if (!mk.changed || mk.no_path) return;
+    if (st.ms - mk.changed_ms < (u32)MEASURES_QUIET_MS) return;                // ten seconds after the last change
+    if (mk.tried && st.ms - mk.tried_ms < (u32)MEASURES_EVERY_MS) return;     // once a minute at most
+    if (RD32(DISK_OPEN) != 0) return;                                          // the computer owns the folders: after it
+    measures_write();
 }
 
 // ---------------------------------------------------------------- the presets (H5, section 21; the files H6, section 22)
@@ -5706,6 +6357,7 @@ static void rack_frame(int host, u32 slot) {
 // plays, a pack's effect is told fresh). No block runs them meanwhile (chain_ready).
 static void make_live(int host, u32 slot, int drop_push) {
     chain_ready[host] = 0;
+    for (int k = 0; k < WAGONS; ++k) { held_off[host][k] = 0; held_down[host][k] = 0; }   // 32: built anew: no guard's hold
     for (int k = 0; k < WAGONS; ++k) {
         Wagon* w = &wagons[CI(host, slot)][k];
         if (k == mirror[CI(host, slot)] && mirror_carries(host, slot)) {      // R38: a pack's effect in the train: its rack at once (no block runs meanwhile), not a Live left empty until the knob's rest
@@ -5724,6 +6376,7 @@ static void make_live(int host, u32 slot, int drop_push) {
 
 // 20: a turn's stand on an effect over the ceiling, said once in the log: what it needs, and what each other wagon
 // counts against the ceiling (the first wagon no less than what runs there), so that a unit's log shows the sum.
+// 32: in fewer words, the wagons' counts by knob, no names (the line within the logger's limit).
 static void stand_log(int host, u32 slot) {
     static u32 said, lines;
     int knob = browse_knob[host];
@@ -5733,9 +6386,8 @@ static void stand_log(int host, u32 slot) {
     ++lines;
     u32 c[WAGONS];
     for (int k = 0; k < WAGONS; ++k) c[k] = k == knob ? 0u : wagon_cost(host, slot, k, 1);
-    STOCK_LOG(3, LOG_FILE, 48, "chain stand: %s s%u knob %d stands on '%s' (%u cycles a block), not put on: the other wagons count %u, %u, %u, %u (%s, %s, %s, %s; the first wagon knob %d) and leave it %u of %u",
-              host_word(host), slot, knob, order_name(browse_item[host]), browse_need[host], c[0], c[1], c[2], c[3],
-              knob == 0 ? "-" : wagon_word(host, slot, 0), knob == 1 ? "-" : wagon_word(host, slot, 1), knob == 2 ? "-" : wagon_word(host, slot, 2), knob == 3 ? "-" : wagon_word(host, slot, 3),
+    STOCK_LOG(3, LOG_FILE, 48, "chain stand: %s s%u knob %d on '%s', %s %u: knobs 0-3 count %u %u %u %u (first %d), leave %u of %u",
+              host_word(host), slot, knob, order_name(browse_item[host]), browse_declared[host] ? "declared" : "measured", browse_need[host], c[0], c[1], c[2], c[3],   // 32
               mirror[CI(host, slot)], browse_left[host], ceiling_of(host));
 }
 
@@ -6238,6 +6890,9 @@ extern "C" void op1f_chain_frame(u16* fb) {
     st.last_cycles = now;
     for (int h = 0; h < HOSTS; ++h)
         for (u32 s = 0; s < (h == MASTER_HOST ? 1u : (u32)SLOTS); ++s) if (!initialised[CI(h, s)]) init_slot(h, s);
+    measures_frame();                                              // 32: the measures kept over a restart: read once the list is known, written when due
+    gauge_frame();                                              // 32: the packs' effects' windows folded, then a train over its ceiling
+    guard_frame();
     order_fazer = RD8(FAZER_SHOWN) ? 1u : 0u;                      // 21: what the picker's order needs of the frame, read where R6b made its table (order_build)
     if (master_ride_ended) {                                       // R38: the master taken off the train
         master_ride_ended = 0;
