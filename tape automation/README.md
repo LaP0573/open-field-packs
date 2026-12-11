@@ -43,6 +43,27 @@ With the tape key up, each mark is a small notch on its track's lane. It leans t
 - With a theme that draws the tracks in other places, the marks stand where the tracks would be without it, until the theme says where it draws them. With 8 tracks under the CONSOLE theme of themes 20, a mark on track 2 shows on the theme's track 6.
 - The tape's own undo and redo (hold tape, press an arrow) leave the marks as they are.
 
+## For theme makers
+
+If your pack redraws the tape screen, it can draw the level page in its own style instead of having tape automation's page cut across it. Copy [`build_r41_levels_exports.h`](build_r41_levels_exports.h) into your pack and include it. It declares four names, all taken weak, so your pack still loads without tape automation, or beside 12 and older. Check a name isn't 0 before you call it, and set `page.bytes` to `sizeof page` first.
+
+| Name | What it gives you |
+| --- | --- |
+| `op1f_tape_auto_page(&page)` | What the page shows in this frame, and 1 while it's up: the selected track, the big number, the fade under it (0 is CUT, -1 none), CLEAR?, FULL, a ride, the level where the head crosses the line, and which mark the number is of. |
+| `op1f_tape_auto_marks(track, out, most)` | A track's marks, in order along the tape, and how many it has. Each one has its place and its fade's length in tape frames, the level it starts from and the level it goes to. |
+| `op1f_tape_auto_column(at)` | The screen column tape automation itself draws a place of the tape at, at the tape screen's zoom of the moment. |
+| `op1f_tape_auto_draw(what, now->frame)` | Tells tape automation you draw the level page (`OP1F_TAPE_AUTO_PAGE`), the marks' notches on the tracks (`OP1F_TAPE_AUTO_NOTCHES`), or both, in this frame, so it leaves its own out. |
+
+Call them from your frame function or a late function. Say `op1f_tape_auto_draw` in every frame you draw. Said from your frame function on open-field 0.40 or newer, it keeps tape automation's own drawing out of that very frame; on older open-field, or said from a late function, it's a frame late both ways: the first frame still shows tape automation's under your paint, and the frame after your last saying still leaves its own out. Only the drawing moves to you; the knobs, the marks and the sound stay tape automation's. The marks come in tape frames (44,100 a second from the tape's start) rather than screen columns, because your theme may lay the tape out at its own scale; `op1f_tape_auto_column` gives you the column tape automation would use. Don't list tape automation in your recipe's `works_with`: the weak names are all you need, and an interface number there would keep your pack from loading beside another version. The comments in the header are the whole contract.
+
+## Version 13
+
+Version 13 changes nothing you see or hear by itself. It's for themes: next to a pack that repaints the whole tape screen, the level page cut across the theme's drawing ([issue #58](https://github.com/LaP0573/open-field-packs/issues/58)). Now a theme can read everything the page shows, draw it its own way and tell tape automation to leave its own page out (above). Until a theme does that, 13 looks and works exactly like 12.
+
+Version 13 has run in an emulator of the unit on open-field 0.46 and on 0.39 (which has no late paint call), next to two stand-in themes of ours that repaint the whole tape screen. The one that says it draws the page showed only its own page and marks, and read the number, the fade, CLEAR?, a ride and the undo popup right. The one that says nothing got tape automation's own page over its screen, as before. On its own, 13's tape screen matched 12's to the pixel. No faults in the log. It hasn't been on a unit yet.
+
+To go back, copy tape automation 12 over it: [its file is at commit `dbd7554`](https://github.com/LaP0573/open-field-packs/raw/dbd75548da6adcdf74a830f222a967bd955d9cdd/tape%20automation.pack).
+
 ## Version 12
 
 New in 12:

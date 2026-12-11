@@ -41,3 +41,5 @@ The round tiles of `maestro` 18's light look, with their lettering and short cho
 The text on `sidechain` 11's light page is drawn from the [DejaVu fonts](https://dejavu-fonts.github.io/), under the Bitstream Vera licence: Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera is a trademark of Bitstream, Inc. DejaVu changes are in public domain.
 
 A wagon's knob passing by the unit's own effects that another pack hides, in `fx train` 31, is from [pull request 33](https://github.com/LaP0573/open-field-packs/pull/33), by [atticusmas](https://github.com/atticusmas).
+
+The four names `tape automation` 13 offers to themes, so that a theme can draw the level page its own way, answer [issue 58](https://github.com/LaP0573/open-field-packs/issues/58), by [hasis](https://github.com/hasis).
