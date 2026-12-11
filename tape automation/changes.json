@@ -1,6 +1,14 @@
 {
   "changes": [
     {
+      "version": 13,
+      "date": "2026-12-11",
+      "items": [
+        "A theme can now draw the level page in its own style: tape automation then leaves its own out. Nothing changes until a theme does.",
+        "For pack makers: four names, op1f_tape_auto_page, op1f_tape_auto_marks, op1f_tape_auto_column and op1f_tape_auto_draw (the README)."
+      ]
+    },
+    {
       "version": 12,
       "date": "2026-12-08",
       "items": [

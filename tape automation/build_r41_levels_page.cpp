@@ -91,11 +91,29 @@
 // or base 55 to 60 with nothing said), read_view works it out itself from the screen's own words, as base 61 does
 // (screen_time); a report: on base 58 a long loop's end being set zoomed the screen out and the marks slid off the clips.
 //
+// Version 13 (open-field-packs issue 58): four names offered to other packs, interface 2, so that a pack that
+// redraws the tape screen (a theme) can draw the level view itself. Their contract is build_r41_levels_exports.h,
+// included here with BUILD_R41_LEVELS_OWN; the four are defined at the end of this file. op1f_tape_auto_page reads the
+// view as paint_view paints it, through the one readout both use (readout: the number's mark, the number, its fade,
+// CLEAR?, FULL, the level at the head), so the two never disagree, after reading the tape view anew (what a pack said
+// of it in its frame function counts); op1f_tape_auto_marks copies a track's marks from the live table;
+// op1f_tape_auto_column places a place on the tape by column_of. op1f_tape_auto_draw keeps, for each of its two bits,
+// the frame it was last said for and whether picture had already run for that frame; picture leaves the level view
+// (bit 1) or the notches (bit 2) out in that frame when said before it ran, in the next when said after
+// (drawn_elsewhere), from levels_frame and levels_late alike, so that no frame goes unpainted when a pack stops.
+// levels_frame keeps, beside what picture paints by, the frame's number and whether it is the tape screen with no
+// page over it. The four run on the display thread, log nothing, call nothing but read_view and the marks unit's find
+// and level, and change nothing but the view read and the sayings. Nothing else changed: keys, marks, sound, files,
+// the plain view's pixels.
+//
 // Written straight for OS 1.7.3. No floats (the tempo's float and the screen's two are read as their bits), nothing
 // divided but by a power of two, no 64-bit arithmetic, no call of a runtime.
 
 #include "build_r6e_card.h"
 #include "build_r41_levels.h"
+// Version 13: what the pack offers other packs; its four names are defined here, so not taken weak.
+#define BUILD_R41_LEVELS_OWN
+#include "build_r41_levels_exports.h"
 
 typedef int i32;
 typedef unsigned int u32;
@@ -245,6 +263,12 @@ static struct {
     u32 clear_armed, clear_track, clear_ms;            // version 12: the clear armed, on that track, at that ms
     u32 jumps_used;                                    // version 12: of jumps_total, the jumps seen (after_jump)
     u32 jump_settle;                                   // version 12: frames left in which the knobs wait after a jump
+    u32 paint_frame, paint_screen;                     // version 13: the frame's number (Op1fFrame's frame), and 1
+                                                       // when it is the tape screen with no page over it (the exports)
+    u32 draw_said[2], draw_frame[2], draw_after[2];    // version 13: op1f_tape_auto_draw's bits 1 and 2 (index 0, 1):
+                                                       // said at all, the frame of the latest saying, and 1 when it
+                                                       // came after picture had run for that very frame
+    u32 pictured, picture_frame;                       // version 13: picture has run, and for which frame
 } state;
 
 // Version 7: the tape view as read at this frame (read_view): each part the base's record when a pack said it, else
@@ -915,8 +939,31 @@ static void paint_square(void* canvas, int x, int y, u32 colour, u32 lit) {
     op1f_paint_box(canvas, x - 2, y - 2, 5, 5, lit ? WHITE : BLACK);
 }
 
+// Version 13: what the level view shows of a track at the head, read by paint_view and by op1f_tape_auto_page alike, so
+// that the page painted and the page read never disagree. index: the number's mark in the live table, the mark in hand
+// on this track, else the mark of the track nearest the head within view.near; -1 none. number: that mark's level, or
+// with none the level at the head. fade: its step, -1 none. clear: CLEAR? in the fade's place (the clear armed on this
+// track). full: FULL beside the number (a ride on this track, the table at RIDE_MOST marks). level8: the line's level
+// at the head, x 256.
+struct LevelsReadout {
+    i32 index, fade;
+    u32 number, clear, full, level8;
+};
+static void readout(const LevelsTable* live, u32 track, u32 head, LevelsReadout* r) {
+    r->level8 = levels_level8(live, (int)track, head);
+    int index = -1;
+    if (state.have_mark && state.mark_track == track) index = levels_find(live, (int)track, state.mark_at, 0);
+    if (index < 0) index = levels_find(live, (int)track, head, view.near);
+    r->index = index;
+    r->number = index >= 0 ? (u32)live->marks[index].level : (r->level8 + 128u) >> 8;
+    r->fade = index >= 0 ? (i32)live->marks[index].step : -1;
+    r->clear = state.clear_armed && state.clear_track == track ? 1u : 0u;
+    r->full = state.riding && state.ride_track == track && live->count >= (u32)RIDE_MOST ? 1u : 0u;
+}
+
 // The level view of the selected track, over the tape's picture, while the TAPE key is held. Version 12: the box and
-// the head's line down to view.bottom (read_view: 148, or the row above base 61's ruler when lower).
+// the head's line down to view.bottom (read_view: 148, or the row above base 61's ruler when lower). Version 13: the
+// number, its fade, CLEAR? and FULL by readout, as op1f_tape_auto_page reads them; the same pixels as version 12's.
 static void paint_view(void* canvas, const LevelsTable* live, u32 track, u32 head) {
     u32 colour = TRACK_COLOUR[track & 3u];
     op1f_paint_box(canvas, 40, VIEW_TOP, 416, view.bottom - VIEW_TOP, BLACK);
@@ -965,26 +1012,21 @@ static void paint_view(void* canvas, const LevelsTable* live, u32 track, u32 hea
     // Where the head crosses the line. The number: the level the mark in hand goes to (what the red knob sets) with
     // its fade under it, or, with no mark in hand, the level at the head. In a ride on a table too full for another
     // mark, FULL beside the number.
-    u32 now8 = levels_level8(live, (int)track, head);
-    int y = level_row(now8);
+    LevelsReadout r;
+    readout(live, track, head, &r);                    // version 13: the number's mark, the number, its fade, ...
+    int y = level_row(r.level8);
     if (head_shown) op1f_paint_box(canvas, view.head - 2, y - 2, 5, 5, WHITE);
-    int index = -1;
-    if (state.have_mark && state.mark_track == track) index = levels_find(live, (int)track, state.mark_at, 0);
-    if (index < 0) index = levels_find(live, (int)track, head, view.near);
     // Version 5: the number, its fade and FULL on black boxes painted over the line and the squares, a margin of 4
     // round the digits and the letters, so that they read at every level; the head's square and the line right of
     // the number are outside them. Version 12: the clear armed on this track, CLEAR? in the fade's place, on its box.
-    u32 asking = state.clear_armed && state.clear_track == track ? 1u : 0u;
-    op1f_paint_box(canvas, NUMBER_BOX_X, NUMBER_BOX_Y, NUMBER_BOX_W, index >= 0 || asking ? FADE_BOX_BOTTOM - NUMBER_BOX_Y
+    op1f_paint_box(canvas, NUMBER_BOX_X, NUMBER_BOX_Y, NUMBER_BOX_W, r.index >= 0 || r.clear ? FADE_BOX_BOTTOM - NUMBER_BOX_Y
                    : NUMBER_BOX_BOTTOM - NUMBER_BOX_Y, BLACK);
-    if (state.riding && state.ride_track == track && live->count >= (u32)RIDE_MOST)
-        op1f_paint_box(canvas, FULL_BOX_X, FULL_BOX_Y, FULL_BOX_W, FULL_BOX_H, BLACK);
+    if (r.full) op1f_paint_box(canvas, FULL_BOX_X, FULL_BOX_Y, FULL_BOX_W, FULL_BOX_H, BLACK);
     // The number in the stock mixer's thin digits (build_r41_levels_digits.cpp: two digits, 90 x 52 pixels).
-    levels_paint_number(canvas, 48, 70, index >= 0 ? (u32)live->marks[index].level : (now8 + 128u) >> 8, colour);
-    if (state.riding && state.ride_track == track && live->count >= (u32)RIDE_MOST)
-        op1f_paint_text(canvas, 146, 108, "FULL", WHITE, 2);
-    if (asking) op1f_paint_text(canvas, 48, 132, CLEAR_TEXT, colour, 2);
-    else if (index >= 0) op1f_paint_text(canvas, 48, 132, FADE_TEXT[live->marks[index].step], colour, 2);
+    levels_paint_number(canvas, 48, 70, r.number, colour);
+    if (r.full) op1f_paint_text(canvas, 146, 108, "FULL", WHITE, 2);
+    if (r.clear) op1f_paint_text(canvas, 48, 132, CLEAR_TEXT, colour, 2);
+    else if (r.fade >= 0) op1f_paint_text(canvas, 48, 132, FADE_TEXT[r.fade], colour, 2);
 
     // Version 4: not joined, the marks change no sound; a small sign says what is needed. Version 10: only when neither
     // join is offered (a full list has its line at the first frame, no sign).
@@ -1045,11 +1087,27 @@ static void paint_notches(void* canvas, const LevelsTable* live, u32 head) {
 // selected track while the TAPE key is held on a track here. Version 11: by what levels_frame kept of this frame in the
 // state; called from levels_late when joined to the base's late call, else from levels_frame. Version 12: the level
 // view not while the firmware's undo/redo popup is up (UNDO_POPUP above 0), which it would cover; the notches still.
+// Version 13: the level view left out while a pack draws it itself (OP1F_TAPE_AUTO_PAGE said), the notches while a
+// pack draws the marks (OP1F_TAPE_AUTO_NOTCHES), each by drawn_elsewhere.
+//
+// Version 13: 1 when a pack said, by op1f_tape_auto_draw, that it draws `bit` (OP1F_TAPE_AUTO_PAGE or
+// OP1F_TAPE_AUTO_NOTCHES) in this frame: its latest saying made for this frame before picture ran for it (a pack's
+// frame function on base 61, or one earlier in the file order), or made for the frame before after picture had run for
+// that one (base 60's frame-function paint, or a late function after ours). So a pack that stops saying it gets
+// tape automation's own back in the next frame painted, and a saying never holds two frames (unsigned sums: the
+// frame's number may wrap).
+static u32 drawn_elsewhere(u32 bit, u32 frame) {
+    u32 i = bit >> 1;                                  // OP1F_TAPE_AUTO_PAGE: 0, OP1F_TAPE_AUTO_NOTCHES: 1
+    if (!state.draw_said[i]) return 0;
+    return state.draw_after[i] ? (state.draw_frame[i] + 1u == frame ? 1u : 0u) : (state.draw_frame[i] == frame ? 1u : 0u);
+}
 static void picture(const Op1fFrame* now) {
+    state.pictured = 1;                                // version 13: picture ran for this frame (op1f_tape_auto_draw)
+    state.picture_frame = now->frame;
     if (now->bytes < (u32)FRAME_LEVEL_4 || now->canvas == 0 || now->mode != (u32)MODE_TAPE || now->page != 0) return;
     const LevelsTable* live = &levels_tables[levels_live & 1u];
-    paint_notches(now->canvas, live, state.paint_head);
-    if (state.paint_held && state.paint_here && UNDO_POPUP <= 0)
+    if (!drawn_elsewhere(OP1F_TAPE_AUTO_NOTCHES, now->frame)) paint_notches(now->canvas, live, state.paint_head);
+    if (state.paint_held && state.paint_here && UNDO_POPUP <= 0 && !drawn_elsewhere(OP1F_TAPE_AUTO_PAGE, now->frame))
         paint_view(now->canvas, live, state.paint_track, state.paint_head);
 }
 
@@ -1070,8 +1128,8 @@ extern "C" void levels_frame(const Op1fFrame* now) {
     read_view();                                       // version 7: the tape view of this frame, before any placing
     if (!state.started) {
         state.started = 1;
-        if (TAPE_VIEW_NOW != 0) op1f_log(3, LOG_FILE, 1, "levels: ready, version 12, placing by the base's tape view");
-        else op1f_log(3, LOG_FILE, 1, "levels: ready, version 12, placing on the stock tape screen");
+        if (TAPE_VIEW_NOW != 0) op1f_log(3, LOG_FILE, 1, "levels: ready, version 13, placing by the base's tape view");
+        else op1f_log(3, LOG_FILE, 1, "levels: ready, version 13, placing on the stock tape screen");
         // Version 4: the sound through 8 tracks 16's join, asked once (build_r41_levels_sound.cpp); version 10: without
         // 8 tracks through base 56's, which takes the pack's own card, the answer saying which, one line for each answer.
         state.joined = levels_sound_join(&op1f_card_levels);
@@ -1193,9 +1251,117 @@ extern "C" void levels_frame(const Op1fFrame* now) {
 
     // 6. The picture, only over the stock tape screen (picture, above). Version 11: what it paints by kept in the state;
     //    joined to the base's late call, it is painted from levels_late, after every pack's frame function, not here.
+    //    Version 13: and for the exports, the frame's number and whether it is the tape screen with no page over it.
     state.paint_head = head;
     state.paint_track = track;
     state.paint_held = held_now;
     state.paint_here = track_here;
+    state.paint_frame = now->frame;
+    state.paint_screen = now->bytes >= (u32)FRAME_LEVEL_4 && now->mode == (u32)MODE_TAPE && now->page == 0 ? 1u : 0u;
     if (!state.late) picture(now);
+}
+
+// --------------------------------------------------------------------------- version 13: the four names
+// What other packs call (build_r41_levels_exports.h, their contract), on the display thread, from their frame or late
+// functions: by what levels_frame kept of its frame, the view as last read and the live table (which only this thread
+// writes). They log nothing, call nothing but read_view (op1f_tape_auto_page) and the marks unit's find and level, and
+// change nothing but the view read and the sayings of op1f_tape_auto_draw. A mark handed out is the table's, word by
+// word: the two layouts are one.
+static_assert(sizeof(Op1fTapeAutoMark) == 16 && sizeof(LevelsMark) == 16 &&
+              OP1F_PLACE_IN(Op1fTapeAutoMark, at) == OP1F_PLACE_IN(LevelsMark, at) &&
+              OP1F_PLACE_IN(Op1fTapeAutoMark, fade) == OP1F_PLACE_IN(LevelsMark, fade) &&
+              OP1F_PLACE_IN(Op1fTapeAutoMark, from8) == OP1F_PLACE_IN(LevelsMark, from8) &&
+              OP1F_PLACE_IN(Op1fTapeAutoMark, track) == OP1F_PLACE_IN(LevelsMark, track) &&
+              OP1F_PLACE_IN(Op1fTapeAutoMark, level) == OP1F_PLACE_IN(LevelsMark, level) &&
+              OP1F_PLACE_IN(Op1fTapeAutoMark, step) == OP1F_PLACE_IN(LevelsMark, step) &&
+              OP1F_PLACE_IN(Op1fTapeAutoMark, spare) == OP1F_PLACE_IN(LevelsMark, spare),
+              "a mark handed out is laid out as the table's");
+static_assert(sizeof(Op1fTapeAutoPage) == 56 && OP1F_PLACE_IN(Op1fTapeAutoPage, needs) == 52,
+              "version 13's page is 56 bytes, fourteen words");
+
+// The page as levels_frame left it: the tape view read anew first (read_view, which writes `view` alone), so that what
+// a pack said of the view in its frame function counts here and in op1f_tape_auto_column after it, as in levels_late;
+// up by the frame's screen, the hold and the track kept (and the popup now); the number, its fade and mark, CLEAR?,
+// FULL and the level at the head by readout, as paint_view paints them. `mark` is the number's mark counted among the
+// track's own (the index op1f_tape_auto_marks gives it); `needs` 0 before the first frame (no join asked yet). Filled
+// byte by byte up to the smaller of the room given and ours.
+extern "C" unsigned int op1f_tape_auto_page(Op1fTapeAutoPage* page) {
+    read_view();
+    u32 up = state.paint_screen && state.paint_held && state.paint_here && UNDO_POPUP <= 0 ? 1u : 0u;
+    if (page == 0 || page->bytes < 8u) return up;
+    const LevelsTable* live = &levels_tables[levels_live & 1u];
+    u32 track = state.paint_track & 7u;
+    LevelsReadout r;
+    readout(live, track, state.paint_head, &r);
+    i32 mark = -1;
+    if (r.index >= 0) {
+        mark = 0;
+        for (i32 i = 0; i < r.index; ++i)
+            if (live->marks[i].track == track) ++mark;
+    }
+    u32 room = page->bytes < (u32)sizeof(Op1fTapeAutoPage) ? page->bytes : (u32)sizeof(Op1fTapeAutoPage);
+    Op1fTapeAutoPage mine;
+    mine.bytes = room;
+    mine.frame = state.paint_frame;
+    mine.up = up;
+    mine.track = track;
+    mine.number = r.number;
+    mine.fade = r.fade;
+    mine.mark = mark;
+    mine.clear = r.clear;
+    mine.full = r.full;
+    mine.riding = state.riding && state.ride_track == track ? 1u : 0u;
+    mine.level8 = r.level8;
+    mine.head = state.paint_head;
+    mine.reach = view.near;
+    mine.needs = state.started && state.joined == (u32)LEVELS_JOIN_NONE ? 1u : 0u;
+    const unsigned char* from = (const unsigned char*)&mine;
+    volatile unsigned char* to = (volatile unsigned char*)page;
+    for (u32 i = 0; i < room; ++i) to[i] = from[i];
+    return up;
+}
+
+// A track's marks from the live table, in its order (by place), the first `most` copied word by word.
+extern "C" unsigned int op1f_tape_auto_marks(unsigned int track, Op1fTapeAutoMark* out, unsigned int most) {
+    if (track > 7u) return 0;
+    const LevelsTable* live = &levels_tables[levels_live & 1u];
+    u32 count = live->count < (u32)LEVELS_MARKS ? live->count : (u32)LEVELS_MARKS;
+    u32 n = 0;
+    for (u32 i = 0; i < count; ++i) {
+        const LevelsMark* m = &live->marks[i];
+        if (m->track != track) continue;
+        if (out != 0 && n < most) {
+            const u32* s = (const u32*)m;
+            volatile u32* d = (volatile u32*)&out[n];
+            for (u32 w = 0; w < (u32)(sizeof(LevelsMark) >> 2); ++w) d[w] = s[w];
+        }
+        ++n;
+    }
+    return n;
+}
+
+// A place on the tape (`at`, tape frames) as the notches and the view place it (column_of, at the head levels_frame
+// kept, by the view as last read), held to FAR_COLUMNS either side of the head's column (column_of holds it so only
+// at a time said or worked out).
+extern "C" int op1f_tape_auto_column(unsigned int at) {
+    int c = column_of(at, state.paint_head);
+    int head = view.time ? view.head : HEAD_X;
+    if (c > head + FAR_COLUMNS) c = head + FAR_COLUMNS;
+    if (c < head - FAR_COLUMNS) c = head - FAR_COLUMNS;
+    return c;
+}
+
+// A pack draws what `what` names in `frame`: each bit taken keeps its latest saying, the frame and whether picture had
+// already run for that very frame (drawn_elsewhere reads them); a bit not named keeps its own; unknown bits are left
+// out.
+extern "C" unsigned int op1f_tape_auto_draw(unsigned int what, unsigned int frame) {
+    u32 taken = what & (OP1F_TAPE_AUTO_PAGE | OP1F_TAPE_AUTO_NOTCHES);
+    u32 after = state.pictured && state.picture_frame == frame ? 1u : 0u;
+    for (u32 i = 0; i < 2u; ++i) {
+        if (((taken >> i) & 1u) == 0) continue;
+        state.draw_said[i] = 1;
+        state.draw_frame[i] = frame;
+        state.draw_after[i] = after;
+    }
+    return taken;
 }
