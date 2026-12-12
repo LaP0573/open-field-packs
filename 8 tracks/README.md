@@ -33,20 +33,24 @@ MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and m
 
 ## Next version: a stage for each tape track
 
-The next version changes nothing you see or hear either. It lets one other pack put effects on each tape track, tracks 5 to 8 included, through the two names below, and it offers `op1f_mixer_page`, so that pack can tell whether the mixer shows tracks 1 to 4 or 5 to 8. If none of your packs offers the two names, it does what 21 does.
+The next version changes nothing you see or hear either. It lets other packs put effects on each tape track, tracks 5 to 8 included, through `op1f_ext_stage_join`, and it offers `op1f_mixer_page`, so such a pack can tell whether the mixer shows tracks 1 to 4 or 5 to 8. If none of your packs joins, it does what 21 does.
 
 ### For other packs: a stage for each tape track
 
-The firmware mixes tracks 1 to 4 into the tape's sums, and 8 tracks adds 5 to 8 to them, all in one call: there was no place where a pack could work on one track's sound. 8 tracks now calls two names that one other pack may offer, either or both. They are weak, so with no such pack nothing changes, not even the cost.
+The firmware mixes tracks 1 to 4 into the tape's sums, and 8 tracks adds 5 to 8 to them, all in one call: there was no place where a pack could work on one track's sound. Now any number of packs can join a stage there, the way `op1f_track_gain_join` takes the tracks' levels.
 
-| Name | When and what |
+A pack declares `op1f_ext_stage_join` weak and calls it once, with a function of its own `fn(shares)`, from any thread but the audio thread (its frame function is the usual place). It answers 1 when `fn` is on the list, 0 when the list is full (8 functions). There is no leave: a pack with nothing to do returns at once.
+
+8 tracks then calls every joined function in turn, in the order they joined, once every block, after it has made tracks 5 to 8 and before it adds them into the sums:
+
+| What | Where it stands when `fn` runs |
 | --- | --- |
-| `op1f_tapetrain_block()` | Every block, first in the tape mixer's call. Tracks 1 to 4 stand in the firmware's own per-track buffers, after their strip and the tape level, and in the tape's sums: the pack may change them there, and adds what it changed into the sums itself |
-| `op1f_tapetrain_ext_block(shares)` | Every block, after 8 tracks has made tracks 5 to 8. `shares` is `op1f_ext_share` itself: 4 tracks of 128 words (64 left, then 64 right, Q31), each track's share after its strip and the tape level, zeros for a track that added nothing. The pack changes them in place; 8 tracks then adds the four into the sums |
+| Tracks 5 to 8 | `shares` is `op1f_ext_share` itself: 4 tracks of 128 words (64 left, then 64 right, Q31), each track's share after its strip and the tape level, zeros for a track that added nothing. `fn` changes them in place; each function gets what the one before it left |
+| Tracks 1 to 4 | In the firmware's own per-track buffers, after their strip and the tape level, and in the tape's sums, which hold nothing else yet. `fn` may change them there, and then adds what it changed into the sums itself |
 
-So `op1f_ext_share` stays exactly what 8 tracks put into the sums, the stage included, and a pack that takes a track's share back out of the sums takes out what went in. A track whose stage still sounds (an echo's tail after the track went quiet) counts as adding that block: its `op1f_ext_share_at` moves on.
+After the last function 8 tracks adds the four shares into the sums, track 5 first. So `op1f_ext_share` stays exactly what 8 tracks put into the sums, the stages included, and a pack that takes a track's share back out of the sums takes out what went in. A track whose stage still sounds (an echo's tail after the track went quiet) counts as adding that block: its `op1f_ext_share_at` moves on.
 
-Both run on the audio thread, inside the tape mixer's call, and that call only runs while the tape moves: with the tape stopped, neither runs. A pack that wants a tail to ring on after STOP has to play it from somewhere else. Nothing in them may wait: no log, no file, no division. Only one pack may offer each name (the loader leaves out a second). The names are the ones tape train already offers, so it works as it is.
+The stages run on the audio thread, inside the tape mixer's call, and that call only runs while the tape moves: with the tape stopped, no stage runs. A pack that wants a tail to ring on after STOP has to play it from somewhere else. Nothing in a stage may wait: no log, no file, no division.
 
 `op1f_mixer_page` is one byte: not 0 while the mixer key is held on the mixer's levels page, when the knobs and the screen address tracks 5 to 8. A pack reads it, never writes it, and declares it weak.
 

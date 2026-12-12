@@ -165,17 +165,10 @@ extern "C" int __attribute__((weak)) op1f_ext_solo_heard(u32 t) asm("op1f_ext_so
 // Step R44 (build_r44_track_gains.cpp, 8 tracks 16): the levels of the tracks from any number of packs, beside the duck's.
 extern "C" void op1f_track_gains_block() asm("op1f_track_gains_block");                               // the joined packs' gains: into the solo words (1-4) and op1f_track_gain
 extern "C" i32 op1f_track_gain[ALL_TRACKS] asm("op1f_track_gain");                                   // Q31 per track, 0x7fffffff while no pack joined
-// A stage for each tape track, offered to one other pack (an effect on tape tracks). Weak, so a link without such a
-// pack is as before, bit for bit and cycle for cycle. Both run on the audio thread inside op1f_mixer_ext, so only while
-// the tape moves (the tape mixer's call does not run while it stands).
-//   * op1f_tapetrain_block(): first in the call. Tracks 1 to 4 stand in the firmware's own per-track buffers, after
-//     their strip and the tape level, and in the sums; the pack may change them, and adds what it changed into the sums.
-//   * op1f_tapetrain_ext_block(shares): op1f_ext_share as 8 tracks made it for this block (a track that added nothing
-//     holds zeros), changed in place; 8 tracks then adds the four into the sums. So op1f_ext_share stays exactly what
-//     went into the sums, the stage included, and a track whose stage still sounds (an echo's tail) counts as adding
-//     this block: its op1f_ext_share_at moves on.
-extern "C" void __attribute__((weak)) op1f_tapetrain_block() asm("op1f_tapetrain_block");
-extern "C" void __attribute__((weak)) op1f_tapetrain_ext_block(i32* shares) asm("op1f_tapetrain_ext_block");
+// Step R72 (build_r72_ext_stages.cpp): a stage for each tape track, from any number of packs (op1f_ext_stage_join).
+// Run inside this call, so only while the tape moves: after tracks 5 to 8 are made, before they go into the sums.
+extern "C" volatile u32 op1f_ext_stage_joins asm("op1f_ext_stage_joins");                         // how many joined, 0 for none
+extern "C" void op1f_ext_stages_block(u32 count, i32* shares) asm("op1f_ext_stages_block");      // each joined stage in turn on the shares
 
 static inline i32 mult_t(i32 a, i32 b) {                            // R = Ra * Rb (T): fraction multiply, truncated
     i32 r;
@@ -371,8 +364,9 @@ extern "C" int op1f_read_block_ext(int speed, void* state, int rolling) {
 // What a pack reads (the whole contract; nothing here is fitted to one pack):
 //   * op1f_ext_share[t], t = 0 to 3 for tracks 5 to 8: 128 words, 64 left then 64 right, Q31: per sample exactly the
 //     value 8 tracks added for track 5 + t into the tape's left and right sums in this block, after the track's strip
-//     (volume, pan, mute, the duck, the joined gains, the solo) and the tape level, and after the stage of the pack
-//     that offers op1f_tapetrain_ext_block, if one does; 0 for a sample its window gives nothing for. 8 tracks adds a sample's shares of the tracks it played together, track 5 first, with the
+//     (volume, pan, mute, the duck, the joined gains, the solo) and the tape level, and after the stages joined
+//     through op1f_ext_stage_join, if any did; 0 for a sample its window gives nothing for. 8 tracks adds a sample's
+//     shares of the tracks it played together, track 5 first, with the
 //     saturating add (R = Ra + Rb (S)), and that into the sums the firmware's tracks 1 to 4 left there.
 //   * op1f_ext_share_blocks: 8 tracks' count of blocks of 64 samples, one more first thing in every call of
 //     op1f_mixer_ext (every block while the tape moves), whatever the tracks hold. It wraps after 2^32 blocks.
@@ -401,8 +395,7 @@ extern "C" void op1f_mixer_ext(int speed, void* state) asm("op1f_mixer_ext");
 extern "C" void op1f_mixer_ext(int speed, void* state) {
     u32 block = op1f_ext_share_blocks + 1;                             // R60: this block's number, first thing in every call
     op1f_ext_share_blocks = block;
-    if (&op1f_tapetrain_block != 0) op1f_tapetrain_block();
-    const int staged = &op1f_tapetrain_ext_block != 0;               // the shares go to the stage, then into the sums
+    const u32 staged = op1f_ext_stage_joins;                           // once: the stages joined; their shares go to them, then into the sums
     u32 played = 0;                                                    // with a stage: the tracks whose window gave this block
     if (staged)
         for (u32 t = 0; t < EXT_TRACKS; ++t)
@@ -503,7 +496,7 @@ extern "C" void op1f_mixer_ext(int speed, void* state) {
         }
     }
     if (staged) {                                                      // the stage, then the shares into the sums
-        op1f_tapetrain_ext_block(&op1f_ext_share[0][0]);
+        op1f_ext_stages_block(staged, &op1f_ext_share[0][0]);
         u32 sounding = played;
         for (u32 t = 0; t < EXT_TRACKS; ++t) {
             if (sounding & (1u << t)) continue;
