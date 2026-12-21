@@ -53,3 +53,5 @@ The level page of `tape automation` 14 waiting half a second, or for a knob, so 
 Counting each wagon at what its effect really takes, the free turn of an uncoupled wagon and the tap that only ends a stop, in `fx train` 32, answer [issue 26](https://github.com/LaP0573/open-field-packs/issues/26) by [hooligan333](https://github.com/hooligan333), who measured nine packs' effects on a unit.
 
 A stage for each tape track in `8 tracks` 22, where any number of packs can put effects on each track while the tape plays, is from [pull request 31](https://github.com/LaP0573/open-field-packs/pull/31), by [galfaroth](https://github.com/galfaroth).
+
+One undo step for several edits in `8 tracks` 26, so that a run of lifts and drops another pack makes on the tape, such as a paste in Copy+Paste, comes back with one press of undo, is from [pull request 71](https://github.com/LaP0573/open-field-packs/pull/71), by [JohnnosRepos](https://github.com/JohnnosRepos).

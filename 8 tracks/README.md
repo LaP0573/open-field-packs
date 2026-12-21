@@ -41,6 +41,20 @@ One thing to watch: if you record on that tape without the pack, the firmware ma
 
 MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), and the cassette and mini-disc tape styles with eight tracks. Importing a file onto `track_5.wav` to `track_8.wav` in disk mode is not supported: don't.
 
+## Version 26
+
+Version 26 changes nothing you see or hear on its own. It offers one more name to other packs, `op1f_undo_join`, so a pack that makes several lifts and drops in a row can have them undone as one step, on tracks 5 to 8 as on 1 to 4. Copy+Paste uses it: its copies, each a drop of the unit's own with its red bar, then come back with one press of undo. If none of your packs calls it, 26 does exactly what 25 did.
+
+Version 26 has run in an emulator of the unit on open-field 0.56 with Copy+Paste. A paste of 8 copies on track 6, and one on track 3, went away with one press of undo and came back with one press of redo, the audio from before the paste untouched; with 25, one undo took back only the last copy. Your own lifts and drops still undo one at a time, with or without Copy+Paste, and the log showed no fault of either pack. It hasn't been on a unit yet.
+
+To go back, copy 8 tracks 25 over it: [its file is at commit `ad1ea9e`](https://github.com/LaP0573/open-field-packs/raw/ad1ea9ea90cf106bf98269e00eb4cad48343e3d3/8%20tracks.pack).
+
+### For other packs: one undo step for several edits
+
+`op1f_undo_join(on)`: call it with 1 before a run of edits and with 0 after it, from the pack's own thread (not the audio thread). In between, the first edit takes its undo snapshot as ever, and the later ones take none: they only make the room they ask for and mark the map for saving, so their changes join the step the first one began. One undo then takes the whole run back, on all eight tracks. It answers 1. Declare it weak (`extern "C" int __attribute__((weak)) op1f_undo_join(int) asm("op1f_undo_join");`), so that the pack still loads without 8 tracks or with a version before 26, and check that its address is not 0 before calling it. Always call it with 0 again, also when the run fails partway.
+
+8 tracks ends a join by itself, with a line in the log, when the tape is switched or erased, 20 seconds after it began, after 4096 joined edits, and when undo or redo moved the step during the join: the next edit is then a step of its own, as ever. The whole contract is the comment above `op1f_undo_join` in `build_b_storage.cpp`.
+
 ## Version 25
 
 Version 25 changes nothing you hear on its own. It lets another pack turn a tape track up past the level it was recorded at, up to four times its signal, on any of the eight tracks. Tape automation 15 uses it for its levels above 100: with an older 8 tracks they play as 100. If none of your packs uses it, 25 plays exactly like 24.
