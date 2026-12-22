@@ -55,3 +55,5 @@ Counting each wagon at what its effect really takes, the free turn of an uncoupl
 A stage for each tape track in `8 tracks` 22, where any number of packs can put effects on each track while the tape plays, is from [pull request 31](https://github.com/LaP0573/open-field-packs/pull/31), by [galfaroth](https://github.com/galfaroth).
 
 One undo step for several edits in `8 tracks` 26, so that a run of lifts and drops another pack makes on the tape, such as a paste in Copy+Paste, comes back with one press of undo, is from [pull request 71](https://github.com/LaP0573/open-field-packs/pull/71), by [JohnnosRepos](https://github.com/JohnnosRepos).
+
+A way for other packs to set the level of tracks 5 to 8, in `8 tracks` 27, answers [issue 75](https://github.com/LaP0573/open-field-packs/issues/75) by [JohnnosRepos](https://github.com/JohnnosRepos), for a pack that starts new tapes at a level of your choice.
