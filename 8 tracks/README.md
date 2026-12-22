@@ -41,6 +41,48 @@ One thing to watch: if you record on that tape without the pack, the firmware ma
 
 MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), and the cassette and mini-disc tape styles with eight tracks. Importing a file onto `track_5.wav` to `track_8.wav` in disk mode is not supported: don't.
 
+## Version 27
+
+Version 27 changes nothing you see or hear on its own. It offers one more name to other packs, `op1f_track_level_set`, so a pack can set the mixer level of tracks 5 to 8, as it already can for tracks 1 to 4. The level is saved with the tape. It's there for a pack like Mixer Levels, which starts a new tape at the level you like: with it, all eight tracks can follow. If none of your packs calls it, 27 does exactly what 26 did.
+
+Version 27 has run in an emulator of the unit on open-field 0.56, with tape automation 15, scratch tape 1, tape recall 9 and a small test pack that sets levels. A new tape, a copy and a scratch tape kept the 70 it gave tracks 5 to 8. Levels it set came back after a restart, the mixer showed them right away, and its knobs carried on from there. Tape automation's levels worked on top of them as before, and the log showed no faults. It hasn't been on a unit yet.
+
+To go back, copy 8 tracks 26 over it: [its file is at commit `40ee247`](https://github.com/LaP0573/open-field-packs/raw/40ee24794a44fae7fa7d11a73648df768442c08e/8%20tracks.pack).
+
+### For other packs: set the level of tracks 5 to 8
+
+`op1f_track_level_set(track, level)`: `track` is 5 to 8, `level` 0 to `0x7FFFFFFF`, the scale of tracks 1 to 4 (the mixer shows `0x7FFFFFFF` as 99, `0x5A820000` as 70). Call it from your pack's frame function, never from the audio thread.
+
+- It answers 1 when it's done: the track plays at that level from the next block of sound on, ramped like a turn of the knob, the mixer shows it, and it's saved with the tape a moment later. Like the knob, a level set just before the unit leaves a tape (up to about two seconds, when it's busy) may not make it into that tape: it then comes back with the level it had before.
+- It answers 0 when nothing was changed: there's no such track or level, or it's too early. A new tape or a copy starts with tracks 5 to 8 at 99, and 8 tracks sets that a moment after the tape is loaded, so a level set before then would be lost. The same goes while a tape is being changed and while disk mode is open. Try again at your next frame, and stop trying when the base tells you another tape was loaded: that one has levels of its own.
+
+```cpp
+extern "C" int __attribute__((weak)) op1f_track_level_set(int track, unsigned level) asm("op1f_track_level_set");
+
+static bool wanted;
+
+// your keeps ask's `changed`: a new tape or a copy is wanted, a tape loaded has its own levels
+static void my_changed(unsigned where, unsigned, unsigned how) {
+    if (where != OP1F_KEEP_TAPE) return;
+    if (how == OP1F_KEPT_MADE) wanted = true;
+    if (how == OP1F_KEPT_LOADED) wanted = false;
+}
+
+static void my_frame(const Op1fFrame*) {
+    if (!wanted) return;
+    if (&op1f_track_level_set == 0) {     // no 8 tracks, or one before 27
+        wanted = false;
+        return;
+    }
+    bool done = true;
+    for (int track = 5; track <= 8; ++track)
+        if (!op1f_track_level_set(track, 0x5A820000)) done = false;
+    if (done) wanted = false;             // else again at the next frame
+}
+```
+
+To read a level, use `op1f_ext_params` (version 21). The mute is left alone: a muted track keeps the level for when you hear it again. If your pack moves a level all the time, use `op1f_track_gain_join` instead: this one is the tape's own level, and every new value saves the tape. The whole contract is the comment at the top of `build_r89_track_level.cpp`.
+
 ## Version 26
 
 Version 26 changes nothing you see or hear on its own. It offers one more name to other packs, `op1f_undo_join`, so a pack that makes several lifts and drops in a row can have them undone as one step, on tracks 5 to 8 as on 1 to 4. Copy+Paste uses it: its copies, each a drop of the unit's own with its red bar, then come back with one press of undo. If none of your packs calls it, 26 does exactly what 25 did.
@@ -137,7 +179,7 @@ Version 21 changes nothing you see or hear: its code is 20's, byte for byte. It 
 | `[4 + j]` | The pan, Q31: `-0x40000000` (left) to `0x40000000` (right), 0 in the centre |
 | `[8 + j]` | The mute gain: `0x7FFFFFFF`, or 0 while the track is muted |
 
-Read them, never write them: the knobs, the mute keys, MIDI and loading a tape write them, and the tape's mix reads them every block. Each word is always whole, but the twelve can change between two reads, so read a track's three words once and use that copy for the whole job. Declare the name weak, so your pack still loads without 8 tracks or with 20 and older. The whole contract is the comment before `op1f_ext_params` in `build_b_mix.cpp`.
+Read them, never write them: the knobs, the mute keys, MIDI and loading a tape write them, and the tape's mix reads them every block. To set a level, call `op1f_track_level_set` (version 27, above). Each word is always whole, but the twelve can change between two reads, so read a track's three words once and use that copy for the whole job. Declare the name weak, so your pack still loads without 8 tracks or with 20 and older. The whole contract is the comment before `op1f_ext_params` in `build_b_mix.cpp`.
 
 I've run 21 in atticusmas's emulator, op1emu, on open-field 0.40: none left out, no faults, and track 5's level and pan words moved step for step with the mixer's knobs. It hasn't been on a unit yet.
 

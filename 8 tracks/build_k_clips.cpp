@@ -185,6 +185,12 @@ extern "C" u32 op1f_clips_counts[14] asm("op1f_clips_counts");
 // rebuilds, entries sent to the list of ours, clears, tape lengths asked, files rewritten by the sweep, its writes
 // that failed
 u32 op1f_clips_counts[14];
+// R89 (8 tracks 27): op1f_tape_opens (build_b_storage.cpp) as it stood when the last tape's clips were read: behind its
+// settings, which the unit reads first (but at the start, where it reads them after).
+extern "C" volatile u32 op1f_tape_opens asm("op1f_tape_opens");
+extern "C" volatile u32 op1f_tape_loaded asm("op1f_tape_loaded");
+volatile u32 op1f_tape_loaded;
+
 extern "C" u32 op1f_mtp_track_stops asm("op1f_mtp_track_stops");   // the files of tracks 5 to 8 the disk mode made
 u32 op1f_mtp_track_stops;
 
@@ -365,6 +371,7 @@ static void sweep(int mounted) {
 void op1f_clips_load(void* store_pointer) {
     STOCK_CLIPS_LOAD(store_pointer);
     ++op1f_clips_counts[0];
+    op1f_tape_loaded = op1f_tape_opens;                            // R89
     const u8* store = (const u8*)store_pointer;
     void* doc = STOCK_TAPE_DOC();
     if (!store || !doc || kind_of(doc) != JSON_OBJECT) return;     // stock's loader has made the document an object by asking it for "clips"

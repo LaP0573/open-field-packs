@@ -795,12 +795,19 @@ extern "C" int op1f_ext_load_state asm("op1f_ext_load_state");
 int op1f_ext_load_tape = -1;
 int op1f_ext_load_state = -1;
 
+// R89 (8 tracks 27): the tapes opened since the start, moved here at the head of each open's load of the maps, on the
+// thread that opens it (the key thread; the main task at the start). build_k_clips.cpp notes the count when that tape's
+// clips are read, the last of this pack's work in a load; build_r89_track_level.cpp compares the two.
+extern "C" volatile u32 op1f_tape_opens asm("op1f_tape_opens");
+volatile u32 op1f_tape_opens;
+
 extern "C" int op1f_load_block_map(int tape) asm("op1f_load_block_map");
 extern "C" int op1f_load_block_map(int tape) {
     static const char* const EXT_STATE[7] = { "no ext map", "ext map read", "ext map read; stock's file was changed by another firmware",
                                               "ext map unusable", "tracks 5-8 from a version-2 file", "ext map of a newer pack, left alone",
                                               "ext map of another tape, left out" };
     static int swept;
+    op1f_tape_opens = op1f_tape_opens + 1u;                          // R89
     op1f_ext_load_tape = tape;
     op1f_ext_load_state = -1;
     if (tape < 0 || tape >= TAPES) {

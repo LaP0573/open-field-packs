@@ -216,7 +216,7 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x8f01ff94` | `void set_position(i32 position)` | `build_d_clip.cpp`, `build_r41_levels_page.cpp` |
 | `0x8fc21280` | `Slot* slot_for_logical(int logical)` | `build_b_play.cpp`, `build_b_xfade.cpp`, `build_r4b_duck.cpp` |
 | `0x8fc218f8` | `void invalidate_range(i32 start, i32 end)` | `build_b_edit.cpp` |
-| `0x8fc21994` | `i32 tape_handle(void)` | `build_b_storage.cpp` |
+| `0x8fc21994` | `i32 tape_handle(void)` | `build_b_storage.cpp`, `build_r89_track_level.cpp` |
 | `0x8fc219a8` | `int tape_index(void)` | `build_b_storage.cpp`, `build_k_clips.cpp`, `build_k_sums.cpp`, `build_l3_maps.cpp` |
 | `0x8fc21bac` | `i32 tape_io_read(u32 track, u32 byte_offset, u32 length, void* buffer)` | `build_b_edit.cpp`, `build_b_storage.cpp` |
 | `0x8fc21d1c` | `i32 tape_io_write(u32 track, u32 byte_offset, u32 length, void* buffer)` | `build_b_edit.cpp`, `build_b_storage.cpp` |

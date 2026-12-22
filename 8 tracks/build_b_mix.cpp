@@ -105,8 +105,9 @@ static const char LOG_FILE[] = "../src/main/ctls/op1f_tape_mix.cpp";
 // firmware's own words for tracks 1 to 4 in the same order. Written on the GUI thread (the knobs, the mute keys, MIDI,
 // a tape's load), read by the audio thread every block. Each word is aligned and whole; the twelve are not one value:
 // a reader takes a track's words once for what it does with them. The layout stays as long as 8 tracks does: the
-// firmware's own input monitoring reads these words through stock's index. A pack that writes them speaks over the
-// knobs and the tape's file; nothing here stops it, and the export is not for that.
+// firmware's own input monitoring reads these words through stock's index. No other pack writes them: a tape just made
+// puts them back to the top a moment later, and nothing would say so. Since version 27 (R89) a level is set through
+// op1f_track_level_set (build_r89_track_level.cpp), which answers "not now" then.
 extern "C" i32 op1f_ext_params[3 * EXT_TRACKS] asm("op1f_ext_params") __attribute__((aligned(16)));
 i32 op1f_ext_params[3 * EXT_TRACKS] = {
     UNIT, UNIT, UNIT, UNIT,             // volumes
