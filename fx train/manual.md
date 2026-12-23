@@ -131,6 +131,12 @@ On the stock LFO page, the FX destination knob steps through the train's wagons 
 - Sounds you set up with an older fx train, with two or more wagons coupled, come back on train by themselves a moment after they load, everything as you saved it. A sound with one wagon loads as that plain effect.
 - fx train needs open-field 0.26 or later. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. A tap on a master's wagon carrying another pack's effect needs 0.27. Open-field 0.31 takes up to 128 effects from other packs in all, older releases 16.
 
+## Version 35
+
+With open-field 0.58 or later, the room of an effect you take off a wagon, uncouple or swap is free again a moment later, on a sound's train and on the master's. Before, it could stay counted until you pressed `orange` on **PERFS**. With 0.58, FREE also speaks of the sound you're on alone, so a heavy synth played earlier no longer makes the train refuse an effect on a light drum. On 0.57 or older, 35 is 34 exactly.
+
+To go back, copy fx train 34 over it: [its file is at commit `bc90453`](https://raw.githubusercontent.com/LaP0573/open-field-packs/bc90453d622a4d555509dfaab95251257f13810d/fx%20train.pack).
+
 ## Version 34
 
 With open-field 0.56 or later, a wagon whose effect from another pack open-field switches off for lack of time goes off alone: fx train uncouples it as a hold would, and the rest of the train plays on. A hold couples it again and gives the effect another go, and PRESS: BACK ON on **PERFS**, on the line of that effect's pack, couples it again too while you're still on that sound. On 0.55 or older, 34 is 33 exactly.

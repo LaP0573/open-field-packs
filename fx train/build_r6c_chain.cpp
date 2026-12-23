@@ -1,9 +1,13 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// 2026-12-23: fx train 35 (effects refused for room that was no longer taken): under a base that keeps each sound's own
+// heaviest moment (base 88, op1f_sound_effect_new) the train tells it when what a wagon carries changed, the unit's own
+// effect or a pack's, which the base cannot see, so the room of an effect taken off comes back within a second and not
+// only with PERFS's red knob (own_watch). On an older base, fx train 34 as it was.
 // 2026-12-21: fx train 34 (a wagon the base switched off for the sound budget goes off the normal way):
 // under a base that says which of a host pack's places it switched off (base 85, rack_back) such a wagon is uncoupled
 // as a hold does it, a hold couples it again and gives its place another go, and PERFS bringing it back couples it
 // again (back_before, back_after, from rack_frame). On an older base, fx train 33 as it was.
-// 2026-12-14: fx train 33 (his pick: "use the unit's real room"): under a base that measures the unit's room (base 77,
+// 2026-12-14: fx train 33 (the unit's real room): under a base that measures the unit's room (base 77,
 // op1f_sound_free) a wagon is refused only when the unit has no time for it, not when the train's own fixed room is
 // full; the dial and the words say shares of the whole block; this pack's guard is off there (unit_room, room_left,
 // over_room). On an older base, fx train 32 as it was.
@@ -1018,6 +1022,27 @@ extern "C" const char sound_free_mark OP1F_NAMED("op1f_sound_free_1") __attribut
 extern "C" unsigned op1f_sound_free() OP1F_NAMED("op1f_sound_free") __attribute__((weak));
 enum { MILLE_MUL = 1806, MILLE_SHIFT = 20, MILLE_CYCLES_MOST = 2000000, MILLE_FREE_MOST = 1000, TENTH_MUL = 6554, TENTH_SHIFT = 16 };
 static int unit_room() { return &sound_free_mark != 0 && &op1f_sound_free != 0; }
+// 35: base 88's word for a pack (the mark op1f_sound_effect_new_1 and the word op1f_sound_effect_new, both weak): what this
+// pack runs as a sound's effect (0 to 7 the synth's, 8 to 15 the drum's, 16 the master) is another one from now on. The
+// base drops the share it holds for the effects there 20 frames after the last such call (a wagon's own rest is
+// REST_FRAMES) and measures the new one; until then op1f_sound_free answers as before, so room_of's own sums stand. On
+// an older base both are 0: nothing is told.
+extern "C" const char effect_new_mark OP1F_NAMED("op1f_sound_effect_new_1") __attribute__((weak));
+extern "C" void op1f_sound_effect_new(const Op1fCard* card, unsigned sound) OP1F_NAMED("op1f_sound_effect_new") __attribute__((weak));
+static int tells_effects() { return &effect_new_mark != 0 && &op1f_sound_effect_new != 0; }
+enum { OWN_FRAMES = 20 };                                          // the frames after a change in which a wagon's effect is made ready
+static u8 own_new[CHAINS];                                         // what is left of them, a train
+static void own_tell(int host, u32 slot) {
+    op1f_sound_effect_new(&op1f_card_fx_train, host == MASTER_HOST ? 16u : (u32)host * (u32)SLOTS + slot);
+}
+// From rack_frame, the playing train's: an effect changed a moment ago is still made ready (`loads`)?
+static void own_loads(int host, u32 slot, int loads) {
+    u8* left = &own_new[CI(host, slot)];
+    if (*left == 0 || !tells_effects()) return;
+    if (!loads) { --*left; return; }
+    *left = OWN_FRAMES;
+    own_tell(host, slot);
+}
 
 // 34: a wagon the base switched off for the sound budget goes off the normal way, and comes
 // back the normal way. A base that tells a host pack so (base 85: the mark op1f_rack_back_1, the words op1f_rack_off
@@ -2762,6 +2787,33 @@ static void room_watch() {
     room_free_seen = f;
     room_changed = 0;
     room_snapped = 1;
+}
+
+// 35: what a train runs on its wagons, in one word: each coupled wagon's type, and its pack's effect by its name. From the
+// frame: a train whose word changed since the last look is told to the base, which sees the train as one effect and not
+// what is in it; the first look only notes them.
+// A pack's effect may start later than the base's 20 frames (its working memory is cleared first, op1f_rack_ready's
+// OP1F_NOT_NOW): then the train is told again each frame until it plays (own_loads, from rack_frame), so that the base
+// measures it and not the silence before it.
+static u32 own_then[CHAINS], own_noted;
+static void own_watch() {
+    if (!tells_effects()) return;
+    for (int h = 0; h < HOSTS; ++h)
+        for (u32 s = 0; s < (h == MASTER_HOST ? 1u : (u32)SLOTS); ++s) {
+            u32 own = 0;
+            for (int k = 0; k < WAGONS; ++k) {
+                const Wagon* w = &wagons[CI(h, s)][k];
+                if (w->coupled && w->type != NONE) {
+                    own += (u32)w->type + 1u;
+                    for (const char* c = rack_name[CI(h, s)][k]; *c; ++c) own = own * 31u + (unsigned char)*c;
+                }
+                own = own * 257u;                                          // the knob's place
+            }
+            if (own == own_then[CI(h, s)]) continue;
+            own_then[CI(h, s)] = own;
+            if (own_noted) { own_tell(h, s); own_new[CI(h, s)] = OWN_FRAMES; }
+        }
+    own_noted = 1;
 }
 
 // 33: the room for a pick or a coupling on the knob under a base that measures the unit's room, per mille of a block:
@@ -6507,6 +6559,7 @@ static void rack_frame(int host, u32 slot) {
     mirror_ride_id[host] = place_rides(host, slot) ? 0u : id;              // R14: the base answers the train's own layer while the place rides it: no pack's effect
     mirror_ride_slot[host] = slot;
     int playing = host == MASTER_HOST || (int)RD32(MODE_AUDIO) == host;    // 20
+    int loads = 0;                                                          // 35: a wagon's effect is still made ready
     for (int k = 0; k < WAGONS; ++k) {
         Live* l = &live[host][k];
         u32 which = rack_which(host, k);                                    // 20
@@ -6554,7 +6607,7 @@ static void rack_frame(int host, u32 slot) {
         // 34: but one the base switched off and says so is a wagon uncoupled, drawn as one (back_after)
         if (e && how != 0 && how != OP1F_NOT_NOW && !off) rk.no_room[host][k] = (how == OP1F_FAILED || how == OP1F_TOO_LARGE) ? 1 : 2;
         if (l->rack != want) l->rack = want;
-        if (how == OP1F_NOT_NOW) continue;                                  // its memory is being made ready: said by the base
+        if (how == OP1F_NOT_NOW) { loads = 1; continue; }                   // its memory is being made ready: said by the base
         if (off) {                                                          // 34: said by back_after; the next answer said again
             rk.said_how[host][k] = how;
             name_put(rk.said[host][k], l->rack_name);
@@ -6570,6 +6623,7 @@ static void rack_frame(int host, u32 slot) {
         else STOCK_LOG(2, LOG_FILE, 45, "chain rack: %s s%u knob %d: the base did not make '%s' ready (answer %d%s): the wagon is silent, and drawn so", host_word(host), slot, k, l->rack_name, how,
                        how == OP1F_FAILED || how == OP1F_TOO_LARGE ? ", no room: a restart frees the base's blocks" : "");
     }
+    if (playing) own_loads(host, slot, loads);                              // 35
     kept_lines();                                                           // 19: from the frame only
 }
 
@@ -7113,6 +7167,7 @@ extern "C" void op1f_chain_frame(u16* fb) {
     for (int h = 0; h < HOSTS; ++h)
         for (u32 s = 0; s < (h == MASTER_HOST ? 1u : (u32)SLOTS); ++s) if (!initialised[CI(h, s)]) init_slot(h, s);
     room_watch();                                                  // 33: the wagons' figures when the unit's free was last measured
+    own_watch();                                                   // 35: what a wagon carries changed: the base told
     measures_frame();                                              // 32: the measures kept over a restart: read once the list is known, written when due
     gauge_frame();                                              // 32: the packs' effects' windows folded, then a train over its ceiling
     guard_frame();
