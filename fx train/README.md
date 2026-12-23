@@ -97,9 +97,24 @@ Saved trains are files, 64 slots, in the `fx` folder in disk mode. Copy them to 
 
 A sound that was on train plays the effect that was under the lamp, as it was saved, and so does the master. Your saved trains stay on the disk.
 
-fx train 34 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on the newest release, and the start screen then shows its number, such as `1.7.3 - open-field 0.38`.
+fx train 35 needs open-field 0.26 (base 44) or later; a tap on a master's wagon carrying another pack's effect needs 0.27. Older releases leave it out (the start screen counts it as left out), and nothing of it runs. The install page puts on the newest release, and the start screen then shows its number, such as `1.7.3 - open-field 0.38`.
 
-From 0.26 to 0.50, fx train 34 works exactly as 32: the train keeps a budget of its own (a bit smaller on the master), the percentages are shares of that budget, and fx train itself switches off a wagon that pushes the train past it, with a red box such as "CUBE OFF: TOO HEAVY". From 0.51 to 0.55, it works exactly as 33.
+From 0.26 to 0.50, fx train 35 works exactly as 32: the train keeps a budget of its own (a bit smaller on the master), the percentages are shares of that budget, and fx train itself switches off a wagon that pushes the train past it, with a red box such as "CUBE OFF: TOO HEAVY". From 0.51 to 0.55, it works exactly as 33, and on 0.56 and 0.57 as 34.
+
+## Version 35
+
+With open-field 0.58 (base 88) or later:
+
+- Take an effect off a wagon, uncouple it or swap it for a lighter one, and its room is free again a moment later. Before, open-field couldn't see what the train carries, so an effect you'd taken off the second, third or fourth wagon could stay counted until you pressed the red knob on PERFS, and so could one you'd taken off the master's train.
+- An effect another pack adds that needs a moment to get going is counted once it plays, not while it's still silent.
+
+open-field 0.58 mends something bigger by itself: FREE now speaks of the sound you're on. Before, a heavy synth played once could make the train refuse an effect on a light drum, with most of the unit free. For that, update open-field; for the wagons, update both.
+
+On open-field 0.57 or older, 35 is 34 exactly.
+
+I've run 35 in atticusmas's emulator, op1emu, not on an OP-1 Field yet. After a chord that took half the unit on a synth, a drum's train on open-field 0.57 refused a heavy test effect of mine (NEEDS 55%, 25% FREE); on 0.58 PERFS showed 78% free on the drum and the train took it.
+
+To go back, copy fx train 34 over it: [its file is at commit `bc90453`](https://raw.githubusercontent.com/LaP0573/open-field-packs/bc90453d622a4d555509dfaab95251257f13810d/fx%20train.pack).
 
 ## Version 34
 

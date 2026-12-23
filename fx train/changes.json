@@ -1,6 +1,15 @@
 {
   "changes": [
     {
+      "version": 35,
+      "date": "2026-12-23",
+      "items": [
+        "With open-field 0.58 or later, take an effect off a wagon, uncouple it or swap it, and its room is free again a moment later, on a sound's train and on the master's. Before, it could stay counted until you pressed the red knob on the PERFS page (shift + COM, T1, PERFS).",
+        "open-field 0.58 also makes FREE speak of the sound you're on alone: a heavy synth you played earlier no longer makes the train refuse an effect on a light drum. Update open-field too to get it.",
+        "On open-field 0.57 or older, 35 is 34 exactly."
+      ]
+    },
+    {
       "version": 34,
       "date": "2026-12-21",
       "items": [
