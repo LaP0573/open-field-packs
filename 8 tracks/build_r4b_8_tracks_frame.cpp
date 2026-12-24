@@ -1,4 +1,12 @@
 // Made for OS 1.7.3 from this source's OS 1.7.0 form; every address the code uses is 1.7.3's; an address in a comment that the code does not use may still be 1.7.0's.
+// Step R92, the pack 8 tracks (version 29), edited in place: where the unit of a recording's end (8 tracks/build_r92_usb_reopen.cpp)
+// is linked, its call once a frame (op1f_usb_reopen_frame: it stands between the USB driver and the firmware's sound code).
+// Without that unit nothing changes.
+//
+// Step R91, the pack 8 tracks (version 28), edited in place: where the USB unit (8 tracks/build_r91_usb_tracks.cpp) is
+// linked, its call once a frame (op1f_usb_tracks_frame: the option `usb tracks` as it stands). Without that unit nothing
+// changes.
+//
 // Step R89, the pack 8 tracks (version 27), edited in place: where the track level unit (8 tracks/build_r89_track_level.cpp)
 // is linked, its call once a frame right behind op1f_tape_keeps_frame (op1f_track_level_frame: whether the newest tape
 // load is taken, which op1f_track_level_set asks before it sets a level for another pack). Without that unit nothing
@@ -131,6 +139,8 @@ extern "C" void OP1F_WEAK op1f_ext_stages_frame() OP1F_NAMED("op1f_ext_stages_fr
 extern "C" void OP1F_WEAK op1f_ext_undo_frame() OP1F_NAMED("op1f_ext_undo_frame");       // R82: tracks 5 to 8 in the undo steps the base keeps
 
 extern "C" void OP1F_WEAK op1f_track_level_frame(const Op1fFrame* now) OP1F_NAMED("op1f_track_level_frame");   // R89: the newest tape load taken, for the levels other packs set
+extern "C" void OP1F_WEAK op1f_usb_tracks_frame() OP1F_NAMED("op1f_usb_tracks_frame");   // R91: which four tracks go over USB
+extern "C" void OP1F_WEAK op1f_usb_reopen_frame() OP1F_NAMED("op1f_usb_reopen_frame");   // R92: no packet left in the USB chip at a recording's end
 
 // Asked weakly: the base's count of the pictures it served, and a function of the pack `sidechain`, which says that
 // pack runs.
@@ -283,6 +293,8 @@ extern "C" void eight_tracks_frame(const Op1fFrame* now) {
     if (&op1f_ext_undo_frame != 0) op1f_ext_undo_frame();             // R82: said to the base once, where it keeps undo steps
     op1f_tape_keeps_frame();                                          // R4b: a tape told of, and the base's values of the tape
     if (&op1f_track_level_frame != 0) op1f_track_level_frame(now);    // R89: right behind it: that tape is taken now
+    if (&op1f_usb_tracks_frame != 0) op1f_usb_tracks_frame();         // R91: the option, for the audio thread
+    if (&op1f_usb_reopen_frame != 0) op1f_usb_reopen_frame();         // R92: between the USB driver and the firmware's sound code
     op1f_sums_frame();                                                // sums learnt by reading on their way to the file, the sums' log lines
     op1f_xmap_frame();                                                // binds the mounted tape's extension file to its json
     if (!framed) return;

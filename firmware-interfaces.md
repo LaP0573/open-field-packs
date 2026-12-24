@@ -17,7 +17,7 @@ typedef int (*FileSizeFn)(const char* path);
 
 **The threads.** *The main thread* runs the start-up. *The display thread* draws a frame some sixty times a second; the shared part calls our frame functions from it. *The key thread* hands key presses and knob turns to the mode that is shown. *The audio thread* makes the sound, a block of 64 samples at a time, and must never wait: no log line, no file, no memory asked for there. Where the last column says "ours", it names the threads our code calls the function on today; that it is safe on another thread has not been shown.
 
-There are 149 functions bound in the sources. 69 are described below, by subject. The other 80 are listed at the end with their type and the files that bind them: their words are still to be written.
+There are 150 functions bound in the sources. 69 are described below, by subject. The other 81 are listed at the end with their type and the files that bind them: their words are still to be written.
 
 ## The log
 
@@ -173,6 +173,7 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x8c0c2158` | `int tape_key_up(void* self, int key)` | `build_r6g_solo.cpp` |
 | `0x8d4e4324` | `void* alloc_aligned(u32 alignment, u32 bytes)` | `build_k_copy.cpp` |
 | `0x8d4e43a4` | `void free_aligned(void* block)` | `build_k_copy.cpp` |
+| `0x8d4e59f8` | `int sound_event(u32 port, u32 event, u32 value)` | `build_r92_usb_reopen.cpp` |
 | `0x8d4e9724` | `void patch_apply(void* descriptor)` | `build_r6c_chain.cpp` |
 | `0x8d4ed6e4` | `i32 clips_idle(void)` | `build_b_record.cpp`, `build_r4b_duck.cpp` |
 | `0x8d4ed7e8` | `void clip_fill(i32* record, i32 track, i32 start, i32 stop, const i32* paddings)` | `build_k_clips.cpp` |
@@ -209,10 +210,10 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x8f00a870` | `void drop_worker(const void* record, u32 source, u32 destination, i32 position, i32 end, i32 mix)` | `build_d_clip.cpp` |
 | `0x8f00b1d0` | `void split(u32 track, i32 position)` | `build_d_clip.cpp` |
 | `0x8f00c5e0` | `void clipboard_load(void)` | `build_k_clip.cpp` |
-| `0x8f01e3ec` | `i32* track_output(int track)` | `build_b_record.cpp` |
+| `0x8f01e3ec` | `i32* track_output(int track)` | `build_b_record.cpp`, `build_r91_usb_tracks.cpp` |
 | `0x8f01e850` | `void solo_writer(void)` | `build_r6g_solo.cpp` |
 | `0x8f01ec34` | `int read_block(int speed, void* state, int rolling)` | `build_b_play.cpp`, `build_r4b_duck_alone.cpp` |
-| `0x8f01f4e0` | `void mixer(int speed, void* state)` | `build_b_play.cpp` |
+| `0x8f01f4e0` | `void mixer(int speed, void* state)` | `build_b_play.cpp`, `build_r91_usb_tracks.cpp` |
 | `0x8f01ff94` | `void set_position(i32 position)` | `build_d_clip.cpp`, `build_r41_levels_page.cpp` |
 | `0x8fc21280` | `Slot* slot_for_logical(int logical)` | `build_b_play.cpp`, `build_b_xfade.cpp`, `build_r4b_duck.cpp` |
 | `0x8fc218f8` | `void invalidate_range(i32 start, i32 end)` | `build_b_edit.cpp` |

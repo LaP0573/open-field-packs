@@ -30,6 +30,25 @@ On the levels page, hold the `mixer` key to see tracks 5 to 8. While you hold it
 
 Let go and you're back on 1 to 4.
 
+## Tracks 5 to 8 over USB
+
+`shift` + `COM`, then `T1`
+
+Go down **SYSTEM** to **USB TRACKS**, under the unit's own **USB MODE**. It picks what the computer gets on the track channels:
+
+| USB TRACKS | On the computer |
+| --- | --- |
+| 1-4 | Tracks 1 to 4 in stereo, as the unit does by itself. |
+| 5-8 | Tracks 5 to 8 in stereo, in place of 1 to 4. |
+| 8 MONO | All eight at once, one channel each, track 1 first and track 8 last. |
+
+**USB MODE** has to be on 8 CH or 10 CH. On 2 CH the computer only gets the stereo mix.
+
+- For all eight in stereo, record two passes: one on 1-4, one on 5-8.
+- On 8 MONO a track's left and right are mixed into one channel, so its pan is gone.
+- The channel names on the computer still say Track 1 to Track 4, whatever you pick.
+- What you play live goes out on the selected track's channels. On 5-8, select one of tracks 5 to 8 to hear it there.
+
 ## Good to know
 
 - Everything stays with the tape: the audio, the clips, the volume and pan of 5 to 8, and which track was selected. Mutes aren't saved, same as stock.
@@ -39,10 +58,18 @@ Let go and you're back on 1 to 4.
 - In disk mode, each tape folder shows **track_5.wav** to **track_8.wav** next to the usual four.
 - Don't copy a file onto **track_5.wav** to **track_8.wav** in disk mode: importing onto tracks 5 to 8 is not supported.
 - Import onto **track_1.wav** to **track_4.wav** only in the folder of the tape that is loaded on the unit. An import into another tape can give that tape the loaded tape's settings and lose the clips of its tracks 5 to 8.
-- Not tried on a unit yet: MIDI control of tracks 5 to 8, and the cassette and mini-disc tape styles with eight tracks.
+- Not tried on a unit yet: a playing tape recorded over USB with USB TRACKS, MIDI control of tracks 5 to 8, and the cassette and mini-disc tape styles with eight tracks.
 - Without the pack, the stock firmware still plays the tape: tracks 1 to 4 are stored exactly the way it stores them, and 5 to 8 sit beside them in files it leaves alone.
 
 > One thing to watch: if you record on that tape without the pack, the firmware may reuse tape that tracks 5 to 8 were using. When the pack is back, those parts of 5 to 8 play silence. Tracks 1 to 4 are never touched.
+
+## Version 29
+
+New: **USB TRACKS**, tracks 5 to 8 over USB, or all eight in mono. It starts on 1-4, as before.
+
+Fixed: recording over USB, your tracks stay on their own channels. Before, from the second recording on, they could all arrive a few channels further along, nearly every time in 10 CH.
+
+To go back, copy 8 tracks 27 over it: [its file is at commit `1f6f08b`](https://github.com/LaP0573/open-field-packs/raw/1f6f08b23b2506e8e43db8ce28777eb8bce5c911/8%20tracks.pack).
 
 ## Version 19
 
