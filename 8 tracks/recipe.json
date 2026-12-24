@@ -1,7 +1,7 @@
 {
   "about": "Tape tracks 5 to 8: recording, playback, mixing, editing, undo, the disk mode's track files, the screens for eight tracks, a held track key's solo over all eight; and tapes whose files the original firmware still reads. Needs the base (base.pack) and nothing else; works together with the sidechain when that pack is there.",
   "name": "8 tracks",
-  "version": 27,
+  "version": 29,
   "interface": 2,
   "build": "build_r83_8_tracks",
   "sources": [
@@ -39,6 +39,8 @@
     "8 tracks/build_r4b_8_tracks_table.s",
     "8 tracks/build_r4b_8_tracks_frame.cpp",
     "8 tracks/build_r89_track_level.cpp",
+    "8 tracks/build_r91_usb_tracks.cpp",
+    "8 tracks/build_r92_usb_reopen.cpp",
     "8 tracks/build_r50_tape_view.cpp",
     "8 tracks/build_r6g_solo.cpp",
     "8 tracks/build_r4c_8_tracks_card.s",
@@ -148,6 +150,23 @@
             "files": [
               "tape"
             ]
+          }
+        ]
+      },
+      {
+        "kind": "options",
+        "name": "8_tracks",
+        "changed": null,
+        "options": [
+          {
+            "name": "usb tracks",
+            "choices": [
+              "1-4",
+              "5-8",
+              "8 mono"
+            ],
+            "first": 0,
+            "category": "system"
           }
         ]
       }

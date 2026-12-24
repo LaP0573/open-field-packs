@@ -22,7 +22,7 @@ op1f_card_8_tracks_level:
 .global op1f_card_8_tracks
 .type op1f_card_8_tracks, STT_OBJECT
 op1f_card_8_tracks:
-    .long 0x44524143, 64, 7, 27
+    .long 0x44524143, 64, 7, 29
     .ascii "8 tracks"
     .fill 8, 1, 0
     .long eight_tracks_frame
@@ -32,13 +32,14 @@ op1f_card_8_tracks:
     .long 0
     .long 0
     .long op1f_card_8_tracks_asks
-    .long 2
+    .long 3
 .size op1f_card_8_tracks, .-op1f_card_8_tracks
 .global op1f_card_8_tracks_asks
 .type op1f_card_8_tracks_asks, STT_OBJECT
 op1f_card_8_tracks_asks:
     .long 5, 36, op1f_card_8_tracks_ask_0
     .long 6, 324, op1f_card_8_tracks_ask_1
+    .long 10, 708, op1f_card_8_tracks_ask_2
 .size op1f_card_8_tracks_asks, .-op1f_card_8_tracks_asks
 .global op1f_card_8_tracks_ask_0
 .type op1f_card_8_tracks_ask_0, STT_OBJECT
@@ -89,3 +90,29 @@ op1f_card_8_tracks_ask_1:
     .long 4
     .fill 216, 1, 0
 .size op1f_card_8_tracks_ask_1, .-op1f_card_8_tracks_ask_1
+.global op1f_card_8_tracks_ask_2
+.type op1f_card_8_tracks_ask_2, STT_OBJECT
+op1f_card_8_tracks_ask_2:
+    .long 708
+    .ascii "8_tracks"
+    .fill 8, 1, 0
+    .long 0
+    .long 0
+    .long 0
+    .long 1
+    .ascii "usb tracks"
+    .fill 6, 1, 0
+    .long 536871681
+    .ascii "1-4"
+    .fill 5, 1, 0
+    .ascii "5-8"
+    .fill 5, 1, 0
+    .ascii "8 mono"
+    .fill 2, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 588, 1, 0
+.size op1f_card_8_tracks_ask_2, .-op1f_card_8_tracks_ask_2

@@ -23,6 +23,7 @@
 // and adds the result into the stereo sums, then calls the stock mixer. Tracks 1-4 are untouched: their window
 // buffers, gains, resampling and outputs are stock's own. Tracks 5-8 have no per-track output (so no USB
 // channel for them).
+// R91 (8 tracks 28): the owner may choose them for the USB channels in place of tracks 1-4 (build_r91_usb_tracks.cpp).
 // R60 (8 tracks 18): they have their shares of the sums instead, for other packs (op1f_ext_share, before op1f_mixer_ext).
 //
 // B3a: each extension track's resampled stereo pair goes through stock's gain law before it is added, with
@@ -183,6 +184,8 @@ extern "C" u32 op1f_track_raised asm("op1f_track_raised");                      
 // Each call is timed there, and a stage whose call runs past 290,000 cycles is not called again until the next start.
 extern "C" volatile u32 op1f_ext_stage_joins asm("op1f_ext_stage_joins");                         // how many joined, 0 for none
 extern "C" void op1f_ext_stages_block(u32 count, i32* shares) asm("op1f_ext_stages_block");      // each joined stage in turn on the shares
+// Step R91 (build_r91_usb_tracks.cpp): tracks 5 to 8 over USB in place of 1 to 4, where the owner chose it.
+extern "C" int op1f_usb_tracks_block(int speed, void* state, u32 block) asm("op1f_usb_tracks_block");   // 0: not chosen; 1: it called the firmware's mixer itself
 
 static inline i32 mult_t(i32 a, i32 b) {                            // R = Ra * Rb (T): fraction multiply, truncated
     i32 r;
@@ -611,5 +614,6 @@ extern "C" void op1f_mixer_ext(int speed, void* state) {
                 if (sounding & (1u << t)) op1f_ext_share_at[t] = block;
         }
     }
+    if (op1f_usb_tracks_block(speed, state, block)) return;            // R91: the shares into the USB buffers, behind the mixer
     STOCK_MIXER(speed, state);
 }

@@ -179,7 +179,9 @@ extern "C" int op1f_clip_valid(const i32* record) {
 // Replaces the DSP core's call of 0x8f01e3ec at 0x11a058b8 (the input added into the selected track's output
 // buffer). Runs on the audio thread: no logging.
 extern "C" i32* op1f_track_output(int track) asm("op1f_track_output");
+extern "C" int op1f_usb_live(int track) asm("op1f_usb_live");           // R91 (build_r91_usb_tracks.cpp): which buffer takes it, by what the owner chose for USB
 extern "C" i32* op1f_track_output(int track) {
+    track = op1f_usb_live(track);
     if ((u32)track < STOCK_TRACKS) return STOCK_TRACK_OUTPUT(track);
     ++op1f_ext_monitor_blocks;
     return ext_output_scratch;

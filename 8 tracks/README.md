@@ -15,6 +15,23 @@ In the mixer, on the levels page:
 
 - **Hold the mixer key** to see tracks 5 to 8. While you hold it, the knobs set their levels, shift + a knob their pan (shift + a click puts it back in the centre), and a click of a knob or shift + T1 to T4 mutes or unmutes that track. Let go and you're back on 1 to 4.
 
+## Over USB
+
+The unit can send its tape tracks to a computer separately, but only four of them, in stereo. The setting **USB TRACKS** picks which ones. Press shift + COM, then T1, and go down **SYSTEM**: it's the line under the unit's own **USB MODE**.
+
+- **1-4**: tracks 1 to 4 in stereo, as the unit does by itself.
+- **5-8**: tracks 5 to 8 in stereo, in place of 1 to 4.
+- **8 MONO**: all eight at once, one channel each. Track 1 is on the first track channel, track 2 on the next, and so on to track 8.
+
+USB MODE has to be on 8 CH (the tracks alone) or 10 CH (the stereo mix first, then the tracks). On 2 CH the computer only gets the stereo mix, with all eight tracks in it.
+
+- To record all eight in stereo, take two passes: one on 1-4, one on 5-8.
+- On 8 MONO a track's left and right are mixed into one channel, so its pan is gone, and a track panned to one side comes out quieter.
+- The channel names on the computer don't change: they say Track 1 to Track 4 whatever you pick.
+- What you play live goes out on the selected track's channels. On 5-8 with one of tracks 1 to 4 selected, it goes out on none of the track channels.
+
+The setting is kept when you switch the unit off.
+
 ## What's saved
 
 Everything stays with the tape: the audio, the clips, the volume and pan of 5 to 8, and which track was selected. Mutes aren't saved, same as stock.
@@ -39,7 +56,21 @@ One thing to watch: if you record on that tape without the pack, the firmware ma
 
 ## Not tried on a unit yet
 
-MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), and the cassette and mini-disc tape styles with eight tracks. Importing a file onto `track_5.wav` to `track_8.wav` in disk mode is not supported: don't.
+A playing tape recorded over USB with the USB TRACKS setting (live notes only so far, see version 29), MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), and the cassette and mini-disc tape styles with eight tracks. Importing a file onto `track_5.wav` to `track_8.wav` in disk mode is not supported: don't.
+
+## Version 29
+
+There's no public version 28: 29 comes right after 27, with two things that both have to do with recording over USB.
+
+It adds the USB TRACKS setting: tracks 5 to 8 over USB in place of 1 to 4, or all eight at once in mono (see Over USB above). It starts on 1-4, which sends the same tracks as 27.
+
+And your tracks stay on their own channels. Before, the first recording after switching the unit on was fine, but on the next ones every track could arrive a few channels further along: nearly every time in 10 CH, now and then in 8 CH. A bit of the last recording stayed behind in the unit's USB chip and got in the way of the next one. From what I've read in the firmware it's the unit's own doing, not the pack's. 29 clears it out each time a recording ends. There's nothing to set.
+
+It has run on a unit with 60 packs, recorded on a Windows PC. In 10 CH, 14 recordings out of 14 came in on the wrong channels when the one before was made without the fix. With it, all 21 were right. In 8 CH it was 1 out of 9 without the fix and none out of 8 with it. The unit's log showed no faults.
+
+I tried USB TRACKS there before the fix went in, with a live note on each of the eight tracks, on all three choices, in 8 CH and in 10 CH. Leaving aside the recordings that came in moved as a whole, each track the setting sends was on its own channels and the others were silent. With the fix in, I've made one such recording, on 1-4 in 10 CH, and it was right too. No tape was played for any of this, and I haven't tried it on a Mac.
+
+To go back, copy 8 tracks 27 over it: [its file is at commit `1f6f08b`](https://github.com/LaP0573/open-field-packs/raw/1f6f08b23b2506e8e43db8ce28777eb8bce5c911/8%20tracks.pack).
 
 ## Version 27
 

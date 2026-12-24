@@ -6,7 +6,7 @@ This page is for people who write packs. If you just want to play them, the [REA
 
 | Pack | What it does | Category | Version | Needs | Sources | Size | SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [8 tracks.pack](8%20tracks.pack) | Eight tape tracks instead of four, on the tape and in the mixer. | tape | 27 | base.pack, level 7 | [`8 tracks/`](8%20tracks) | 122,584 bytes | `5f712cee89f40c0733898f9a1f1901e99c0f8f93a6c7016147ea192609ff4179` |
+| [8 tracks.pack](8%20tracks.pack) | Eight tape tracks instead of four, on the tape and in the mixer. | tape | 29 | base.pack, level 7 | [`8 tracks/`](8%20tracks) | 126,192 bytes | `fa2c614e9fc965ea1af07b2e4b7b803f4ead92696ff909c0bfc895840279c8a9` |
 | [fx train.pack](fx%20train.pack) | A chain of effects on every sound and on the master, with its presets kept as files. | effects | 35 | base.pack, level 8 | [`fx train/`](fx%20train) | 495,261 bytes | `049ffae5a9909ca68d3dc74b3510a5f9c7792d902dd152d0f2d169e7762b3d45` |
 | [lfo.pack](lfo.pack) | Four LFOs on every sound, with their page and their presets. | modulation | 17 | base.pack, level 8 | [`lfo/`](lfo) | 566,758 bytes | `283ae48f9caca7c3b7a5a48a5e42e6213cae51163204f60d04b4fd9f3890b812` |
 | [maestro.pack](maestro.pack) | Chords from one key, with the next chords or a melody on the right half of the keyboard. | sequencing | 22 | base.pack, level 6 | none: the file only | 463,418 bytes | `2c7c7279b0819e1d9f23b50e4b0dbe5ef1c420df8fb0916b1836bbab4048cccc` |
