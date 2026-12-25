@@ -4,7 +4,9 @@
       "version": 17,
       "date": "2026-12-10",
       "items": [
-        "With LIGHT VISUALS on, the UFO page draws each kind of LFO as it moves: value and tremolo by their rate and amount, random as held steps, element as a trace of its source, velocity as a bar for each note, midi as the unit's four CC values. Element and velocity read synth sounds only; on a drum sound they show a straight line.",
+        "With LIGHT VISUALS on, the UFO page draws each kind of LFO as it moves: value and tremolo by their rate and amount, random as held steps.",
+        "Element is a trace of its source, velocity a bar for each note, midi the unit's four CC values.",
+        "Element and velocity read synth sounds only. On a drum sound they show a straight line.",
         "In the light look a switched-off UFO says NONE and a midi LFO says CC 1-4. The normal look is as in 16."
       ]
     },
@@ -12,15 +14,18 @@
       "version": 16,
       "date": "2026-12-09",
       "items": [
-        "Picking another engine or effect on a sound clears all four UFOs' extra values of it, not only the searchlight's. A change from one pack's engine to another's, even by way of DSYNTH (on a drum sound, the drum sampler), is not seen yet."
+        "Picking another engine or effect on a sound clears all four UFOs' extra values of it, not only the searchlight's.",
+        "Not seen yet: a change from one pack's engine to another's, even by way of DSYNTH (on a drum sound, the drum sampler)."
       ]
     },
     {
       "version": 15,
       "date": "2026-12-09",
       "items": [
-        "A new setting, LIGHT VISUALS, off at first (shift + COM, T1, PACKS, LFO, red knob): the UFO page in a simpler look a contributor made, each UFO's wave and the name of its kind. It switches without a restart.",
-        "A tap on a knob opens its LFO's page only after a clean press, not straight after you turned that knob. lfo no longer catches knob turns on another pack's effect page opened from fx train.",
+        "New setting LIGHT VISUALS, off at first: shift + COM, T1, PACKS, LFO, red knob. It switches without a restart.",
+        "It gives the UFO page a simpler look a contributor made: each UFO's wave and the name of its kind.",
+        "A tap on a knob opens its LFO's page only after a clean press, not straight after you turned that knob.",
+        "lfo no longer catches knob turns on another pack's effect page opened from fx train.",
         "With open-field 0.46 (a change in open-field itself), turning a knob on the UFO page no longer flashes the stock LFO page."
       ]
     },

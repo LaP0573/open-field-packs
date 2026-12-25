@@ -4,16 +4,16 @@
       "version": 29,
       "date": "2026-12-24",
       "items": [
-        "Recording over USB: your tracks stay on their own channels. Before, from the second recording on, they could all arrive a few channels further along, nearly every time in 10 CH.",
-        "New setting USB TRACKS, under USB MODE in the unit's SYSTEM settings: send tracks 5 to 8 to the computer in place of 1 to 4, or all eight at once in mono. It needs USB MODE on 8 CH or 10 CH.",
-        "USB TRACKS starts on 1-4, the same tracks as before."
+        "USB recordings keep each track on its own channel. Before, from the second one on, they could all arrive a few channels along, nearly every time in 10 CH.",
+        "New setting USB TRACKS, under USB MODE in SYSTEM: send tracks 5 to 8 to the computer in place of 1 to 4, or all eight at once in mono.",
+        "USB TRACKS needs USB MODE on 8 CH or 10 CH. It starts on 1-4, the same tracks as before."
       ]
     },
     {
       "version": 27,
       "date": "2026-12-22",
       "items": [
-        "Other packs can set the mixer level of tracks 5 to 8, saved with the tape. A pack like Mixer Levels can use it to start a new tape at your level on all eight tracks.",
+        "Other packs can set the mixer level of tracks 5 to 8, saved with the tape. A pack like Mixer Levels can start a new tape at your level on all eight.",
         "On its own nothing changes: with no pack using it, 27 plays exactly like 26."
       ]
     },
@@ -21,14 +21,14 @@
       "version": 26,
       "date": "2026-12-21",
       "items": [
-        "Other packs can make several lifts and drops undo as one step, on all eight tracks. Copy+Paste uses it, so a paste of many copies comes back with one press of undo."
+        "Other packs can make several lifts and drops undo as one step, on all eight tracks. A Copy+Paste of many copies comes back with one press of undo."
       ]
     },
     {
       "version": 25,
       "date": "2026-12-21",
       "items": [
-        "Other packs can raise a tape track above the level it was recorded at, up to four times its signal, on all eight tracks. Tape automation 15 uses it for its levels above 100.",
+        "Other packs can raise a tape track up to four times the signal it was recorded at, on all eight tracks. Tape automation 15 does, for levels above 100.",
         "On its own nothing changes: with no pack using it, 25 plays exactly like 24."
       ]
     },
@@ -37,7 +37,8 @@
       "date": "2026-12-20",
       "items": [
         "A full disk no longer empties a tape: a save that didn't go through whole never replaces the last good one.",
-        "With open-field 0.55 a red notice says DISK FULL: TAPE NOT SAVED. Delete a sound on the unit with that tape still loaded and it's saved by itself. Don't use disk mode.",
+        "With open-field 0.55 a red notice says DISK FULL: TAPE NOT SAVED. Delete a sound on the unit with that tape still loaded and it's saved by itself.",
+        "Until it's saved, don't open disk mode, load another tape or switch off, or what you recorded after the disk filled up is lost.",
         "With the new pack scratch tape, undo on tracks 5 to 8 still works after you switch to the scratch and back. This needs open-field 0.55."
       ]
     },
@@ -73,7 +74,8 @@
       "version": 18,
       "date": "2026-12-05",
       "items": [
-        "For pack makers: 8 tracks keeps what each of tracks 5 to 8 adds to the tape's mix, block by block, so a pack that works on one tape track can do on 5 to 8 what it does on 1 to 4. Read it on the audio thread, in the block that wrote it."
+        "For pack makers: 8 tracks keeps what each of tracks 5 to 8 adds to the mix, block by block, so a pack can do on 5 to 8 what it does on 1 to 4.",
+        "Read it on the audio thread, in the block that wrote it."
       ]
     },
     {
@@ -81,7 +83,7 @@
       "date": "2026-12-05",
       "items": [
         "For pack makers: more than one pack at a time can now turn down the levels of the tape tracks.",
-        "For pack makers: 8 tracks tells the base where each of the eight tracks sits on the tape screen, so a pack that draws on the tracks can find them (base 55 or later)."
+        "For pack makers: 8 tracks tells the base where each of the eight tracks sits on the tape screen, so a pack that draws there finds them (base 55 or later)."
       ]
     },
     {

@@ -4,10 +4,12 @@
       "version": 15,
       "date": "2026-12-21",
       "items": [
-        "Levels go from 0 to 200. 100 is the track as recorded, where 99 was, and 200 is twice its signal (+6 dB). Below 100 a level plays as before, just 0.17 dB quieter, and marks set at 99 with an older version now show 100.",
+        "Levels go from 0 to 200. 100 is the track as recorded, where 99 was, and 200 is twice its signal (+6 dB).",
+        "Below 100 a level plays as before, just 0.17 dB quieter, and marks set at 99 with an older version now show 100.",
         "The level page has 200 at the top and a dotted line at 100, and the big number takes three digits.",
-        "A level above 100 is heard with 8 tracks 25 or newer, on all eight tracks. With an older 8 tracks, or without 8 tracks, it plays as 100 and the page says HEARD UP TO 100.",
-        "A tape with a level above 100, or at 99, keeps its levels in a new form that version 14 can't read. Go back to 14 and that tape shows no marks; put one on it there and all its levels are lost. A tape whose levels are all 100 or lower, none at 99, is kept just as 14 keeps it.",
+        "A level above 100 needs 8 tracks 25 or newer, on any track. With an older 8 tracks, or none, it plays as 100 and the page says HEARD UP TO 100.",
+        "Going back to 14: a tape with a level above 100, or at 99, shows no marks there. Put one on it and all its levels are lost.",
+        "A tape whose levels are all 100 or lower, none at 99, is kept just as 14 keeps it.",
         "For theme makers: interface 3. The page gains recorded (100) and most (200) after needs."
       ]
     },
@@ -15,7 +17,8 @@
       "version": 14,
       "date": "2026-12-15",
       "items": [
-        "The level page waits: it comes up after you've held the tape key for half a second, or right away when you turn blue, grey or red or press red. A quick hold of tape with T1 to T4 to pick a track leaves the reels as they are.",
+        "The level page waits: it comes up once you've held the tape key for half a second, or right away when you turn blue, grey or red or press red.",
+        "A quick hold of tape with T1 to T4 to pick a track leaves the reels as they are.",
         "Written down now: with 8 tracks, hold tape + blue has jumped between marks since 12, so set a track's volume in the mixer. Ochre still sets the pan.",
         "For theme makers: op1f_tape_auto_page says the page is up on the same terms."
       ]

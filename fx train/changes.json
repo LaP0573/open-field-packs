@@ -4,35 +4,45 @@
       "version": 35,
       "date": "2026-12-23",
       "items": [
-        "With open-field 0.58 or later, take an effect off a wagon, uncouple it or swap it, and its room is free again a moment later, on a sound's train and on the master's. Before, it could stay counted until you pressed the red knob on the PERFS page (shift + COM, T1, PERFS).",
-        "open-field 0.58 also makes FREE speak of the sound you're on alone: a heavy synth you played earlier no longer makes the train refuse an effect on a light drum. Update open-field too to get it.",
-        "On open-field 0.57 or older, 35 is 34 exactly."
+        "Take an effect off a wagon, uncouple it or swap it, and its room is free again a moment later, on a sound and on the master (open-field 0.58 or later).",
+        "Before, that room could stay counted until you pressed the red knob on the PERFS page (shift + COM, T1, PERFS).",
+        "open-field 0.58 also makes FREE speak of the sound you're on alone: a heavy synth played earlier no longer makes the train refuse an effect on a light drum.",
+        "Update open-field too to get both. On open-field 0.57 or older, 35 is 34 exactly."
       ]
     },
     {
       "version": 34,
       "date": "2026-12-21",
       "items": [
-        "With open-field 0.56 or later, when open-field switches off another pack's effect on a wagon because the unit has run out of time, only that wagon goes off, not the whole train, and fx train uncouples it as a hold of its knob would: it shows uncoupled, the other wagons play on, and it's saved that way.",
-        "To bring it back, hold its knob: the wagon couples again and the effect gets another go at once, if there's room for it, as with any coupling. Or press the red knob on the PERFS page (shift + COM, T1, PERFS) where it says PRESS: BACK ON on the line of that effect's pack, and the wagon couples again by itself, as long as you're still on that sound with that effect on the wagon. Otherwise, and after a restart, hold the knob.",
-        "On a sound, the wagon under the lamp goes off the same way, which turns the unit's own effect switch off; switching it back on couples the wagon again, as a hold does. A wagon with one of the unit's own effects isn't touched by any of this. On open-field 0.55 or older, 34 is 33 exactly."
+        "When the unit runs out of time and open-field switches off a pack's effect on a wagon, only that wagon goes off, not the train (open-field 0.56 or later).",
+        "That wagon shows uncoupled, as if you'd held its knob. The other wagons play on, and the train is saved that way.",
+        "To bring it back, hold its knob: the wagon couples again and its effect gets another go at once, if there's room for it.",
+        "Or, on that sound with that effect still on the wagon, press the red knob on PERFS (shift + COM, T1, PERFS) where its pack's line says PRESS: BACK ON.",
+        "Otherwise, and after a restart, hold the wagon's knob.",
+        "On a sound, the wagon under the lamp goes off the same way and turns the unit's own effect switch off. Switch it back on and the wagon couples again.",
+        "A wagon with one of the unit's own effects isn't touched by any of this. On open-field 0.55 or older, 34 is 33 exactly."
       ]
     },
     {
       "version": 33,
       "date": "2026-12-14",
       "items": [
-        "With open-field 0.51 or later, fx train refuses an effect only when the whole unit has no time left for it, measured on the unit with the sound, its effects and LFO, every pack and the tape counted, instead of against a fixed budget of the train's own.",
-        "The line under the rails, such as \"NEEDS 14%, 11% FREE\", gives shares of the whole processor: the need is what the new effect adds over the one the wagon has now, and FREE is the figure the PERFS page shows as FREE (shift + COM, T1, PERFS), where you can see what takes the rest.",
-        "With 0.51 or later, open-field switches off whatever overloads the unit, with a red box of its own, and PERFS says what happened, so fx train no longer switches wagons off itself. On open-field 0.50 or older, 33 is 32 exactly."
+        "fx train refuses an effect only when the whole unit has no time left for it, not by a fixed budget of the train's own (open-field 0.51 or later).",
+        "That time is measured on the unit, with the sound, its effects and LFO, every pack and the tape counted.",
+        "The line under the rails, such as \"NEEDS 14%, 11% FREE\", gives shares of the whole processor. NEEDS is what the new effect adds over the wagon's current one.",
+        "FREE is the figure the PERFS page shows as FREE (shift + COM, T1, PERFS), where you can see what takes the rest.",
+        "With 0.51 or later, open-field itself switches off whatever overloads the unit, with a red box, and PERFS says what happened. fx train no longer does.",
+        "On open-field 0.50 or older, 33 is 32 exactly."
       ]
     },
     {
       "version": 32,
       "date": "2026-12-11",
       "items": [
-        "Each wagon counts what its effect really takes on your unit, measured while it plays, instead of what its pack declares. An effect not heard yet counts its declared figure until it has played a few seconds. The measures last through a restart.",
-        "If an effect starts taking more than the train has room for while you play, fx train switches that wagon off rather than let the sound crackle, and a red box says so on any screen for a few seconds.",
+        "Each wagon counts what its effect really takes on your unit, measured while it plays, not what its pack declares. The measures last through a restart.",
+        "An effect not heard yet counts its declared figure until it has played a few seconds.",
+        "If an effect starts taking more than the train has room for while you play, fx train switches that wagon off rather than let the sound crackle.",
+        "A red box says so on any screen for a few seconds.",
         "A turn on an uncoupled wagon no longer stops at FULL, and a tap on a knob stopped on a grey name only ends the stop."
       ]
     },
@@ -40,14 +50,16 @@
       "version": 31,
       "date": "2026-12-10",
       "items": [
-        "A wagon's knob passes by the unit's own effects that another pack hides from the unit's effect lists (open-field 0.40 or later). A wagon that already carries one keeps it and plays it. With no such pack, nothing changes."
+        "A wagon's knob passes by the unit's own effects that another pack hides from the unit's effect lists (open-field 0.40 or later).",
+        "A wagon that already carries one keeps it and plays it. With no such pack, nothing changes."
       ]
     },
     {
       "version": 30,
       "date": "2026-12-09",
       "items": [
-        "A new setting, LIGHT VISUALS, off at first (shift + COM, T1, PACKS, FX TRAIN, red knob): the train page in a simpler look a contributor made, each wagon's sound as a moving line in its knob's colour with its effect's name under it. It switches without a restart.",
+        "New setting LIGHT VISUALS, off at first: shift + COM, T1, PACKS, FX TRAIN, red knob. It switches without a restart.",
+        "It gives the train page a simpler look a contributor made: each wagon's sound as a moving line in its knob's colour, its effect's name under it.",
         "The light page takes about a quarter less processor time per frame, and in either look fx train does less work every frame."
       ]
     },
@@ -55,14 +67,16 @@
       "version": 29,
       "date": "2026-12-07",
       "items": [
-        "Stays steady beside extra sounds: the train's auto gain no longer rises while a pack plays notes on other sounds (those sounds came with open-field 0.40; on an older release it plays as 28 did)."
+        "Stays steady beside extra sounds: the train's auto gain no longer rises while a pack plays notes on other sounds.",
+        "Those sounds came with open-field 0.40. On an older release, 29 plays as 28 did."
       ]
     },
     {
       "version": 28,
       "date": "2026-12-05",
       "items": [
-        "For pack makers: fx train offers the two places the unit's spring and mother effects read their state from, so a pack can run those effects on a state of its own. Point one at your own only around one call on the audio thread, and put the old value back right after."
+        "For pack makers: fx train offers the two places the unit's spring and mother read their state from, so a pack can run them on a state of its own.",
+        "Point one at your own only around one call on the audio thread, and put the old value back right after."
       ]
     },
     {
