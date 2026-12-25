@@ -4,23 +4,24 @@
       "version": 22,
       "date": "2026-12-19",
       "items": [
-        "A new set, PO-20 ARCADE: the chords of the PO-20 arcade, one on each left key. In the set browser, tick ELECTRO and it's the last one listed. The top row calls it PO-20. The PO's other four chords are four of these over another bass note: shift + blue gets you there.",
-        "Version 21 doesn't know the new set: go back to it with PO-20 loaded, or a save you reached by turning ochre past PO-20, and maestro starts afresh on C major and the first set. Chords you haven't saved are lost. Your saves stay as they are."
+        "A new set, PO-20 ARCADE: the chords of the PO-20 arcade, one on each left key. In the set browser, tick ELECTRO and it's the last one listed.",
+        "The top row calls it PO-20. The PO's other four chords are four of these over another bass note: shift + blue gets you there.",
+        "Going back to 21 with PO-20 loaded, or a save you reached by turning ochre past PO-20: maestro starts afresh on C major and the first set.",
+        "Chords you haven't saved are then lost. Your saves stay as they are."
       ]
     },
     {
       "version": 21,
       "date": "2026-12-15",
       "items": [
-        "A left chord and a suggestion sound together. Let go of the suggestion and the left chord goes on.",
-        "Copy a chord: hold a left key or a suggestion and press ochre, COPY? blinks, tap a left key and the chord goes there without a sound. Blue cancels; it lapses after 4 seconds. The old way and the setting GREY CONFIRM are gone.",
-        "Hold an empty left key and shift: it becomes C major, silently, with HOLD on FREE. Shift + a right key with no left key held puts the chord you played last on that root.",
-        "Turning the key, the set or the play mode leaves what sounds alone until your next press. A quick red press opens the play mode's settings until the next one. Grey turns between chords (left) and melody (right).",
-        "In melody mode the black keys follow the chord, in place of the five layouts. Shift + the arrows shows the octave in a popup like the unit's own.",
-        "FEEL, the old HUMANIZE, is in the red knob's settings on grey, in chord and chord + bass play. The red turn goes chord, bass, chord + bass, arp. New rates for bass and arp: 1/2, 1/4t and 1/32t.",
-        "LIGHT VISUALS names chords as a lead sheet does (Cm, CM7, B°), drops the dots on the tiles, draws the middle name larger and has a plainer top row.",
-        "The set browser deletes one of your saves with two red presses, and grey closes it. Hold the sequencer key and press the left arrow to undo, the right arrow to redo, up to 32 changes to the left chords and the set (open-field 0.53 or later).",
-        "Your saves and the state are the files 20 wrote. Version 20 starts afresh on C major if a rate is at 1/2, 1/4t or 1/32t. Most of this comes from iofthebehodler's Maestro Extended: thank you."
+        "A left chord and a suggestion sound together. Turning the key, the set or the play mode leaves what sounds alone until your next press.",
+        "Copy a chord: hold a left key or a suggestion, press ochre, COPY? blinks, tap a left key. Blue cancels. This replaces the old way and GREY CONFIRM.",
+        "With HOLD on FREE, an empty left key held with shift takes C major, unheard. Shift + a right key, no left key held, puts the last chord you played on that root.",
+        "Grey turns between chords (left) and melody (right). In melody mode the black keys follow the chord. Shift + the arrows shows the octave.",
+        "A quick red press opens the play mode's settings. FEEL, the old HUMANIZE, is there on grey for chord and chord + bass. New bass and arp rates: 1/2, 1/4t, 1/32t.",
+        "LIGHT VISUALS names chords as a lead sheet does (Cm, CM7, Csus2), with no dots on the tiles, a larger middle name and a plainer top row.",
+        "Two red presses in the set browser delete a save for good. Sequencer key + left or right arrow: undo or redo chord and set changes (open-field 0.53 or later).",
+        "Back on 20, a rate at 1/2, 1/4t or 1/32t starts it afresh on C major. Most of 21 comes from iofthebehodler's Maestro Extended: thank you."
       ]
     },
     {
@@ -28,7 +29,8 @@
       "date": "2026-12-14",
       "items": [
         "Maestro is in the drum's list of sequencers too: on a drum sound, hold shift and press the sequencer key, then pick MAESTRO.",
-        "On a drum sound the parts on CURRENT play that drum's keys, each note moved by octaves onto its 24 keys, as for a part sent to a drum sound in the settings. Parts sent to a synth sound play there as before.",
+        "On a drum sound the parts on CURRENT play that drum's keys, each note moved by octaves onto its 24 keys, as for a part sent to a drum sound.",
+        "Parts sent to a synth sound play there as before.",
         "Your saves and the state are the files 19 wrote."
       ]
     },
@@ -44,10 +46,12 @@
       "version": 18,
       "date": "2026-12-10",
       "items": [
-        "Shift + blue goes on past the seven registers into twelve voicings: open, drop 2, drop 3 and spread, each from the root or the first or second inversion, named OPEN, D2, D3 or SPR with R, I1 or I2. A chord keeps its voicing in a saved progression.",
-        "The bass, built on the chord, starts on the lowest note the chord voices. A fresh install starts the bass pattern on hold; a state saved by 17 keeps its pattern.",
-        "On the right half, where two neighbouring suggestions are just as far from the left chord, the one that moves the voices less comes first. The twelve chords are 17's.",
-        "LIGHT VISUALS: round tiles with short chord names, coloured by their kind, a smaller top row, and the strum and the order shown while the red knob is held in chord play. With the setting off the page looks as in 17.",
+        "Shift + blue goes on past the seven registers into twelve voicings: open, drop 2, drop 3 and spread, each from the root or the first or second inversion.",
+        "They're named OPEN, D2, D3 or SPR with R, I1 or I2. A chord keeps its voicing in a saved progression.",
+        "The bass, built on the chord, starts on the chord's lowest voiced note. A fresh install starts the bass pattern on hold; a state saved by 17 keeps its own.",
+        "On the right half, of two suggestions just as far from the left chord, the one that moves the voices less comes first. The twelve chords are 17's.",
+        "LIGHT VISUALS: round tiles with short chord names, coloured by their kind, and a smaller top row. With the setting off the page looks as in 17.",
+        "The light look also shows the strum and the order while the red knob is held in chord play.",
         "Version 17 reads 18's state. It skips a progression saved with a new voicing and leaves the file alone."
       ]
     },
@@ -55,7 +59,9 @@
       "version": 17,
       "date": "2026-12-09",
       "items": [
-        "A new setting, LIGHT VISUALS, off at first (shift + COM, T1, PACKS, MAESTRO, the row under GREY CONFIRM, red knob): the chords as tiles coloured by their kind, in place of the animated scene, a simpler look a contributor made. It takes a small part of the processor time the scene does, and switches without a restart.",
+        "New setting LIGHT VISUALS, off at first: shift + COM, T1, PACKS, MAESTRO, the row under GREY CONFIRM, red knob. It switches without a restart.",
+        "It shows the chords as tiles coloured by their kind, in place of the animated scene: a simpler look a contributor made.",
+        "It takes a small part of the processor time the scene does.",
         "The settings under PACKS, MAESTRO now read GREY CONFIRM, LIGHT VISUALS, MELODY, CHORDS, BASS. Your earlier picks keep their values."
       ]
     },
