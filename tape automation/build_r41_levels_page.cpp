@@ -1188,8 +1188,8 @@ extern "C" void levels_frame(const Op1fFrame* now) {
     read_view();                                       // version 7: the tape view of this frame, before any placing
     if (!state.started) {
         state.started = 1;
-        if (TAPE_VIEW_NOW != 0) op1f_log(3, LOG_FILE, 1, "levels: ready, version 15, placing by the base's tape view");
-        else op1f_log(3, LOG_FILE, 1, "levels: ready, version 15, placing on the stock tape screen");
+        if (TAPE_VIEW_NOW != 0) op1f_log(3, LOG_FILE, 1, "levels: ready, version 16, placing by the base's tape view");
+        else op1f_log(3, LOG_FILE, 1, "levels: ready, version 16, placing on the stock tape screen");
         // Version 4: the sound through 8 tracks 16's join, asked once (build_r41_levels_sound.cpp); version 10: without
         // 8 tracks through base 56's, which takes the pack's own card, the answer saying which, one line for each answer.
         // Version 15: first the joins that can raise a track (gain4), their own lines.
@@ -1459,4 +1459,17 @@ extern "C" unsigned int op1f_tape_auto_draw(unsigned int what, unsigned int fram
         state.draw_after[i] = after;
     }
     return taken;
+}
+
+// Version 16: a track's marks replaced by another pack's, in the table the audio thread does not read, then made live and
+// noted for the tape. Not during a hold or a ride, which work on a mark of their own.
+extern "C" int op1f_tape_auto_set(unsigned int track, const Op1fTapeAutoMark* marks, unsigned int count) {
+    static_assert(sizeof(Op1fTapeAutoMark) == sizeof(LevelsMark), "a mark handed in is the table's, member by member");
+    if (track > 7u || count > (u32)LEVELS_MARKS || (marks == 0 && count != 0)) return -1;
+    if (held || state.riding || state.have_mark) return 0;
+    LevelsTable* table = other_table();
+    if (!levels_replace_track(table, (int)track, (const LevelsMark*)marks, count)) return -1;
+    make_live(table);
+    levels_keep_note();
+    return 1;
 }

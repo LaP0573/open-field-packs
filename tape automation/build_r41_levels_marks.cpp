@@ -207,6 +207,23 @@ unsigned int levels_drop_track(LevelsTable* table, int track)
     return taken;
 }
 
+int levels_replace_track(LevelsTable* table, int track, const LevelsMark* marks, unsigned int count)
+{
+    if (track < 0 || track >= LEVELS_TRACKS)
+        return 0;
+    levels_drop_track(table, track);
+    for (unsigned int i = 0; i < count; i++) {
+        const LevelsMark* mark = &marks[i];
+        unsigned int tick = mark->at >> 9;
+        if ((mark->at & (LEVELS_TICK - 1u)) != 0 || tick >= LEVELS_TICKS || mark->level > LEVELS_MOST || mark->step >= LEVELS_STEPS)
+            return 0;
+        if (levels_insert(table, (unsigned int)track, tick, mark->level, mark->step) < 0)
+            return 0;
+    }
+    levels_derive(table, table->beat);
+    return 1;
+}
+
 int levels_idle(const LevelsTable* table, int index)
 {
     if (index < 0 || (unsigned int)index >= table->count)

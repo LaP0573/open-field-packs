@@ -61,7 +61,21 @@ Since 15 the interface is 3. A level runs from 0 to 200, 100 the track as record
 | `op1f_tape_auto_column(at)` | The screen column tape automation itself draws a place of the tape at, at the tape screen's zoom of the moment. |
 | `op1f_tape_auto_draw(what, now->frame)` | Tells tape automation you draw the level page (`OP1F_TAPE_AUTO_PAGE`), the marks' notches on the tracks (`OP1F_TAPE_AUTO_NOTCHES`), or both, in this frame, so it leaves its own out. |
 
+Since 16 (interface 4) there is a fifth, for a pack that changes the track's sound rather than a theme:
+
+| Name | What it does |
+| --- | --- |
+| `op1f_tape_auto_set(track, marks, count)` | Replaces a track's marks by these, of which it reads the place, the level and the step. Answers 1 when done, 0 for not now (the tape key is held, or a ride is on: ask again in a later frame), -1 when refused (out of range, or more than 128 marks on the tape). The other tracks keep theirs, and the marks are kept with the tape as those you set by hand. |
+
 Call them from your frame function or a late function. Say `op1f_tape_auto_draw` in every frame you draw. Said from your frame function on open-field 0.40 or newer, it keeps tape automation's own drawing out of that very frame; on older open-field, or said from a late function, it's a frame late both ways: the first frame still shows tape automation's under your paint, and the frame after your last saying still leaves its own out. Only the drawing moves to you; the knobs, the marks and the sound stay tape automation's. The marks come in tape frames (44,100 a second from the tape's start) rather than screen columns, because your theme may lay the tape out at its own scale; `op1f_tape_auto_column` gives you the column tape automation would use. Don't list tape automation in your recipe's `works_with`: the weak names are all you need, and an interface number there would keep your pack from loading beside another version. The comments in the header are the whole contract.
+
+## Version 16
+
+Version 16 changes nothing you see or hear by itself. It lets another pack set a track's levels, through `op1f_tape_auto_set` (above). [out-in](https://github.com/Reverdy-Carrasco/out-in) 7 uses it: when you resample a track over itself, the take already holds the levels it was played with, so out-in sets them back to 100 over the take, and gives the old ones back when you undo it.
+
+Version 16 has run in an emulator of the unit on open-field's base 88, with and without 8 tracks, and on a real OP-1 Field, each time with out-in 7. There were no faults in the log.
+
+To go back, copy tape automation 15 over it: [its file is at commit `8ef0c26`](https://github.com/LaP0573/open-field-packs/raw/8ef0c26/tape%20automation.pack).
 
 ## Version 15
 

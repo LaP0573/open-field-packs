@@ -1,4 +1,4 @@
-// tape automation 13 to 15 (open-field-packs issues 58 and 67): what tape automation offers other packs, interface 3.
+// tape automation 13 to 16 (open-field-packs issues 58 and 67): what tape automation offers other packs, interface 4 (version 16).
 // Version 15 (interface 3): a level runs 0 to 200, 100 the track as recorded and 200 twice the signal (up to 14: 0 to
 // 99, 99 as recorded); the page says the scale in two members after version 13's, `recorded` and `most`.
 // For a pack that redraws the tape screen (a theme): read the level page tape automation paints while the TAPE key is
@@ -124,6 +124,15 @@ int op1f_tape_auto_column(unsigned int at) __asm__("op1f_tape_auto_column") OP1F
 // the bits taken; unknown bits are left out. Only its painting changes: the knobs, the marks, the sound and
 // op1f_tape_auto_page work as before.
 unsigned int op1f_tape_auto_draw(unsigned int what, unsigned int frame) __asm__("op1f_tape_auto_draw") OP1F_TAPE_AUTO_TAKEN;
+
+// Version 16 (interface 4): a track's marks (0 to 7) replaced by these `count`, for a pack that changes the track's sound:
+// out-in, whose take holds the levels it was played with, sets the level back to 100 over it. Of each mark `at` (a
+// multiple of 512), `level` and `step` are read; the rest is worked out. In any order, no two on one place. The other
+// tracks' marks stay. Kept with the tape as marks set by hand are. Answers 1 done; 0 not now, nothing changed (the TAPE
+// key is held or a ride is on: ask again in a later frame); -1 refused, nothing changed (out of range, or more than 128
+// marks on the tape). To change a part, read the track with op1f_tape_auto_marks, change the list and set it.
+int op1f_tape_auto_set(unsigned int track, const Op1fTapeAutoMark* marks, unsigned int count)
+    __asm__("op1f_tape_auto_set") OP1F_TAPE_AUTO_TAKEN;
 
 #ifdef __cplusplus
 }
