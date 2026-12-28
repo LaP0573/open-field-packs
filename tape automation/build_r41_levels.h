@@ -81,6 +81,10 @@ void levels_drop(LevelsTable* table, int index);
 // Version 12 (step R72): every mark of a track taken out, the others kept in their order; answers how many were taken
 // (0 for a track with none, or out of range). Derives.
 unsigned int levels_drop_track(LevelsTable* table, int track);
+// Version 16: a track's marks replaced by `count` others, of which `at` (a multiple of LEVELS_TICK), `level` and `step`
+// are read, in any order. 1, or 0 when one is out of range, two share a tick or the table has no room: then the table is
+// left half changed, so work on a copy. Derives.
+int levels_replace_track(LevelsTable* table, int track, const LevelsMark* marks, unsigned int count);
 // 1 when the mark changes nothing: it ends at the level it starts from.
 int levels_idle(const LevelsTable* table, int index);
 // The track's level x 256 at a frame (0 to LEVELS_MOST x 256); LEVELS_RECORDED x 256 for a track with no mark, and
