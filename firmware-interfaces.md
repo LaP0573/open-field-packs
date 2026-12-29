@@ -17,7 +17,7 @@ typedef int (*FileSizeFn)(const char* path);
 
 **The threads.** *The main thread* runs the start-up. *The display thread* draws a frame some sixty times a second; the shared part calls our frame functions from it. *The key thread* hands key presses and knob turns to the mode that is shown. *The audio thread* makes the sound, a block of 64 samples at a time, and must never wait: no log line, no file, no memory asked for there. Where the last column says "ours", it names the threads our code calls the function on today; that it is safe on another thread has not been shown.
 
-There are 150 functions bound in the sources. 69 are described below, by subject. The other 81 are listed at the end with their type and the files that bind them: their words are still to be written.
+There are 152 functions bound in the sources. 69 are described below, by subject. The other 83 are listed at the end with their type and the files that bind them: their words are still to be written.
 
 ## The log
 
@@ -53,7 +53,7 @@ A path is a C text, counted from the top of the unit's disk, with no slash in fr
 | `0x8fcba988` | `int open(const char* path, const char* mode)` | The third family: the calls of the firmware's file class. Opens a file and gives back a handle, or -1 with a line in the log. `mode` is one of four texts, compared as texts: `rb`, `ab`, `r+b` and `w+b`, which makes the file anew. Any other mode is refused with a line. A path that begins with a slash is taken from the device's root; any other is counted from the top of the unit's disk. | Not the audio thread. Ours: the display thread, the disk mode's thread, the main task when it handles a SysEx message. |
 | `0x8fcba954` | `int read(void* buffer, int size, int count, int descriptor)` | Reads `count` items of `size` bytes from a file opened with `open`. Gives back the number of items read. The handle is the fourth argument, so it travels on the stack. | As `open`. |
 | `0x8fcba8c0` | `int write(const void* data, u32 size, u32 count, int handle)` | Writes `count` items of `size` bytes into a file opened with `open`. Gives back the number of items written, or 0 with the line `write error` in the log. The handle is the fourth argument. | As `open`. |
-| `0x8fcba8ac` | `int close(int descriptor)` | Closes a file opened with `open`. | As `open`. |
+| `0x8fcba8ac` | `void close(int handle)` | Closes a file opened with `open`. | As `open`. |
 
 ## JSON values and JSON files
 
@@ -165,6 +165,7 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x04021ac0` | `u32 rom_float_mul(u32 a, u32 b)` | `build_b_mix.cpp`, `build_e_screens.cpp`, `build_r4b_duck.cpp` |
 | `0x04021bdc` | `u32 rom_half_to_float(u32)` | `build_b_mix.cpp` |
 | `0x04022ea8` | `void* memset(void* destination, int value, u32 count)` | `build_b_edit.cpp`, `build_b_storage.cpp` |
+| `0x8c05206c` | `int make_folders(const char* path)` | `tape_sounds.cpp` |
 | `0x8c052744` | `void string_clear(void* string)` | `build_d_clip.cpp` |
 | `0x8c08437c` | `void json_from_float(void* json, u32 float_bits)` | `build_k_clip.cpp` |
 | `0x8c08448c` | `void json_from_string(void* json, const void* string)` | `build_k_clip.cpp` |
@@ -175,6 +176,7 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x8d4e43a4` | `void free_aligned(void* block)` | `build_k_copy.cpp` |
 | `0x8d4e59f8` | `int sound_event(u32 port, u32 event, u32 value)` | `build_r92_usb_reopen.cpp` |
 | `0x8d4e9724` | `void patch_apply(void* descriptor)` | `build_r6c_chain.cpp` |
+| `0x8d4eb734` | `void post(u32 argument, u32 flag, JobFn job)` | `tape_sounds.cpp` |
 | `0x8d4ed6e4` | `i32 clips_idle(void)` | `build_b_record.cpp`, `build_r4b_duck.cpp` |
 | `0x8d4ed7e8` | `void clip_fill(i32* record, i32 track, i32 start, i32 stop, const i32* paddings)` | `build_k_clips.cpp` |
 | `0x8d4ed944` | `void* clips(void)` | `build_d_clip.cpp` |
