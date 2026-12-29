@@ -24,7 +24,7 @@ In the unit's settings (shift + COM, then T1), go down to PACKS, turn the ochre 
 | **SAVE SLOTS** | 1 BY 1: the sounds you play or change on the tape. ALL: all sixteen | ALL |
 | **LOAD SLOTS** | 1 BY 1: a sound comes back when you go to it. ALL: all of them, one after the other, when the tape is loaded | ALL |
 | **ACTIVE SOUND** | STAY: the sound you're playing goes on until you go to a slot. SWITCH: it changes at once | SWITCH |
-| **IMPORT/EXPORT** | off, on: a tape's folder in the disk mode also holds its sounds | off |
+| **IMPORT/EXPORT** | off, on: a tape's folder in MTP mode also holds its sounds | off |
 
 You go to a sound with synth, drum or the sequencer, or by picking another of the eight.
 
@@ -43,6 +43,8 @@ A tape can keep any of the sixteen slots, few or all. A slot the tape keeps noth
 ## Import and export
 
 With IMPORT/EXPORT on, a tape's folder holds `synth_1.json` to `synth_8.json` and `drum_1.json` to `drum_8.json`, one for each sound the tape keeps, and a `.raw` of the same name with the recording of a sampler or a kit. The master settings are in `tape.json`, as always.
+
+The MTP mode is under shift + COM. The unit's DISK mode is another one: it holds presets only, not tapes.
 
 - **To save a tape**, copy its whole folder to the computer.
 - **To bring it back**, copy the folder into `tapes`, then load the tape. Its sounds come with it, and it never mixes with a tape that is still on the unit.

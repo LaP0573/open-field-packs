@@ -1,4 +1,4 @@
-// The disk mode's part of the pack `tape recall`, version 12: while the setting IMPORT/EXPORT is on (off from the
+// The MTP mode's part of the pack `tape recall`, version 12: while the setting IMPORT/EXPORT is on (off from the
 // start), a tape's folder on the computer also shows the sounds kept with that tape, beside tape.json and its tracks:
 // synth_1.json to synth_8.json and drum_1.json to drum_8.json, by the number of the slot's key, and the recording of a
 // sampler or a kit under the same name with .raw.
@@ -12,7 +12,7 @@
 // They were chosen so that `8 tracks`, which changes both functions too, keeps its own. The idea and the file class's
 // calls are Reverdy-Carrasco's, from save mod 13.
 //
-// Both functions run on the thread that serves the disk mode. The pack's frame function does nothing while it is open.
+// Both functions run on the thread that serves the MTP mode. The pack's frame function does nothing while it is open.
 
 #include "build_r6e_card.h"
 

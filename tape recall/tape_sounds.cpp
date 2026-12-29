@@ -215,8 +215,8 @@ static struct {
     u32 bulk;                                   // slots to load without his going there
     u32 note, note_at, note_landed, note_newest;   // the note's: on, since when, the slots lit, the last one + 1   // the slot he went to; our load
     u32 lines, said_get, said_set, kept, loads, copies;
-    // IMPORT/EXPORT: the id of the tape at each place, for the disk mode's folders; the place to read next; whether all
-    // were read; the loaded tape's place + 1; places to hold against the ids before the disk mode.
+    // IMPORT/EXPORT: the id of the tape at each place, for the MTP mode's folders; the place to read next; whether all
+    // were read; the loaded tape's place + 1; places to hold against the ids before the MTP mode.
     volatile u32 ids[PLACES];
     u32 ids_was[PLACES], ids_at, ids_known, ids_held, ids_pass, place, files_on;
     u32 bring, bring_at, bring_made, brought;   // a look for sounds the computer brought for the tape loaded: its next slot
@@ -1236,7 +1236,7 @@ static void copy_frame() {
     io_begin((u32)size);
 }
 
-// ---------------------------------------------------------------- IMPORT/EXPORT (tape_files.cpp serves the disk mode)
+// ---------------------------------------------------------------- IMPORT/EXPORT (tape_files.cpp serves the MTP mode)
 
 // in<place>/ and `name`, on the unit's disk: what the computer brought for the tape at a place. Its length.
 static u32 brought_path(char* out, u32 place, const char* name) {
@@ -1262,7 +1262,7 @@ extern "C" int tape_sounds_part_shown(void) {
     return files_on() && ts.ids_known;
 }
 
-// For tape_files.cpp, on the disk mode's thread, while no frame of ours works: as it says there.
+// For tape_files.cpp, on the MTP mode's thread, while no frame of ours works: as it says there.
 extern "C" int tape_sounds_part_path(int place, unsigned slot, const char* end, int kept, char* path) OP1F_NAMED("tape_sounds_part_path");
 extern "C" int tape_sounds_part_path(int place, unsigned slot, const char* end, int kept, char* path) {
     if (place < 0 || place >= (int)PLACES || slot >= (unsigned)SLOTS) return -1;
@@ -1279,7 +1279,7 @@ extern "C" int tape_sounds_part_path(int place, unsigned slot, const char* end, 
     return 0;
 }
 
-// A place a frame: its tape's id. After the disk mode a tape that was not at its place before is marked in<P>/new.
+// A place a frame: its tape's id. After the MTP mode a tape that was not at its place before is marked in<P>/new.
 static void ids_frame() {
     Op1fTapePlace at;
     char text[TEXT_ROOM];
@@ -1308,7 +1308,7 @@ static void ids_frame() {
     ts.ids_held = 0;
 }
 
-// The end of the disk mode: the places are read again, and the tape loaded is looked at for what was brought or removed.
+// The end of the MTP mode: the places are read again, and the tape loaded is looked at for what was brought or removed.
 static void files_back() {
     if (!files_on()) return;
     ts.ids_held = ts.ids_known;
