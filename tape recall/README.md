@@ -36,7 +36,9 @@ With LOAD SLOTS on ALL, sixteen sounds take about six seconds. A sound you go to
 
 While sounds are loaded or saved on their own, with LOAD SLOTS or SAVE SLOTS on ALL, a small note sits in the top-right corner: the word "sounds" over sixteen marks, the eight synth sounds then the eight drum sounds. A mark lights up when its sound is done, the newest one red, and the note goes away at the end. A new tape shows it too, while it gets its own copy of the sounds.
 
-A slot the tape keeps nothing for plays on what is there. So with SAVE SLOTS on 1 BY 1, a sound you neither played nor changed can be another one when you come back. One note is enough to keep it, from the keyboard, a sequencer or MIDI; opening a slot to look at it is not.
+To save time, the recordings of samplers and kits are moved into and out of a tape's folder, not copied. One is copied only when two tapes use it, as with a new tape while SAVE SLOTS is on ALL.
+
+A tape can keep any of the sixteen slots, few or all. A slot the tape keeps nothing for plays on what is there. So with SAVE SLOTS on 1 BY 1, a sound you neither played nor changed can be another one when you come back. One note is enough to keep it, from the keyboard, a sequencer or MIDI; opening a slot to look at it is not.
 
 ## Import and export
 
@@ -49,11 +51,12 @@ With IMPORT/EXPORT on, a tape's folder holds `synth_1.json` to `synth_8.json` an
 
 ## Good to know
 
+- You can change the settings at any time. Turn SAVE SLOTS to ALL, or PER TAPE on while it is on ALL, and the tape takes the sounds playing now: in the slots it keeps nothing for with the first, in all sixteen with the second.
 - A copy of a tape takes its sounds and settings along.
 - With scratch tape, a scratch has no sounds or settings of its own. What you change there is kept with its tape.
 - If the power goes in the middle of a change of tapes, the next start goes on with it.
 - When you delete a tape, its sounds go at the next start, unless another pack still keeps that tape.
-- Sounds kept by version 9 are taken over. Don't go back to version 9 afterwards: it does not read the new files.
+- Each sound has its own file. Tapes from version 9 are converted, but version 9 can't read the new files: don't go back to it.
 - Tapes saved with save mod keep their master EQ, effect, compressor, M1, M2 and speed. Don't run it beside save mod.
 - It needs open-field 0.52 or newer (base 79).
 - It changes two places in the firmware, both for IMPORT/EXPORT.

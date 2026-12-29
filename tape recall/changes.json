@@ -17,8 +17,8 @@
         "SAVE SLOTS: a tape keeps the sounds you play or change (1 BY 1), or all sixteen.",
         "LOAD SLOTS: a tape's sounds come back when you go to them (1 BY 1), or all at once. A sound you go to comes first.",
         "ACTIVE SOUND: at a tape change the sound you're playing stays, or switches at once.",
-        "Recordings are moved, and copied only when two tapes need the same one.",
-        "Needs open-field 0.52. Don't go back to version 9 afterwards: it does not read the new files."
+        "Faster tape changes: the recordings of samplers and kits are moved instead of copied where possible. One is copied only when two tapes use it.",
+        "Needs open-field 0.52. Each sound now has its own file. Your tapes are converted, but version 9 can't read the new files, so don't go back to it."
       ]
     },
     {
