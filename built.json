@@ -22,8 +22,8 @@
    "sha256": "f84cf527937655fa247bda81b50956db2b8a0d0849b278dc734d1a668b13a492"
   },
   "tape recall.pack": {
-   "bytes": 53588,
-   "sha256": "252ce03056d173065be09bcd3613a3decb20db624564add026d752c3f68e0289"
+   "bytes": 58656,
+   "sha256": "6468aa447c0524d807808c7b6f0120686f44903fb52955c09f889246aee2505c"
   },
   "scratch tape.pack": {
    "bytes": 24576,

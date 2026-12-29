@@ -22,7 +22,7 @@ op1f_card_tape_recall_level:
 .global op1f_card_tape_recall
 .type op1f_card_tape_recall, STT_OBJECT
 op1f_card_tape_recall:
-    .long 0x44524143, 64, 7, 11
+    .long 0x44524143, 64, 7, 12
     .ascii "tape recall"
     .fill 5, 1, 0
     .long tape_recall_frame
@@ -59,7 +59,7 @@ op1f_card_tape_recall_ask_0:
     .long 0
     .long 0
     .long 0
-    .long 4
+    .long 5
     .ascii "PER TAPE"
     .fill 8, 1, 0
     .long 66048
@@ -110,7 +110,18 @@ op1f_card_tape_recall_ask_0:
     .fill 8, 1, 0
     .fill 8, 1, 0
     .fill 8, 1, 0
-    .fill 336, 1, 0
+    .ascii "IMPORT/EXPORT"
+    .fill 3, 1, 0
+    .long 512
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 252, 1, 0
 .size op1f_card_tape_recall_ask_0, .-op1f_card_tape_recall_ask_0
 .global op1f_card_tape_recall_ask_1
 .type op1f_card_tape_recall_ask_1, STT_OBJECT

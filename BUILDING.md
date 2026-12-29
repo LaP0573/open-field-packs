@@ -14,7 +14,7 @@ This page is for people who write packs. If you just want to play them, the [REA
 | [scratch tape.pack](scratch%20tape.pack) | A draft tape behind each of your tapes: tap tape to go there, try things out, tap again to come back. | tape | 1 | base.pack, level 7 | [`scratch tape/`](scratch%20tape) | 24,576 bytes | `183916cdbb625bc5d6938363ce1440f6b04e16638d19f7f340ae3544abf2b93f` |
 | [sidechain.pack](sidechain.pack) | One tape track ducks another, set on a page under shift and the mixer key. | mixer | 11 | base.pack, level 7 | [`sidechain/`](sidechain) | 387,962 bytes | `789e4b81b7ec5bfb7f882ae10b16301c9f942f3b5386253373f6ad62f521b033` |
 | [tape automation.pack](tape%20automation.pack) | Track level automation: hold tape, turn the red knob to set a track's level along the tape, or ride it as it plays. | tape | 15 | base.pack, level 7 | [`tape automation/`](tape%20automation) | 27,148 bytes | `f84cf527937655fa247bda81b50956db2b8a0d0849b278dc734d1a668b13a492` |
-| [tape recall.pack](tape%20recall.pack) | Each tape keeps its own synth and drum sounds and master settings (EQ, effect, compressor, M1/M2, speed) and brings them back on load. | tape, mixer | 11 | base.pack, level 7 | [`tape recall/`](tape%20recall) | 53,588 bytes | `252ce03056d173065be09bcd3613a3decb20db624564add026d752c3f68e0289` |
+| [tape recall.pack](tape%20recall.pack) | Each tape keeps its own synth and drum sounds and master settings (EQ, effect, compressor, M1/M2, speed) and brings them back on load. | tape, mixer | 12 | base.pack, level 7 | [`tape recall/`](tape%20recall) | 58,656 bytes | `6468aa447c0524d807808c7b6f0120686f44903fb52955c09f889246aee2505c` |
 
 `maestro` and `more sounds` are here as their finished files only. Their sources are not published, so `build.py` does not build them.
 
@@ -29,7 +29,7 @@ The files for OS 1.7.0 stay in this repository's history, at commit `03adcba`.
 | Path | What |
 | --- | --- |
 | `8 tracks/`, `fx train/`, `lfo/`, `sidechain/` | A pack each: its manual (`README.md`), its sources, `recipe.json` (what it is built from and what its card asks of the base), `profile.json` (the places of the firmware it changes, in words and checksums, no byte of the firmware), and in `pictures/` the instructions its screens are made by |
-| `scratch tape/`, `tape automation/`, `tape recall/` | A pack each, written for OS 1.7.3 as it is: its manual (`README.md`, `manual.md`), its notes (`changes.json`), its sources, `recipe.json` and `profile.json`, which names no place: none of them changes one. `tape recall/save_mod.cpp` is Reverdy-Carrasco's save mod, under the MIT licence written at its top |
+| `scratch tape/`, `tape automation/`, `tape recall/` | A pack each, written for OS 1.7.3 as it is: its manual (`README.md`, `manual.md`), its notes (`changes.json`), its sources, `recipe.json` and `profile.json`: `scratch tape` and `tape automation` change no place of the firmware, `tape recall` two. `tape recall/save_mod.cpp` is Reverdy-Carrasco's save mod, under the MIT licence written at its top |
 | `maestro/` | Its manual (`README.md`) and its picture. No sources |
 | `more sounds/` | Its manual (`README.md`). No sources |
 | `shared/` | What `fx train` and `lfo` both use |

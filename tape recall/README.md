@@ -24,6 +24,7 @@ In the unit's settings (shift + COM, then T1), go down to PACKS, turn the ochre 
 | **SAVE SLOTS** | 1 BY 1: the sounds you play or change on the tape. ALL: all sixteen | ALL |
 | **LOAD SLOTS** | 1 BY 1: a sound comes back when you go to it. ALL: all of them, one after the other, when the tape is loaded | ALL |
 | **ACTIVE SOUND** | STAY: the sound you're playing goes on until you go to a slot. SWITCH: it changes at once | SWITCH |
+| **IMPORT/EXPORT** | off, on: a tape's folder in the disk mode also holds its sounds | off |
 
 You go to a sound with synth, drum or the sequencer, or by picking another of the eight.
 
@@ -37,6 +38,15 @@ While sounds are loaded or saved on their own, with LOAD SLOTS or SAVE SLOTS on 
 
 A slot the tape keeps nothing for plays on what is there. So with SAVE SLOTS on 1 BY 1, a sound you neither played nor changed can be another one when you come back. One note is enough to keep it, from the keyboard, a sequencer or MIDI; opening a slot to look at it is not.
 
+## Import and export
+
+With IMPORT/EXPORT on, a tape's folder holds `synth_1.json` to `synth_8.json` and `drum_1.json` to `drum_8.json`, one for each sound the tape keeps, and a `.raw` of the same name with the recording of a sampler or a kit. The master settings are in `tape.json`, as always.
+
+- **To save a tape**, copy its whole folder to the computer.
+- **To bring it back**, copy the folder into `tapes`, then load the tape. Its sounds come with it, and it never mixes with a tape that is still on the unit.
+- **To replace one sound**, copy its `.json`, and its `.raw` if it has one, into a tape's folder.
+- A file that is not a whole sound is thrown away. Deleting a sound's file on the computer does not delete it from the tape.
+
 ## Good to know
 
 - A copy of a tape takes its sounds and settings along.
@@ -46,7 +56,7 @@ A slot the tape keeps nothing for plays on what is there. So with SAVE SLOTS on 
 - Sounds kept by version 9 are taken over. Don't go back to version 9 afterwards: it does not read the new files.
 - Tapes saved with save mod keep their master EQ, effect, compressor, M1, M2 and speed. Don't run it beside save mod.
 - It needs open-field 0.52 or newer (base 79).
-- It changes no place in the firmware.
+- It changes two places in the firmware, both for IMPORT/EXPORT.
 
 ## Where it came from
 

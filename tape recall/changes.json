@@ -1,6 +1,15 @@
 {
   "changes": [
     {
+      "version": 12,
+      "date": "2026-12-29",
+      "items": [
+        "New setting IMPORT/EXPORT, off from the start: a tape's folder in disk mode also holds its sounds.",
+        "Copy a whole tape to the computer, and bring it back with its sounds.",
+        "Copy one sound's files into a tape's folder to replace that sound."
+      ]
+    },
+    {
       "version": 11,
       "date": "2026-12-29",
       "items": [

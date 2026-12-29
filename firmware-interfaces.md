@@ -17,7 +17,7 @@ typedef int (*FileSizeFn)(const char* path);
 
 **The threads.** *The main thread* runs the start-up. *The display thread* draws a frame some sixty times a second; the shared part calls our frame functions from it. *The key thread* hands key presses and knob turns to the mode that is shown. *The audio thread* makes the sound, a block of 64 samples at a time, and must never wait: no log line, no file, no memory asked for there. Where the last column says "ours", it names the threads our code calls the function on today; that it is safe on another thread has not been shown.
 
-There are 152 functions bound in the sources. 69 are described below, by subject. The other 83 are listed at the end with their type and the files that bind them: their words are still to be written.
+There are 156 functions bound in the sources. 69 are described below, by subject. The other 87 are listed at the end with their type and the files that bind them: their words are still to be written.
 
 ## The log
 
@@ -165,7 +165,7 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x04021ac0` | `u32 rom_float_mul(u32 a, u32 b)` | `build_b_mix.cpp`, `build_e_screens.cpp`, `build_r4b_duck.cpp` |
 | `0x04021bdc` | `u32 rom_half_to_float(u32)` | `build_b_mix.cpp` |
 | `0x04022ea8` | `void* memset(void* destination, int value, u32 count)` | `build_b_edit.cpp`, `build_b_storage.cpp` |
-| `0x8c05206c` | `int make_folders(const char* path)` | `tape_sounds.cpp` |
+| `0x8c05206c` | `int make_folders(const char* path)` | `tape_files.cpp`, `tape_sounds.cpp` |
 | `0x8c052744` | `void string_clear(void* string)` | `build_d_clip.cpp` |
 | `0x8c08437c` | `void json_from_float(void* json, u32 float_bits)` | `build_k_clip.cpp` |
 | `0x8c08448c` | `void json_from_string(void* json, const void* string)` | `build_k_clip.cpp` |
@@ -175,6 +175,7 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x8d4e4324` | `void* alloc_aligned(u32 alignment, u32 bytes)` | `build_k_copy.cpp` |
 | `0x8d4e43a4` | `void free_aligned(void* block)` | `build_k_copy.cpp` |
 | `0x8d4e59f8` | `int sound_event(u32 port, u32 event, u32 value)` | `build_r92_usb_reopen.cpp` |
+| `0x8d4e63bc` | `void* heap(u32 bytes)` | `tape_files.cpp` |
 | `0x8d4e9724` | `void patch_apply(void* descriptor)` | `build_r6c_chain.cpp` |
 | `0x8d4eb734` | `void post(u32 argument, u32 flag, JobFn job)` | `tape_sounds.cpp` |
 | `0x8d4ed6e4` | `i32 clips_idle(void)` | `build_b_record.cpp`, `build_r4b_duck.cpp` |
@@ -235,4 +236,7 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x8fc809cc` | `void clear_region(void)` | `build_d_clip.cpp` |
 | `0x8fc809fc` | `void lift_region(i32 track, i32 start, i32 end, i32 flag)` | `build_d_clip.cpp` |
 | `0x8fca7b08` | `int fx_type_of(void* string)` | `build_r6c_chain.cpp` |
+| `0x8fcaed68` | `void* add_file(void* folder, const char* name)` | `tape_files.cpp` |
+| `0x8fcbabb8` | `void file_ctor(void* object, const char* path)` | `tape_files.cpp` |
+| `0x8fcbaebc` | `int tape_place(void* behaviour)` | `tape_files.cpp` |
 | `0x8fcc76bc` | `void array_ctor(void* storage, int count, int size, void* ctor, void* dtor)` | `build_r6c_chain.cpp` |
