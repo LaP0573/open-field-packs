@@ -1,13 +1,16 @@
 {
-  "about": "Each tape keeps its own sounds and master settings, and brings them back when it is loaded. Two parts behind one card of level 7 (tape_recall.cpp calls each part's frame and changed functions): save mod 4 by Reverdy-Carrasco (MIT, its notice at the top of save_mod.cpp), which keeps the master EQ, the master effect with its switch and a pack's effect riding it, the compressor, the mixer's M1 and M2 and the tape speed as the member save_mod of the tape's file; and the tape's sounds (tape_sounds.cpp), which keeps an id as the member tape_sounds and, while the setting PER TAPE is on (under PACKS, on from the start), the 8 synth and 8 drum sounds of each tape, the other tapes' sets in the hidden folder \"tape sounds\", moved between it and the unit's slots by the base's calls op1f_sound_set_save, op1f_sound_give and op1f_sound_set_load. On base 84 or newer (the name op1f_tape_aside, asked for weakly) a tape that stands beside another one, a scratch tape's, has nothing of its own: what plays stays, and what is changed there is kept with the tape it belongs to. Needs the base (base.pack) with the mark op1f_sounds_2 (base 58 or newer): the name is required, so under an older base the loader leaves the pack out. It changes no place of the firmware. Its sources are written for OS 1.7.3 against open-field's base headers, with no 1.7.0 form.",
+  "about": "Each tape keeps the sounds changed on it and its master settings. Two parts behind one card of level 7 (tape_recall.cpp calls each part's frame and changed functions): save mod 4 by Reverdy-Carrasco (MIT, its notice at the top of save_mod.cpp), which keeps the master EQ, the master effect with its switch and a pack's effect riding it, the compressor, the mixer's M1 and M2 and the tape speed as the member save_mod of the tape's file; and the tape's sounds (tape_sounds.cpp), which keeps an id as the member tape_sounds and, while the setting PER TAPE is on (under PACKS, on from the start), synth and drum sounds of its own, one by one, in the hidden folder \"tape sounds\": those changed or played, or all (SAVE SLOTS), loaded when gone to or all at a tape's load (LOAD SLOTS), the one in use at once or not (ACTIVE SOUND). While the setting IMPORT/EXPORT is on (off from the start), the tape's folder in the MTP mode shows those files and takes others (tape_files.cpp, tape_files.s, two places of the firmware). On base 84 or newer (the name op1f_tape_aside, asked for weakly) a tape that stands beside another one, a scratch tape's, has nothing of its own. Needs the base (base.pack) with the mark op1f_sounds_2, and does nothing for the sounds under a base before 79. Its sources are written for OS 1.7.3 against open-field's base headers, with no 1.7.0 form.",
   "name": "tape recall",
-  "version": 9,
+  "version": 13,
   "interface": 1,
   "build": "build_tape_recall",
   "sources": [
     "tape recall/tape_recall.cpp",
     "tape recall/save_mod.cpp",
     "tape recall/tape_sounds.cpp",
+    "tape recall/tape_files.cpp",
+    "tape recall/tape_files.s",
+    "tape recall/tape_recall_table.s",
     "tape recall/tape_recall_card.s"
   ],
   "works_with": [],
@@ -39,6 +42,39 @@
             "choices": null,
             "first": true,
             "category": "packs"
+          },
+          {
+            "name": "SAVE SLOTS",
+            "choices": [
+              "1 BY 1",
+              "ALL"
+            ],
+            "first": 1,
+            "category": "packs"
+          },
+          {
+            "name": "LOAD SLOTS",
+            "choices": [
+              "1 BY 1",
+              "ALL"
+            ],
+            "first": 1,
+            "category": "packs"
+          },
+          {
+            "name": "ACTIVE SOUND",
+            "choices": [
+              "STAY",
+              "SWITCH"
+            ],
+            "first": 1,
+            "category": "packs"
+          },
+          {
+            "name": "IMPORT/EXPORT",
+            "choices": null,
+            "first": false,
+            "category": "packs"
           }
         ]
       },
@@ -62,6 +98,11 @@
             ]
           }
         ]
+      },
+      {
+        "kind": "notes",
+        "name": "tape_notes",
+        "note": "tape_sounds_part_note"
       }
     ]
   },

@@ -5,7 +5,7 @@
  "firmware_version": "1.7.3+0",
  "cpu": "bf703",
  "about": [
-  "The pack `tape recall` changes no place of OS 1.7.3+0 of the OP-1 Field: it has no table, so this file names none. No byte of the firmware is in this file.",
+  "The two places where the pack `tape recall`, from its version 12, changes OS 1.7.3+0 of the OP-1 Field: a tape's folder in MTP mode also shows the sounds kept with the tape (tape_files.cpp, tape_files.s), while the setting IMPORT/EXPORT is on. No byte of the firmware is in this file.",
   "It has the form of open-field's profiles/op1f-1.7.3.json, which says what each field means.",
   "module_base and reserved_bytes are the room for open-field's code, as its main profile names it: the pack is linked for the room behind the loader."
  ],
@@ -13,7 +13,42 @@
  "stock_bytes": 2079016,
  "module_base": "0x8d2e4234",
  "reserved_bytes": 2097152,
- "patches": [],
+ "patches": [
+  {
+   "address": "0x8fcaf6fa",
+   "length": 8,
+   "sum": "0xcb3a38b3",
+   "group": "tape recall",
+   "name": "In the function that fills a tape's folder in the MTP mode: the load of the second file's name, behind the first file."
+  },
+  {
+   "address": "0x8fcbbada",
+   "length": 8,
+   "sum": "0xe79f58b6",
+   "group": "tape recall",
+   "name": "In the MTP mode's search of a tape folder's file by its name: the load of the first name it compares with."
+  }
+ ],
  "image": [],
- "tables": []
+ "tables": [
+  {
+   "file": "tape recall/tape_recall_table.s",
+   "part": "tape recall",
+   "symbol": "op1f_boot_table",
+   "entries": [
+    {
+     "address": "0x8fcaf6fa",
+     "form": "jump",
+     "target": "tape_files_builder",
+     "does": "A jump to our stub, which adds the sounds kept with that tape while IMPORT/EXPORT is on, then does the load and goes on."
+    },
+    {
+     "address": "0x8fcbbada",
+     "form": "jump",
+     "target": "tape_files_search",
+     "does": "A jump to our stub, which answers a file object for the name of a kept sound while IMPORT/EXPORT is on; every other name goes on in the firmware's search."
+    }
+   ]
+  }
+ ]
 }

@@ -22,7 +22,7 @@ op1f_card_tape_recall_level:
 .global op1f_card_tape_recall
 .type op1f_card_tape_recall, STT_OBJECT
 op1f_card_tape_recall:
-    .long 0x44524143, 64, 7, 9
+    .long 0x44524143, 64, 7, 13
     .ascii "tape recall"
     .fill 5, 1, 0
     .long tape_recall_frame
@@ -32,7 +32,7 @@ op1f_card_tape_recall:
     .long op1f_card_tape_recall_folders
     .long 1
     .long op1f_card_tape_recall_asks
-    .long 2
+    .long 3
 .size op1f_card_tape_recall, .-op1f_card_tape_recall
 .global op1f_card_tape_recall_folders
 .type op1f_card_tape_recall_folders, STT_OBJECT
@@ -48,6 +48,7 @@ op1f_card_tape_recall_folders:
 op1f_card_tape_recall_asks:
     .long 10, 708, op1f_card_tape_recall_ask_0
     .long 6, 324, op1f_card_tape_recall_ask_1
+    .long 2, 32, op1f_card_tape_recall_ask_2
 .size op1f_card_tape_recall_asks, .-op1f_card_tape_recall_asks
 .global op1f_card_tape_recall_ask_0
 .type op1f_card_tape_recall_ask_0, STT_OBJECT
@@ -58,7 +59,7 @@ op1f_card_tape_recall_ask_0:
     .long 0
     .long 0
     .long 0
-    .long 1
+    .long 5
     .ascii "PER TAPE"
     .fill 8, 1, 0
     .long 66048
@@ -70,7 +71,57 @@ op1f_card_tape_recall_ask_0:
     .fill 8, 1, 0
     .fill 8, 1, 0
     .fill 8, 1, 0
-    .fill 588, 1, 0
+    .ascii "SAVE SLOTS"
+    .fill 6, 1, 0
+    .long 66049
+    .ascii "1 BY 1"
+    .fill 2, 1, 0
+    .ascii "ALL"
+    .fill 5, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .ascii "LOAD SLOTS"
+    .fill 6, 1, 0
+    .long 66049
+    .ascii "1 BY 1"
+    .fill 2, 1, 0
+    .ascii "ALL"
+    .fill 5, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .ascii "ACTIVE SOUND"
+    .fill 4, 1, 0
+    .long 66049
+    .ascii "STAY"
+    .fill 4, 1, 0
+    .ascii "SWITCH"
+    .fill 2, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .ascii "IMPORT/EXPORT"
+    .fill 3, 1, 0
+    .long 512
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 8, 1, 0
+    .fill 252, 1, 0
 .size op1f_card_tape_recall_ask_0, .-op1f_card_tape_recall_ask_0
 .global op1f_card_tape_recall_ask_1
 .type op1f_card_tape_recall_ask_1, STT_OBJECT
@@ -90,3 +141,13 @@ op1f_card_tape_recall_ask_1:
     .long 7
     .fill 216, 1, 0
 .size op1f_card_tape_recall_ask_1, .-op1f_card_tape_recall_ask_1
+.global op1f_card_tape_recall_ask_2
+.type op1f_card_tape_recall_ask_2, STT_OBJECT
+op1f_card_tape_recall_ask_2:
+    .long 32
+    .ascii "tape_notes"
+    .fill 6, 1, 0
+    .long 0
+    .long 0
+    .long tape_sounds_part_note
+.size op1f_card_tape_recall_ask_2, .-op1f_card_tape_recall_ask_2

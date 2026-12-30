@@ -1,6 +1,38 @@
 {
   "changes": [
     {
+      "version": 13,
+      "date": "2026-12-30",
+      "items": [
+        "Safer tape changes: the recordings of the tape you leave go to its folder first, so a kit you pick right after can't replace one.",
+        "A sound that can't be loaded stays kept with its tape and is tried again.",
+        "A tape from version 9 whose sounds can't be read is left as it is and tried again.",
+        "IMPORT/EXPORT: tapes from version 9 show their sounds without being opened first.",
+        "IMPORT/EXPORT: a damaged or cut-short sound file no longer replaces a good sound."
+      ]
+    },
+    {
+      "version": 12,
+      "date": "2026-12-29",
+      "items": [
+        "New setting IMPORT/EXPORT, off from the start: a tape's folder in MTP mode also holds its sounds.",
+        "Copy a whole tape to the computer, and bring it back with its sounds.",
+        "Copy one sound's files into a tape's folder to replace that sound."
+      ]
+    },
+    {
+      "version": 11,
+      "date": "2026-12-29",
+      "items": [
+        "New settings under PACKS. As they come, they do what version 9 did.",
+        "SAVE SLOTS: a tape keeps the sounds you play or change (1 BY 1), or all sixteen.",
+        "LOAD SLOTS: a tape's sounds come back when you go to them (1 BY 1), or all at once. A sound you go to comes first.",
+        "ACTIVE SOUND: at a tape change the sound you're playing stays, or switches at once.",
+        "Faster tape changes: the recordings of samplers and kits are moved instead of copied where possible. One is copied only when two tapes use it.",
+        "Needs open-field 0.52. Each sound now has its own file. Your tapes are converted, but version 9 can't read the new files, so don't go back to it."
+      ]
+    },
+    {
       "version": 9,
       "date": "2026-12-20",
       "items": [

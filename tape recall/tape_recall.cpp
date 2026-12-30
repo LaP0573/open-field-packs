@@ -1,11 +1,11 @@
-// The pack `tape recall`, version 9, for OS 1.7.3 under the base whose mark is op1f_sounds_2: two parts behind one card
+// The pack `tape recall`, version 13, for OS 1.7.3 under the base whose mark is op1f_sounds_2: two parts behind one card
 // (tape_recall_card.s, written from recipe.json by tools/pack_build.py card):
 //   save_mod.cpp     save mod 4 by Reverdy-Carrasco (MIT, its notice at its top), adopted on 2026-12-06: the mixer's
 //                    pages 2 to 4, the master effect, M1 and M2 and the tape's speed, kept with each tape as the member
 //                    save_mod
 //   tape_sounds.cpp  tape sounds 2: each tape's sixteen synth and drum sounds while PER TAPE is on, the tape's id kept
 //                    as the member tape_sounds, the other tapes' sets in the hidden folder "tape sounds"
-// The card's one keeps ask lists both keys (the base takes one keeps ask a card). The three sources are compiled each
+// The card's one keeps ask lists both keys (the base takes one keeps ask a card); its notes ask is tape_sounds.cpp's. The three sources are compiled each
 // on its own, since the parts' helpers share names; they meet through the functions below and the card.
 // Version 9: a tape that stands beside another one (base 83, op1f_tape_aside) keeps the sounds and the master settings
 // that play: the answer both parts go by is tape_recall_aside below. On a base before 83 the pack is version 8.
@@ -51,7 +51,7 @@ enum {
 
 static unsigned note_late;             // 0 not asked yet, 1 joined to the late call, 2 painted from the frame function
 
-// The note "loading sounds" (tape recall 6): from a tape change until the new tape's sixteen sounds have landed, the
+// The note "loading sounds" (tape recall 6): while LOAD SLOTS or SAVE SLOTS is ALL, from a tape change until the new tape's sounds have landed, the
 // word "sounds" and sixteen marks (eight synth, eight drum), a landed sound a light box, the newest red, one waiting a
 // dark dash. Only in a frame that offers a canvas.
 static void note_paint(const Op1fFrame* now) {
@@ -119,8 +119,7 @@ extern "C" unsigned tape_recall_asides(void) {
     return &op1f_tape_aside != 0 ? 1u : 0u;
 }
 
-// The card's frame function: nothing when neither part has anything to do, then save mod's part, then tape sounds',
-// then the note (joined to the late call once, where the base has it; else painted here).
+// The card's frame function: nothing when neither part has anything to do, then save mod's part, then tape sounds'.
 extern "C" void tape_recall_frame(const Op1fFrame* now) OP1F_NAMED("tape_recall_frame");
 extern "C" void tape_recall_frame(const Op1fFrame* now) {
     if (!now || now->bytes < (unsigned)FRAME_BYTES_LEAST) return;
