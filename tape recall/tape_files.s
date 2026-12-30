@@ -1,4 +1,4 @@
-/* The pack `tape recall`, version 12: the MTP mode's stubs of tape_files.cpp (OS 1.7.3+0). Each place is an 8-byte
+/* The pack `tape recall`, version 13: the MTP mode's stubs of tape_files.cpp (OS 1.7.3+0). Each place is an 8-byte
  * JUMP.a that lands here with the registers as the firmware left them; profile.json names both in words and sums.
  *
  *   0x8fcaf6fa   the builder of a tape's folder, between its first file and its second: the load of an address into R1.

@@ -1,4 +1,4 @@
-// The MTP mode's part of the pack `tape recall`, version 12: while the setting IMPORT/EXPORT is on (off from the
+// The MTP mode's part of the pack `tape recall`, version 13: while the setting IMPORT/EXPORT is on (off from the
 // start), a tape's folder on the computer also shows the sounds kept with that tape, beside tape.json and its tracks:
 // synth_1.json to synth_8.json and drum_1.json to drum_8.json, by the number of the slot's key, and the recording of a
 // sampler or a kit under the same name with .raw.

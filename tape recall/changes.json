@@ -1,6 +1,17 @@
 {
   "changes": [
     {
+      "version": 13,
+      "date": "2026-12-30",
+      "items": [
+        "Safer tape changes: the recordings of the tape you leave go to its folder first, so a kit you pick right after can't replace one.",
+        "A sound that can't be loaded stays kept with its tape and is tried again.",
+        "A tape from version 9 whose sounds can't be read is left as it is and tried again.",
+        "IMPORT/EXPORT: tapes from version 9 show their sounds without being opened first.",
+        "IMPORT/EXPORT: a damaged or cut-short sound file no longer replaces a good sound."
+      ]
+    },
+    {
       "version": 12,
       "date": "2026-12-29",
       "items": [

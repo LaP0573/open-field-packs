@@ -36,7 +36,7 @@ With LOAD SLOTS on ALL, sixteen sounds take about six seconds. A sound you go to
 
 While sounds are loaded or saved on their own, with LOAD SLOTS or SAVE SLOTS on ALL, a small note sits in the top-right corner: the word "sounds" over sixteen marks, the eight synth sounds then the eight drum sounds. A mark lights up when its sound is done, the newest one red, and the note goes away at the end. A new tape shows it too, while it gets its own copy of the sounds.
 
-To save time, the recordings of samplers and kits are moved into and out of a tape's folder, not copied. One is copied only when two tapes use it, as with a new tape while SAVE SLOTS is on ALL.
+To save time, the recordings of samplers and kits are moved into and out of a tape's folder, not copied. They go to the folder of the tape you leave first of all, so a sound you pick right after the change can't replace one. A copy is made only when a sound plays on, as with a new tape.
 
 A tape can keep any of the sixteen slots, few or all. A slot the tape keeps nothing for plays on what is there. So with SAVE SLOTS on 1 BY 1, a sound you neither played nor changed can be another one when you come back. One note is enough to keep it, from the keyboard, a sequencer or MIDI; opening a slot to look at it is not.
 
@@ -49,7 +49,7 @@ The MTP mode is under shift + COM. The unit's DISK mode is another one: it holds
 - **To save a tape**, copy its whole folder to the computer.
 - **To bring it back**, copy the folder into `tapes`, then load the tape. Its sounds come with it, and it never mixes with a tape that is still on the unit.
 - **To replace one sound**, copy its `.json`, and its `.raw` if it has one, into a tape's folder.
-- A file that is not a whole sound is thrown away. Deleting a sound's file on the computer does not delete it from the tape.
+- A sound's file that is damaged, cut short or without its recording is thrown away, and the tape keeps the sound it has. A `.raw` cut short can't be told from a short recording: let the copy end. Deleting a sound's file on the computer does not delete it from the tape.
 
 ## Good to know
 
@@ -58,7 +58,8 @@ The MTP mode is under shift + COM. The unit's DISK mode is another one: it holds
 - With scratch tape, a scratch has no sounds or settings of its own. What you change there is kept with its tape.
 - If the power goes in the middle of a change of tapes, the next start goes on with it.
 - When you delete a tape, its sounds go at the next start, unless another pack still keeps that tape.
-- Each sound has its own file. Tapes from version 9 are converted, but version 9 can't read the new files: don't go back to it.
+- A sound that can't be loaded stays kept with its tape and is tried again. Until then, only a sound you pick there yourself takes its place.
+- Each sound has its own file. Tapes from version 9 are converted when they are loaded, or on their own with IMPORT/EXPORT on. One that can't be read is left as it is and tried again. Version 9 can't read the new files: don't go back to it.
 - Tapes saved with save mod keep their master EQ, effect, compressor, M1, M2 and speed. Don't run it beside save mod.
 - It needs open-field 0.52 or newer (base 79).
 - It changes two places in the firmware, both for IMPORT/EXPORT.

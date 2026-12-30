@@ -1,4 +1,4 @@
-// The sounds part of the pack `tape recall`, version 12, for OS 1.7.3 under a base with the mark op1f_sounds_2.
+// The sounds part of the pack `tape recall`, version 13, for OS 1.7.3 under a base with the mark op1f_sounds_2.
 //
 // Each tape has an id N, kept with it as the member tape_sounds of its file ({"id":N,"version":1}). While the setting
 // PER TAPE is on, a tape keeps sounds of its own, one by one, in the pack's hidden folder: t<N>/synth_K.json or
@@ -17,9 +17,11 @@
 // taken with the packs' values (op1f_sound_set_save, over frames) and its eight elements compared, by a hash, with what
 // was last kept. Nothing is read while nothing happens. At a tape change both kinds are looked at once for the tape left.
 //
-// A recording is never in two places without need. While its tape's sound is on the slot, the slot's own file is it; when
-// another tape's sound is loaded there it goes to the folder by rename. It is copied only when its tape is left and the slot
-// plays on, or a new tape keeps it too: in pieces, by jobs on the unit's background worker, so that no frame waits.
+// A recording is never in two places without need. While its tape's sound is on the slot, the slot's own file is it. When the
+// tape is left, all of its recordings go to its folder first of all, by rename (op1f_sound_give, four a frame): nothing the
+// slot is given afterwards can take one's place. A slot that plays on has no file of its own then (`lent`): it gets a copy
+// back from the folder, in pieces, by jobs on the unit's background worker, so that no frame waits; or, when its tape comes
+// back first, the file itself. A start that finds a slot without its recording loads the sound again from the folder.
 //
 // The journal, two files written in turn, state_a.txt and state_b.txt, each one line:
 //   4 <seq> <next> <copy_to> <copy_from> <seen> <fresh> <fresh_was> <holder x 16> <hash x 16> <check>
@@ -30,7 +32,8 @@
 //
 // Version 9's folders are taken over: its journal (version 3) says which slots hold their tape's sounds, which are then
 // kept as changed ones; a whole set (t<N>/synth_slots.json, drum_slots.json and the marker t<N>.set) is taken apart into
-// single sounds when its tape is loaded.
+// single sounds when its tape is loaded, or, with IMPORT/EXPORT on, as soon as there is nothing else to do. A set that is
+// not in order stays, with its marker, and is tried again at the next load; its slots are held for it meanwhile (`held`).
 //
 // The tape's id, the tidy of deleted tapes and the tapes beside others are version 9's.
 
@@ -131,6 +134,10 @@ enum {
     QUIET_MS = 500,             // the worker idle this long: the slots files are looked at
     LOAD_MS = 20000,            // a load not told after this is given up
     AGAIN_MS = 10000,           // after a fault on the disk
+    LOAD_TRIES = 3,             // a sound not loaded is asked for again so many times on its own, then when he goes there
+    GIVES_A_FRAME = 4,          // recordings renamed a frame
+    MARK_ROOM = 48,             // got<place>/tape
+    DEEP = 24,                  // brackets within brackets in a sound file, at most
     LINES_MOST = 96,            // lines a start
     SLOTS = 16,                 // 0 to 7 the synth slots, 8 to 15 the drum slots
     ALL_SLOTS = 0xffff,
@@ -139,7 +146,7 @@ enum {
     WORDS = 38,                 // the journal's words between seq and check
     V3_WORDS = 15,              // version 9's
     NAME_ROOM = 40,
-    LIST_ROOM = 32768,
+    LIST_ROOM = 65536,          // eight sounds with 4 KiB of the packs' values each fit
     FAULTS_SAID = 4,
     STATE_VERSION = 4,
     KEPT_VERSION = 1,
@@ -157,14 +164,14 @@ enum {
     // look through, the piece of a file just read.
     LOOK_NAMES = 16384,
     LOOK_FOLDERS = 8192,
-    LOOK_PIECE = LIST_ROOM - LOOK_NAMES - LOOK_FOLDERS,
+    LOOK_PIECE = 8192,
     LOOK_OVER = 256,            // a piece begins this far before the last one's end: a value is whole in one of them
     LOOK_PATH = 320,            // a path: a name on the disk has at most 255 characters
     LOOK_A_FRAME = 8,           // names passed over a frame (a folder listed or a piece read ends the frame)
     LOOK_LARGE = 1 << 20,       // a file not named .json is read up to this size
     DIR_NAME_AT = 11
 };
-static_assert((int)LOOK_PIECE == 8192 && (int)LOOK_OVER > (int)TEXT_ROOM + 64, "the look's parts of ts.list");
+static_assert((int)LOOK_NAMES + (int)LOOK_FOLDERS + (int)LOOK_PIECE <= (int)LIST_ROOM && (int)LOOK_OVER > (int)TEXT_ROOM + 64, "the look's parts of ts.list");
 
 // The tidy's phases, and the parts of a set's removal.
 enum { TIDY_WAIT = 0, TIDY_READ = 1, TIDY_FOLDERS = 2, TIDY_FILES = 3, TIDY_LOOK = 4, TIDY_REMOVE = 5, TIDY_DONE = 6 };
@@ -197,6 +204,8 @@ static struct {
     u32 setting;                                // PER TAPE as last taken: 0 not looked at yet, 1 off, 2 on
     // What the tape keeps: `own` the slots of `own_tape`, whose files lie in t<src>/.
     u32 own, own_tape, src;
+    u32 held;                                   // slots of own_tape whose sounds are still in a set of version 9 that is not in order
+    u32 take_wrong, take_tried;                 // the kinds of the set at hand not in order; the last set found so since the tape load
     u32 take_id, take_mask, take_kind, take_at, take_open;   // a whole set of version 9 taken apart: its tape, the slots, where
     u32 mig_id, mig_mask;                       // the one version 9's journal left half moved
     // The look at the slots: the tape its changes are kept for (0 none for now), its kinds, the kind at hand.
@@ -205,7 +214,15 @@ static struct {
     u32 ring, quiet_at, moved;                  // the worker's ring as last seen, when it last moved
     u32 file_hash[2], looked[2];                // the slots files as last looked at
     u32 raws, raw_who[SLOTS];                   // slots whose kept sound has its recording in the unit's own file alone, and its tape
-    u32 raw_at;                                 // the one being copied to its tape's folder (its slot + 1)
+    u32 lent, lent_who[SLOTS];                  // slots that play on while their recording lies in its tape's folder alone, and that tape
+    u32 lent_at;                                // no copy back before this, after one that failed
+    u32 raw_at;                                 // the one being copied back to its slot (its slot + 1)
+    volatile u32 leaving, late;                 // a tape load told and the tape left not looked at yet; slots given a sound by hand since
+    u32 gone;                                   // as `late`, on a tape that was left again before it was opened
+    u32 need, skip;                             // the tape left is to keep these once their recording is back; not to be had back
+    u32 boot_at;                                // the look for loads the power cut: the next slot
+    u32 sure, fix, fix_changed, fixing;               // slots a start found without their recording, to load again; the load at hand is one
+    u32 bad, bad_at, bad_tries;                 // the tape's sounds that were not loaded, when they are asked for again, how often they were
     u32 copy_mask, copy_part;                   // a copied tape's files still to copy
     u32 want, last_mode, last_playing, last_slot, load_slot, load_at, load_set, load_take;
     u32 known;                                  // both kinds looked at since the start: `raws` is whole
@@ -217,13 +234,15 @@ static struct {
     u32 lines, said_get, said_set, kept, loads, copies;
     // IMPORT/EXPORT: the id of the tape at each place, for the MTP mode's folders; the place to read next; whether all
     // were read; the loaded tape's place + 1; places to hold against the ids before the MTP mode.
-    volatile u32 ids[PLACES];
+    volatile u32 ids[PLACES], got, got_new;     // got, got_new: places with files in got<P>/, and of these a tape that is to get an id of its own
+    u32 names[PLACES], conv_at;                 // the places' labels (a hash); the next place to look at for a set of version 9
+    u32 mark_set;
     u32 ids_was[PLACES], ids_at, ids_known, ids_held, ids_pass, place, files_on;
-    u32 bring, bring_at, bring_made, brought;   // a look for sounds the computer brought for the tape loaded: its next slot
+    u32 bring, bring_at, brought;   // a look for sounds the computer brought for the tape loaded: its next slot
     struct {
         volatile u32 on, running;               // IO_, and a job of ours posted and not ended
         volatile u32 at;
-        u32 size;
+        u32 size, fresh;                        // fresh: the target is a slot's own file, made only while there is none
         int from, to;
         char source[PATH_ROOM], target[PATH_ROOM], part[PATH_ROOM];
     } io;
@@ -262,6 +281,12 @@ static void tidy_back() {
 static u32 put_text(char* out, u32 at, const char* text) {
     while (*text) out[at++] = *text++;
     return at;
+}
+
+static u32 look_length(const char* text) {
+    u32 n = 0;
+    while (text[n]) ++n;
+    return n;
 }
 
 static const u32 TENS[10] = { 1000000000u, 100000000u, 10000000u, 1000000u, 100000u, 10000u, 1000u, 100u, 10u, 1u };
@@ -574,18 +599,31 @@ extern "C" void tape_sounds_part_changed(unsigned where, unsigned which, unsigne
     if (where == (unsigned)OP1F_KEEP_TAPE) {
         if (which != 0) return;
         ts.told |= 1u << how;                             // OP1F_KEPT_SAVED among them
-        if (how == (unsigned)OP1F_KEPT_LOADED || how == (unsigned)OP1F_KEPT_MADE) ts.last_load = how;   // of two loads in one frame, the later counts
+        if (how == (unsigned)OP1F_KEPT_LOADED || how == (unsigned)OP1F_KEPT_MADE) {
+            ts.last_load = how;                           // of two loads in one frame, the later counts
+            ts.gone |= ts.late;                           // what he picked on a tape left again before it was opened
+            ts.late = 0;
+            ts.leaving = 1;
+        }
         return;
     }
     if ((where != (unsigned)OP1F_KEEP_SYNTH && where != (unsigned)OP1F_KEEP_DRUM) || which > 7u) return;
     if (how != (unsigned)OP1F_KEPT_LOADED && how != (unsigned)OP1F_KEPT_ENGINE) return;
     u32 b = 1u << (which + (where == (unsigned)OP1F_KEEP_DRUM ? 8u : 0u));
-    if (!(ts.asked & b)) ts.user |= b;
+    if (!(ts.asked & b)) {
+        if (ts.leaving) ts.late |= b;                     // the next tape's, not the one's being left
+        else ts.user |= b;
+    }
     else if (how == (unsigned)OP1F_KEPT_LOADED) ts.loaded |= b;
 }
 
 static int files_on() {
     return op1f_option(&op1f_card_tape_recall, (unsigned)OPTION_FILES) > 0;
+}
+
+// The tapes' places are followed: also with the setting off again, while something brought waits for its tape.
+static int places_on() {
+    return files_on() || ts.got;
 }
 
 // The id out of the value's text {"id":N,"version":1} (members in any order, others of whole numbers left alone): N,
@@ -631,24 +669,18 @@ static void text_value(u32 id) {
 
 // A tape load told: its value read (OP1F_NOT_NOW: again at the next frame), its id taken, given back (an id cut off
 // by the power at the first read since the start) or a new one given.
-static u32 brought_path(char* out, u32 place, const char* name);
 static void ids_frame();
+static u32 mark_look(u32 place, u32 id, u32 name);
+static int mark_put(u32 place, u32 fresh, u32 id, u32 name);
+static void got_drop(u32 place);
 static void tape_loaded() {
-    if (files_on() && !ts.place && ts.ids_pass < 3u) {                        // its place first: a tape the computer brought gets an id of its own
+    if (places_on() && !ts.place && ts.ids_pass < 3u) {                        // its place first: a tape the computer brought gets an id of its own
         ids_frame();
         return;
     }
     int got = op1f_value_get(&op1f_card_tape_recall, (unsigned)OP1F_KEEP_TAPE, 0, KEPT, ts.text, (unsigned)TEXT_ROOM);
     if (got == OP1F_NOT_NOW) return;
     u32 made = ts.load_waits == 2u, newcomer = 0;
-    if (ts.place && !made) {
-        char path[PATH_ROOM];
-        brought_path(path, ts.place - 1u, "new");
-        newcomer = LOOK_FILE_SIZE(path) >= 0 ? 1u : 0u;
-    }
-    ts.bring = ts.place ? 1u : 0u;
-    ts.bring_at = 0;
-    ts.bring_made = made;
     u32 first = !ts.first_read;
     ts.load_waits = 0;
     ts.first_read = 1;
@@ -660,6 +692,14 @@ static void tape_loaded() {
         return;
     }
     u32 read = got >= 0 ? read_id(ts.text) : 0u;
+    ts.bring = ts.bring_at = ts.mark_set = 0;
+    if (ts.place && (ts.got & (1u << (ts.place - 1u)))) { // brought for this tape, or for one that was at its place
+        u32 p = ts.place - 1u, what = made ? 0u : mark_look(p, read, ts.names[p]);
+        if (!what && !made && first && ts.fresh && ts.seen == ts.fresh && read == ts.fresh_was) what = mark_look(p, ts.fresh, ts.names[p]);
+        ts.bring = what ? 1u : 0u;
+        newcomer = what == 2u ? 1u : 0u;
+        if (!what) got_drop(p);
+    }
     if (ts.fresh && read == ts.fresh) {                   // the tape's file holds the id just given
         ts.fresh = 0;
         ts.fresh_was = 0;
@@ -706,6 +746,10 @@ static void tape_set() {
     if (ts.set_new) {
         state_flush();
         if (state_open()) return;
+        if (ts.bring && ts.place && !ts.mark_set) {       // what was brought goes with the new id from here on
+            ts.mark_set = 1;
+            (void)mark_put(ts.place - 1u, 0, ts.set_id, ts.names[ts.place - 1u]);
+        }
     }
     text_value(ts.set_id);
     int answer = op1f_value_set(&op1f_card_tape_recall, (unsigned)OP1F_KEEP_TAPE, 0, KEPT, ts.text);
@@ -720,6 +764,7 @@ static void tape_set() {
         return;
     }
     ts.tape = ts.set_id;
+    if (ts.place) ts.ids[ts.place - 1u] = ts.tape;
 }
 
 // The tape loaded stands beside another one, `loads` told in this frame or not: nothing is read or set, and `tape` stays
@@ -728,6 +773,9 @@ static void tape_set() {
 // the tape known before it. At a start: the last tape the journal names.
 extern "C" unsigned tape_sounds_part_read(unsigned* id) OP1F_NAMED("tape_sounds_part_read");
 static void tape_aside(u32 loads) {
+    ts.leaving = 0;                                       // no tape is left: what he picks is kept with the last one
+    ts.user |= ts.late;
+    ts.late = 0;
     if (ts.aside && !loads) return;
     tidy_back();
     if (!ts.first_read) {
@@ -765,6 +813,8 @@ static void tape_told() {
     }
     if (bits & ((1u << OP1F_KEPT_LOADED) | (1u << OP1F_KEPT_MADE))) {
         tidy_back();
+        ts.take_tried = 0;                                // a set not in order is tried again
+        ts.bad = ts.bad_tries = 0;
         ts.load_waits = ts.last_load == (u32)OP1F_KEPT_MADE ? 2u : 1u;
         ts.place = 0;
         ts.ids_at = ts.ids_pass = 0;
@@ -846,9 +896,9 @@ static void notes_take(u32 on) {
 static u32 to_keep() {
     u32 save = choice((u32)OPTION_SAVE, (u32)SAVE_ALL);
     u32 slots = save >= (u32)SAVE_ALL ? (u32)ALL_SLOTS : ts.played;
-    for (u32 i = 0; i < (u32)SLOTS; ++i)                  // one whose recording is another tape's still: once that has its copy
+    for (u32 i = 0; i < (u32)SLOTS; ++i)                  // one whose recording is another tape's still
         if ((ts.raws & (1u << i)) && ts.raw_who[i] != ts.own_tape) slots &= ~(1u << i);
-    return slots & ~ts.own;
+    return slots & ~ts.own & ~ts.lent & ~ts.fix;          // one without its recording: once it has it back
 }
 
 // The unit's background worker has nothing to do: the slots' files are written.
@@ -866,7 +916,7 @@ static u32 pending() {
     u32 slots = 0;
     for (u32 i = 0; i < (u32)SLOTS; ++i)
         if (ts.holder[i] != ts.own_tape) slots |= 1u << i;
-    return slots & ts.own & ~ts.user;
+    return slots & ts.own & ~ts.user & ~ts.held;
 }
 
 // ---------------------------------------------------------------- files
@@ -925,7 +975,8 @@ static void io_job(u32) {
         u32 same = ts.io.on == (u32)IO_SAME, left = ts.io.size - ts.io.at, most = same ? half : (u32)IO_BYTES;
         u32 want = left < most ? left : most;
         if (!want) {
-            io_close();
+            io_close();                                   // a slot's file: the worker makes the unit's own too, so none comes in between
+            if (ts.io.fresh && LOOK_FILE_SIZE(ts.io.target) <= 0 && LOOK_FILE_SIZE(ts.io.part) == (int)ts.io.size) STOCK_RENAME(ts.io.part, ts.io.target);
             ts.io.on = IO_DONE;
             break;
         }
@@ -960,8 +1011,9 @@ static void io_job(u32) {
 }
 
 // The engine started on io.source and io.target, of `size` bytes: compared first when the target has that size.
-static void io_begin(u32 size) {
+static void io_begin(u32 size, u32 fresh) {
     ts.io.size = size;
+    ts.io.fresh = fresh;
     ts.io.from = ts.io.to = -1;
     copy_text(ts.io.part, "user/pf/tape sounds/now/part");
     STOCK_MAKE_FOLDERS("user/pf/tape sounds/now/");
@@ -980,6 +1032,12 @@ static int io_frame() {
     int done = ts.io.on == (u32)IO_DONE ? 1 : -1;
     ts.io.on = IO_NONE;
     if (LOOK_FILE_SIZE(ts.io.source) != (int)ts.io.size) done = -1;     // the unit wrote it meanwhile
+    if (ts.io.fresh) {
+        if (done > 0 && LOOK_FILE_SIZE(ts.io.target) <= 0) done = -1;
+        if (LOOK_FILE_SIZE(ts.io.part) >= 0) STOCK_REMOVE(ts.io.part);
+        ++ts.copies;
+        return done;
+    }
     if (done > 0 && LOOK_FILE_SIZE(ts.io.part) >= 0) {
         done = LOOK_FILE_SIZE(ts.io.part) == (int)ts.io.size && STOCK_RENAME(ts.io.part, ts.io.target) ? 1 : -1;
         ++ts.copies;
@@ -1029,28 +1087,167 @@ static int set_split(u32 n) {
     return depth == 0 && ts.elements == 8u;
 }
 
-// 1 when ts.list holds a list of one whole object that says its type.
-static int one_sound(u32 n) {
-    const char* t = ts.list;
-    u32 depth = 0, objects = 0, typed = 0;
+static int digit(char c) {
+    return c >= '0' && c <= '9';
+}
+
+// 1 when the n bytes at t are one JSON value in order from the first byte to the last, and nothing else.
+static int json_whole(const char* t, u32 n) {
+    u32 p = 0, depth = 0, objects = 0, after = 0, first = 0;   // objects: a bit a depth; after: a value has just ended
+    for (;;) {
+        while (p < n && (t[p] == ' ' || t[p] == '\t' || t[p] == '\r' || t[p] == '\n')) ++p;
+        if (p >= n) return after && !depth;
+        char c = t[p];
+        u32 object = depth ? objects >> (depth - 1u) & 1u : 0u;
+        if (after) {
+            if (!depth) return 0;
+            if (c == (object ? '}' : ']')) {
+                --depth;
+                ++p;
+                continue;
+            }
+            if (c != ',') return 0;
+            ++p;
+            after = first = 0;
+            continue;
+        }
+        if (first && c == (object ? '}' : ']')) {         // an empty one
+            --depth;
+            ++p;
+            after = 1;
+            first = 0;
+            continue;
+        }
+        first = 0;
+        for (u32 key = object;; key = 0) {                // a member's name and its colon, then its value
+            if (key && c != '"') return 0;
+            if (c != '"') break;
+            for (++p;; ++p) {
+                if (p >= n || (unsigned char)t[p] < 32u) return 0;
+                if (t[p] == '"') break;
+                if (t[p] != '\\') continue;
+                if (++p >= n) return 0;
+                c = t[p];
+                if (c == 'u') {
+                    for (u32 k = 0; k < 4u; ++k) {
+                        if (++p >= n) return 0;
+                        c = (char)(t[p] | 0x20);
+                        if (!digit(t[p]) && (c < 'a' || c > 'f')) return 0;
+                    }
+                } else if (c != '"' && c != '\\' && c != '/' && c != 'b' && c != 'f' && c != 'n' && c != 'r' && c != 't') {
+                    return 0;
+                }
+            }
+            ++p;
+            if (!key) {
+                after = 1;
+                break;
+            }
+            while (p < n && (t[p] == ' ' || t[p] == '\t' || t[p] == '\r' || t[p] == '\n')) ++p;
+            if (p >= n || t[p] != ':') return 0;
+            ++p;
+            while (p < n && (t[p] == ' ' || t[p] == '\t' || t[p] == '\r' || t[p] == '\n')) ++p;
+            if (p >= n) return 0;
+            c = t[p];
+        }
+        if (after) continue;
+        if (c == '{' || c == '[') {
+            if (depth >= (u32)DEEP) return 0;
+            if (c == '{') objects |= 1u << depth;
+            else objects &= ~(1u << depth);
+            ++depth;
+            ++p;
+            first = 1;
+            continue;
+        }
+        if (c == '-' || digit(c)) {
+            if (c == '-' && ++p >= n) return 0;
+            if (!digit(t[p])) return 0;
+            if (t[p] == '0') ++p;
+            else while (p < n && digit(t[p])) ++p;
+            if (p < n && t[p] == '.') {
+                if (++p >= n || !digit(t[p])) return 0;
+                while (p < n && digit(t[p])) ++p;
+            }
+            if (p < n && (t[p] == 'e' || t[p] == 'E')) {
+                ++p;
+                if (p < n && (t[p] == '+' || t[p] == '-')) ++p;
+                if (p >= n || !digit(t[p])) return 0;
+                while (p < n && digit(t[p])) ++p;
+            }
+            after = 1;
+            continue;
+        }
+        const char* word = c == 't' ? "true" : c == 'f' ? "false" : c == 'n' ? "null" : 0;
+        if (!word) return 0;
+        for (; *word; ++word, ++p)
+            if (p >= n || t[p] != *word) return 0;
+        after = 1;
+    }
+}
+
+// Where the value of the object's own member `name` begins, in a text json_whole passed; 0 for none.
+static u32 member(const char* t, u32 n, const char* name) {
+    u32 depth = 0;
     for (u32 k = 0; k < n; ++k) {
         char c = t[k];
-        if (c == '"') {
-            u32 end = text_end(t, k, n);
-            if (depth == 2u && same(t + k + 1, end - k - 1u, "type")) typed = 1;
-            k = end;
-        } else if (c == '{' || c == '[') {
-            if (depth == 1u && c == '{') ++objects;
-            if (!depth && k) return 0;
-            ++depth;
-        } else if (c == '}' || c == ']') {
-            if (!depth) return 0;
-            --depth;
-        } else if ((unsigned char)c < 9u) {
-            return 0;
+        if (c == '{' || c == '[') ++depth;
+        else if (c == '}' || c == ']') --depth;
+        if (c != '"') continue;
+        u32 end = text_end(t, k, n), p = end + 1u;
+        while (p < n && (t[p] == ' ' || t[p] == '\t' || t[p] == '\r' || t[p] == '\n')) ++p;
+        if (depth == 1u && p < n && t[p] == ':' && same(t + k + 1, end - k - 1u, name)) {
+            ++p;
+            while (p < n && (t[p] == ' ' || t[p] == '\t' || t[p] == '\r' || t[p] == '\n')) ++p;
+            return p;
+        }
+        k = end;
+    }
+    return 0;
+}
+
+// 1 when that member is a list of `count` numbers.
+static int numbers(const char* t, u32 n, const char* name, u32 count) {
+    u32 p = member(t, n, name), found = 0, open = 1;
+    if (!p || t[p] != '[') return 0;
+    for (++p; p < n && t[p] != ']'; ++p) {
+        char c = t[p];
+        if (c == ',') open = 1;
+        else if (c == '"' || c == '{' || c == '[' || c == 't' || c == 'f' || c == 'n') return 0;
+        else if (open && (c == '-' || digit(c))) {
+            ++found;
+            open = 0;
         }
     }
-    return !depth && objects == 1u && typed;
+    return found == count;
+}
+
+// 1 when the n bytes at t are a whole sound for a slot of that instrument: a JSON object in order, with the members the
+// unit reads of every sound of its type.
+static int one_sound(const char* t, u32 n, u32 drum) {
+    static const char* const TEXTS[] = { "type", "fx_type", "lfo_type" };
+    static const char* const SWITCHES[] = { "fx_active", "lfo_active" };
+    static const char* const KIT[] = { "start", "end", "pitch", "playmode", "reverse", "volume" };
+    if (!json_whole(t, n) || *skip(t) != '{') return 0;
+    for (u32 k = 0; k < 3u; ++k) {
+        u32 p = member(t, n, TEXTS[k]);
+        if (!p || t[p] != '"' || t[p + 1u] == '"') return 0;
+    }
+    for (u32 k = 0; k < 2u; ++k) {
+        u32 p = member(t, n, SWITCHES[k]);
+        if (!p || (t[p] != 't' && t[p] != 'f' && !digit(t[p]))) return 0;
+    }
+    u32 p = member(t, n, "octave");
+    if (!p || (t[p] != '-' && !digit(t[p]))) return 0;
+    if (!numbers(t, n, "fx_params", 8) || !numbers(t, n, "lfo_params", 8)) return 0;
+    p = member(t, n, "type");
+    u32 length = text_end(t, p, n) - p - 1u, kit = same(t + p + 1, length, "drum") ? 1u : 0u, box = same(t + p + 1, length, "dbox") ? 1u : 0u;
+    if (drum != (kit | box)) return 0;
+    if (!drum) return numbers(t, n, "adsr", 8) && numbers(t, n, "knobs", 8);
+    if (box) return member(t, n, "dbox_data") != 0;
+    for (u32 k = 0; k < 6u; ++k)
+        if (!numbers(t, n, KIT[k], 24)) return 0;
+    return 1;
 }
 
 // 1 when the sound at t has a recording: its own member type is "sampler" (synth) or "drum".
@@ -1076,25 +1273,47 @@ static int recorded(const char* t, u32 n, u32 drum) {
 // ---------------------------------------------------------------- version 9's whole sets taken apart
 
 static void take_begin(u32 id, u32 mask) {
+    tidy_back();                                          // ts.list is the set's from here on
     ts.take_id = id;
     ts.take_mask = mask;
     ts.take_kind = 0;
     ts.take_open = 0;
+    ts.take_wrong = 0;
 }
 
-// A sound a frame out of t<take_id>/synth_slots.json, then drum_slots.json; then the marker and the two files go.
+// 1 when a whole set of version 9 waits in t<id>/ (its marker is there).
+static int set_waits_there(u32 id) {
+    char path[PATH_ROOM];
+    mark_name(path + put_text(path, 0, ROOT), id);
+    return LOOK_FILE_SIZE(path) >= 0;
+}
+
+static int sound_there(u32 id, u32 i, const char* end) {
+    char path[PATH_ROOM];
+    sound_name(path, ROOT, id, i, end);
+    return LOOK_FILE_SIZE(path) > 0;
+}
+
+// A sound a frame out of t<take_id>/synth_slots.json, then drum_slots.json; then the marker and the two files go. When one
+// of the two is not in order, both stay with the marker, for the next load of the tape. A sound that has its own file already
+// is newer than the set's: it is left.
 static void take_frame() {
     char name[NAME_ROOM];
     if (ts.take_kind < 2u) {
         set_name(name, ts.take_id, ts.take_kind);
+        if (!(ts.take_mask & 0xffu << ts.take_kind * 8u)) {
+            ++ts.take_kind;
+            return;
+        }
         if (!ts.take_open) {
             u32 at = 0;
             while (name[at]) ++at;
             name[put_text(name, at, ".json")] = 0;
             int got = op1f_read(&op1f_card_tape_recall, (unsigned)FOLDER, name, ts.list, (unsigned)LIST_ROOM);
             if (got == OP1F_NOT_NOW) return;
-            if (got <= 0 || !set_split((u32)got)) {
-                if (got != OP1F_NO_FILE) fault("is no set", name, got);
+            if (got <= 0 || !json_whole(ts.list, (u32)got) || !set_split((u32)got)) {
+                ts.take_wrong |= got == OP1F_NO_FILE ? 4u : 1u << ts.take_kind;   // 4: no such file, so no sound to hold a slot for
+                if (may_say()) op1f_log(2, LOG_FILE, 17, "tape sounds: %s is not in order (answer %d): kept as it is, tried again at the next load", name, got);
                 ++ts.take_kind;
                 return;
             }
@@ -1104,13 +1323,13 @@ static void take_frame() {
         }
         for (; ts.take_at < 8u; ++ts.take_at) {
             u32 i = ts.take_kind * 8u + ts.take_at;
-            if (!(ts.take_mask & (1u << i))) continue;
+            if (!(ts.take_mask & (1u << i)) || sound_there(ts.take_id, i, ".json")) continue;
             if (!may_file()) return;
             sound_name(name, "", ts.take_id, i, ".json");
             int answer = op1f_write(&op1f_card_tape_recall, (unsigned)FOLDER, name, ts.list + ts.at[ts.take_at], ts.length[ts.take_at]);
             if (answer != (int)ts.length[ts.take_at]) {
                 fault("not written", name, answer);
-                return;                                   // the set stays, and is begun again
+                return;                                   // the set stays, and this sound is written again
             }
             ++ts.take_at;
             return;
@@ -1120,18 +1339,34 @@ static void take_frame() {
         return;
     }
     if (!may_file()) return;
-    if (ts.take_kind == 2u) {
-        mark_name(name, ts.take_id);
+    if (ts.take_wrong) {
+        if (ts.take_id == ts.mig_id && !set_waits_there(ts.take_id)) {   // version 9 was cut in a tape change: the marker says it from now on
+            mark_name(name, ts.take_id);
+            int answer = op1f_write(&op1f_card_tape_recall, (unsigned)FOLDER, name, "9\n", 2);
+            if (answer != 2) {
+                fault("not written", name, answer);
+                return;
+            }
+        }
+        ts.take_tried = ts.take_id;
     } else {
-        set_name(name, ts.take_id, ts.take_kind - 3u);
-        u32 at = 0;
-        while (name[at]) ++at;
-        name[put_text(name, at, ".json")] = 0;
+        if (ts.take_kind == 2u) {
+            mark_name(name, ts.take_id);
+        } else {
+            set_name(name, ts.take_id, ts.take_kind - 3u);
+            u32 at = 0;
+            while (name[at]) ++at;
+            name[put_text(name, at, ".json")] = 0;
+        }
+        int answer = op1f_remove(&op1f_card_tape_recall, (unsigned)FOLDER, name);
+        if (answer == OP1F_NOT_NOW) return;
+        if (answer != 0 && answer != OP1F_NO_FILE) {
+            fault("not removed", name, answer);
+            return;
+        }
+        if (++ts.take_kind < 5u) return;
+        if (may_say()) op1f_log(3, LOG_FILE, 16, "tape sounds: tape %u's set of version 9 taken apart, slots %x", ts.take_id, ts.take_mask);
     }
-    int answer = op1f_remove(&op1f_card_tape_recall, (unsigned)FOLDER, name);
-    if (answer == OP1F_NOT_NOW) return;
-    if (++ts.take_kind < 5u) return;
-    if (may_say()) op1f_log(3, LOG_FILE, 16, "tape sounds: tape %u's set of version 9 taken apart, slots %x", ts.take_id, ts.take_mask);
     if (ts.take_id == ts.mig_id) ts.mig_id = 0;
     ts.take_id = 0;
 }
@@ -1159,12 +1394,18 @@ static void tape_open(u32 id) {
         while (*p) ++p;
         ++p;
     }
-    if (sets) {
-        char path[PATH_ROOM];
-        mark_name(path + put_text(path, 0, ROOT), src);
-        if (LOOK_FILE_SIZE(path) >= 0) {
+    ts.held = 0;
+    if (sets && set_waits_there(src)) {
+        if (ts.take_tried != src) {
             take_begin(src, (u32)ALL_SLOTS);
             return;                                       // looked at again once it is taken apart
+        }
+        if (src == id) {                                  // the slots of the kind not in order are not the playing sounds' to take
+            ts.held = ((ts.take_wrong & 1u) ? 0xffu : 0u) | ((ts.take_wrong & 2u) ? 0xff00u : 0u);
+            for (u32 i = 0; i < (u32)SLOTS; ++i)
+                if (ts.holder[i] == id) ts.held &= ~(1u << i);   // its own sound, on the slot
+            ts.held &= ~ts.own;
+            ts.own |= ts.held;
         }
     }
     ts.src = src;
@@ -1233,15 +1474,18 @@ static void copy_frame() {
     folder[at++] = '/';
     folder[at] = 0;
     STOCK_MAKE_FOLDERS(folder);
-    io_begin((u32)size);
+    io_begin((u32)size, 0);
 }
 
 // ---------------------------------------------------------------- IMPORT/EXPORT (tape_files.cpp serves the MTP mode)
 
-// in<place>/ and `name`, on the unit's disk: what the computer brought for the tape at a place. Its length.
-static u32 brought_path(char* out, u32 place, const char* name) {
+// `in` the files the computer brings in the MTP mode, in<place>/. When it closes they go to got<place>/ (settle), with
+// got<place>/tape, which says for which tape they are: "<new> <id> <label>", new 1 for a tape that came with an id another
+// one may have and is to get its own, the id its file holds, and a hash of its label, which counts for one without an id. The
+// tape found at the place later gets them only when it is that one.
+static u32 place_path(char* out, const char* folder, u32 place, const char* name) {
     u32 at = put_text(out, 0, ROOT);
-    at = put_text(out, at, "in");
+    at = put_text(out, at, folder);
     out[at++] = (char)('0' + place);
     out[at++] = '/';
     at = put_text(out, at, name);
@@ -1249,12 +1493,100 @@ static u32 brought_path(char* out, u32 place, const char* name) {
     return at;
 }
 
-static u32 brought_sound(char* out, u32 place, u32 i, const char* end) {
-    u32 at = brought_path(out, place, i >= 8u ? "drum_" : "synth_");
+static void place_sound(char* out, const char* folder, u32 place, u32 i, const char* end) {
+    u32 at = place_path(out, folder, place, i >= 8u ? "drum_" : "synth_");
     out[at++] = (char)('1' + (i & 7u));
-    at = put_text(out, at, end);
-    out[at] = 0;
-    return at;
+    out[put_text(out, at, end)] = 0;
+}
+
+static int mark_put(u32 place, u32 fresh, u32 id, u32 name) {
+    char path[PATH_ROOM], text[MARK_ROOM];
+    u32 at = put_number(text, 0, fresh);
+    text[at++] = ' ';
+    at = put_number(text, at, id);
+    text[at++] = ' ';
+    at = put_number(text, at, name);
+    text[at++] = '\n';
+    place_path(path, "got", place, "");
+    STOCK_MAKE_FOLDERS(path);
+    place_path(path, "got", place, "part");
+    int handle = STOCK_OPEN(path, "w+b"), good = 0;
+    if (handle >= 0) {
+        good = STOCK_WRITE(text, 1, at, handle) == (int)at;
+        STOCK_CLOSE(handle);
+    }
+    char to[PATH_ROOM];
+    place_path(to, "got", place, "tape");
+    good = good && LOOK_FILE_SIZE(path) == (int)at && STOCK_RENAME(path, to);
+    if (!good) {
+        if (may_say()) op1f_log(2, LOG_FILE, 49, "tape sounds: %s not written", to);
+        return 0;
+    }
+    ts.got |= 1u << place;
+    if (fresh) ts.got_new |= 1u << place;
+    else ts.got_new &= ~(1u << place);
+    return 1;
+}
+
+// What waits in got<place>/ for the tape with that id and label: 0 nothing, 1 sounds, 2 it is to get an id of its own too.
+static u32 mark_look(u32 place, u32 id, u32 name) {
+    char path[PATH_ROOM], text[MARK_ROOM];
+    place_path(path, "got", place, "tape");
+    int size = LOOK_FILE_SIZE(path), got = -1;
+    if (size <= 0 || size >= (int)MARK_ROOM) return 0;
+    int descriptor = LOOK_FILE_OPEN(path, LOOK_READ_MODE);
+    if (descriptor < 0) return 0;
+    got = LOOK_FILE_READ(text, 1, size, descriptor);
+    LOOK_FILE_CLOSE(descriptor);
+    if (got != size) return 0;
+    text[got] = 0;
+    u32 w[3];
+    const char* p = text;
+    for (u32 k = 0; k < 3u; ++k) {
+        p = take_number(skip(p), &w[k]);
+        if (!p) return 0;
+    }
+    if (w[1] != id || (!id && w[2] != name)) return 0;
+    return w[0] ? 2u : 1u;
+}
+
+// got<place>/ emptied, its mark last.
+static void got_drop(u32 place) {
+    char path[PATH_ROOM];
+    for (u32 k = 0; k < 2u * (u32)SLOTS; ++k) {
+        place_sound(path, "got", place, k >> 1, (k & 1u) ? ".raw" : ".json");
+        if (LOOK_FILE_SIZE(path) >= 0) STOCK_REMOVE(path);
+    }
+    place_path(path, "got", place, "tape");
+    if (LOOK_FILE_SIZE(path) >= 0) STOCK_REMOVE(path);
+    ts.got &= ~(1u << place);
+    ts.got_new &= ~(1u << place);
+}
+
+// What the computer brought to a place, for the tape that is there now; `fresh`: that tape came with it.
+static void settle(u32 place, u32 id, u32 name, u32 fresh) {
+    char from[PATH_ROOM], to[PATH_ROOM];
+    u32 there = 0;
+    for (u32 k = 0; k < 2u * (u32)SLOTS; ++k) {
+        place_sound(from, "in", place, k >> 1, (k & 1u) ? ".raw" : ".json");
+        if (LOOK_FILE_SIZE(from) >= 0) there |= 1u << k;
+    }
+    place_path(from, "in", place, "new");                 // version 12's mark
+    u32 old = LOOK_FILE_SIZE(from) >= 0 ? 1u : 0u;
+    if (!there && !old && !fresh) return;
+    u32 waits = mark_look(place, id, name);
+    if (!waits) got_drop(place);
+    if (!mark_put(place, fresh | old | (waits == 2u ? 1u : 0u), id, name)) return;   // left in in<place>/, looked at again at the next start
+    for (u32 k = 0; k < 2u * (u32)SLOTS; ++k) {
+        if (!(there & (1u << k))) continue;
+        place_sound(from, "in", place, k >> 1, (k & 1u) ? ".raw" : ".json");
+        place_sound(to, "got", place, k >> 1, (k & 1u) ? ".raw" : ".json");
+        if (!STOCK_RENAME(from, to) && may_say()) op1f_log(2, LOG_FILE, 49, "tape sounds: %s not moved", from);
+    }
+    if (old) {
+        place_path(from, "in", place, "new");
+        STOCK_REMOVE(from);
+    }
 }
 
 extern "C" int tape_sounds_part_shown(void) OP1F_NAMED("tape_sounds_part_shown");
@@ -1266,20 +1598,26 @@ extern "C" int tape_sounds_part_shown(void) {
 extern "C" int tape_sounds_part_path(int place, unsigned slot, const char* end, int kept, char* path) OP1F_NAMED("tape_sounds_part_path");
 extern "C" int tape_sounds_part_path(int place, unsigned slot, const char* end, int kept, char* path) {
     if (place < 0 || place >= (int)PLACES || slot >= (unsigned)SLOTS) return -1;
-    u32 id = ts.ids[place];
-    if (id && kept) {
-        sound_name(path, ROOT, ts.copy_to == id ? ts.copy_from : id, slot, end);
+    u32 id = ts.ids[place], b = 1u << place;
+    if (kept && (ts.got & b)) {                           // brought before, and its tape not loaded since
+        place_sound(path, "got", (u32)place, slot, end);
         if (LOOK_FILE_SIZE(path) > 0) return 1;
-        if (end[1] == 'r' && (((ts.raws & (1u << slot)) && ts.raw_who[slot] == id) || (ts.holder[slot] == id && !ts.known))) {   // the slot's own file
+    }
+    if (id && kept && !(ts.got_new & b)) {
+        u32 from = ts.copy_to == id ? ts.copy_from : id;
+        sound_name(path, ROOT, from, slot, end);
+        if (LOOK_FILE_SIZE(path) > 0 && (end[1] != 'r' || sound_there(from, slot, ".json"))) return 1;   // no recording without its sound
+        if (end[1] == 'r' && sound_there(from, slot, ".json") &&
+            (((ts.raws & (1u << slot)) && ts.raw_who[slot] == id) || (ts.holder[slot] == id && !ts.known))) {   // the slot's own file
             unit_raw(path, slot);
             if (LOOK_FILE_SIZE(path) > 0) return 1;
         }
     }
-    brought_sound(path, (u32)place, slot, end);
+    place_sound(path, "in", (u32)place, slot, end);
     return 0;
 }
 
-// A place a frame: its tape's id. After the MTP mode a tape that was not at its place before is marked in<P>/new.
+// A place a frame: its tape's id. After the MTP mode, and at a start, what was brought is settled.
 static void ids_frame() {
     Op1fTapePlace at;
     char text[TEXT_ROOM];
@@ -1293,24 +1631,22 @@ static void ids_frame() {
         text[got] = 0;
         id = at.there ? read_id(text) : 0u;
     }
+    at.label[sizeof at.label - 1u] = 0;
+    ts.names[p] = at.there ? hash_of(at.label, look_length(at.label)) : 0u;
+    if (at.there) settle(p, id, ts.names[p], ts.ids_held && id && id != ts.ids_was[p] ? 1u : 0u);
+    ts.ids_was[p] = id;
     if (at.loaded) ts.place = p + 1u;
-    if (ts.ids_held && id && id != ts.ids_was[p]) {
-        char path[PATH_ROOM];
-        STOCK_MAKE_FOLDERS((brought_path(path, p, ""), path));
-        brought_path(path, p, "new");
-        int handle = STOCK_OPEN(path, "w+b");
-        if (handle >= 0) STOCK_CLOSE(handle);
-    }
     ts.ids[p] = id;
     if (++ts.ids_at < (u32)PLACES) return;
     if (!ts.place && ++ts.ids_pass < 3u) ts.ids_at = 0;   // the loaded one not said yet: once more
     ts.ids_known = 1;
     ts.ids_held = 0;
+    ts.conv_at = 0;
 }
 
 // The end of the MTP mode: the places are read again, and the tape loaded is looked at for what was brought or removed.
 static void files_back() {
-    if (!files_on()) return;
+    if (!places_on()) return;
     ts.ids_held = ts.ids_known;
     for (u32 p = 0; p < (u32)PLACES; ++p) ts.ids_was[p] = ts.ids[p];
     ts.ids_at = ts.ids_pass = 0;
@@ -1318,48 +1654,57 @@ static void files_back() {
     ts.own_tape = 0;
     ts.bring = 1;
     ts.bring_at = 0;
-    ts.bring_made = 0;
 }
 
-// The sounds brought for the tape loaded, a slot a frame: 1 when none is left. A sound must be a whole document with a
-// type; a recording alone goes with the sound kept. Those of a tape removed before it was loaded are thrown away.
+// The sounds brought for the tape loaded, a slot a frame: 1 when none is left. A file must be a whole sound (one_sound), and
+// one with a recording must have it: brought with it, or the one kept. A recording alone goes with the sound kept, when that
+// has one. Anything else is thrown away and what the tape keeps stays.
 static int raw_give(u32 i);
 static int bring_frame() {
     if (!ts.place) {                                      // ids_frame says it
         if (ts.ids_pass >= 3u) ts.bring = 0;
         return ts.bring ? 0 : 1;
     }
-    u32 place = ts.place - 1u, i = ts.bring_at;
-    char json[PATH_ROOM], raw[PATH_ROOM], to[PATH_ROOM];
-    if (i >= (u32)SLOTS) {
-        brought_path(json, place, "new");
-        if (LOOK_FILE_SIZE(json) >= 0) STOCK_REMOVE(json);
+    u32 place = ts.place - 1u, i = ts.bring_at, b = 1u << i;
+    char json[PATH_ROOM], raw[PATH_ROOM], to[PATH_ROOM], name[NAME_ROOM];
+    if (i >= (u32)SLOTS || !(ts.got & (1u << place))) {
+        if (ts.got & (1u << place)) got_drop(place);
         ts.bring = 0;
         if (ts.brought && may_say()) op1f_log(3, LOG_FILE, 48, "tape sounds: tape %u: sounds from the computer %x", ts.tape, ts.brought);
         ts.brought = 0;
         return 1;
     }
-    ++ts.bring_at;
-    brought_sound(json, place, i, ".json");
-    brought_sound(raw, place, i, ".raw");
+    place_sound(json, "got", place, i, ".json");
+    place_sound(raw, "got", place, i, ".raw");
     int bytes = LOOK_FILE_SIZE(json), sound = LOOK_FILE_SIZE(raw);
-    if (bytes < 0 && sound < 0) return 0;
-    u32 good = 0, with = 0;
-    if (bytes > 0 && bytes < (int)LIST_ROOM - 16 && !ts.bring_made) {
-        ts.list[0] = '[';
+    if (bytes < 0 && sound < 0) {
+        ++ts.bring_at;
+        return 0;
+    }
+    if ((ts.raws & b) && ts.raw_who[i] == ts.tape) {      // the recording kept to its folder first
+        (void)raw_give(i);
+        return 0;
+    }
+    if (ts.raw_at == i + 1u) return 0;
+    // What the tape keeps on the slot: whether it has a recording.
+    sound_name(name, "", ts.tape, i, ".json");
+    int kept = op1f_read(&op1f_card_tape_recall, (unsigned)FOLDER, name, ts.list, (unsigned)LIST_ROOM);
+    if (kept == OP1F_NOT_NOW) return 0;
+    u32 has = kept > 0 && recorded(ts.list, (u32)kept, i >> 3) ? 1u : 0u;
+    u32 good = 0, with = 0, whole = sound > 0 && !(sound & 1) && sound <= (int)(i >= 8u ? RAW_DRUM : RAW_SYNTH) ? 1u : 0u;
+    if (bytes > 0 && bytes < (int)LIST_ROOM) {
         int descriptor = LOOK_FILE_OPEN(json, LOOK_READ_MODE);
         if (descriptor >= 0) {
-            good = LOOK_FILE_READ(ts.list + 1, 1, bytes, descriptor) == bytes;
+            good = LOOK_FILE_READ(ts.list, 1, bytes, descriptor) == bytes;
             LOOK_FILE_CLOSE(descriptor);
         }
-        ts.list[bytes + 1] = ']';
-        good = good && one_sound((u32)bytes + 2u);
-        with = good && recorded(ts.list + 1, (u32)bytes, i >> 3) ? 1u : 0u;
-    } else if (bytes < 0 && !ts.bring_made) {             // a recording alone
-        sound_name(to, ROOT, ts.tape, i, ".json");
-        good = with = LOOK_FILE_SIZE(to) > 0 ? 1u : 0u;
+        ts.list[bytes] = 0;
+        good = good && one_sound(ts.list, (u32)bytes, i >> 3);
+        with = good && recorded(ts.list, (u32)bytes, i >> 3) ? 1u : 0u;
+        if (with) good = sound >= 0 ? whole : has && sound_there(ts.tape, i, ".raw") ? 1u : 0u;
+    } else if (bytes < 0) {
+        good = with = has & whole;
     }
-    if (good && (ts.raws & (1u << i)) && ts.raw_who[i] == ts.tape && !raw_give(i)) good = 0;
     if (good) {
         char folder[PATH_ROOM];
         u32 at = put_text(folder, 0, ROOT);
@@ -1369,18 +1714,22 @@ static int bring_frame() {
         folder[at] = 0;
         STOCK_MAKE_FOLDERS(folder);
         sound_name(to, ROOT, ts.tape, i, ".raw");
-        if (with && sound > 0 && sound <= (int)(i >= 8u ? RAW_DRUM : RAW_SYNTH)) STOCK_RENAME(raw, to);
-        else if (bytes >= 0 && !with && LOOK_FILE_SIZE(to) >= 0) STOCK_REMOVE(to);
-        if (bytes >= 0) {
+        if (with && sound > 0) good = STOCK_RENAME(raw, to) != 0;
+        else if (!with && LOOK_FILE_SIZE(to) >= 0) STOCK_REMOVE(to);
+        if (good && bytes >= 0) {
             sound_name(to, ROOT, ts.tape, i, ".json");
-            STOCK_RENAME(json, to);
+            good = STOCK_RENAME(json, to) != 0;
         }
         ts.holder[i] = 0;                                 // loaded when he goes there
-        ts.user &= ~(1u << i);
-        ts.brought |= 1u << i;
+        ts.user &= ~b;
+        ts.lent &= ~b;
+        ts.brought |= b;
+    } else if (may_say()) {
+        op1f_log(2, LOG_FILE, 47, "tape sounds: %s %u from the computer is no whole sound (%d and %d bytes): thrown away", i >= 8u ? "drum" : "synth", (i & 7u) + 1u, bytes, sound);
     }
     if (LOOK_FILE_SIZE(json) >= 0) STOCK_REMOVE(json);
     if (LOOK_FILE_SIZE(raw) >= 0) STOCK_REMOVE(raw);
+    ++ts.bring_at;
     return 0;
 }
 
@@ -1406,6 +1755,7 @@ static void scan_begin(u32 kinds) {
     ts.scan_kinds = kinds;
     ts.scan_kind = (kinds & 1u) ? 0u : 1u;
     ts.scan = SCAN_SET;
+    ts.need = 0;
 }
 
 static void scan_next() {
@@ -1425,9 +1775,8 @@ static void slot_kept(u32 i, u32 id, u32 h) {
     if (may_say()) op1f_log(3, LOG_FILE, 43, "tape sounds: %s %u kept with tape %u", i >= 8u ? "drum" : "synth", (i & 7u) + 1u, id);
 }
 
-// A recording is in one place: while its tape's sound is on the slot, the slot's own file is it. It goes to the tape's
-// folder by rename when another tape's sound is loaded there (load_look), or as a copy when the tape is left and the slot
-// plays on (raws_frame). Taken note of here: a slot's kept sampler or kit whose recording is not in the tape's folder.
+// A recording is in one place: while its tape's sound is on the slot, the slot's own file is it (`raws`). Taken note of here:
+// a slot's kept sampler or kit whose recording is not in the tape's folder.
 static void raw_missing(u32 i) {
     char path[PATH_ROOM];
     sound_name(path, ROOT, ts.holder[i], i, ".raw");
@@ -1436,6 +1785,50 @@ static void raw_missing(u32 i) {
     if (LOOK_FILE_SIZE(path) <= 0) return;
     ts.raws |= 1u << i;
     ts.raw_who[i] = ts.holder[i];
+}
+
+// t<id>/fix_sK or fix_dK and `end`.
+static void fix_name(char* out, u32 id, u32 i, const char* end) {
+    sub_name(out, id);
+    u32 at = 0;
+    while (out[at]) ++at;
+    at = put_text(out, at, i >= 8u ? "/fix_d" : "/fix_s");
+    out[at++] = (char)('0' + (i & 7u));
+    out[put_text(out, at, end)] = 0;
+}
+
+// 1 when the slot's sound is one tape holder[i] keeps and has no recording on the unit, while it lies in the tape's folder:
+// the power went before the copy back. The sound as the slots file has it, with what was changed since, is written beside it
+// (t<N>/fix_K.json, a set with it alone) to be loaded again. 2: at the next frame. Asked once a start for each slot. `text` lies in ts.list, whose elements before it are done with.
+static int raw_lost(u32 i, char* text, u32 n, u32 changed) {
+    u32 b = 1u << i, k = i & 7u;
+    char path[PATH_ROOM], name[NAME_ROOM];
+    if (!ts.holder[i] || (ts.raws & b) || (ts.lent & b) || !sound_there(ts.holder[i], i, ".raw")) return 0;
+    unit_raw(path, i);
+    if (LOOK_FILE_SIZE(path) > 0) return 0;
+    if (ts.fix & b) return 1;
+    if (ts.all) {                                         // once the next tape is open
+        ts.file_hash[i >> 3] = 0;
+        return 1;
+    }
+    if (!may_file()) return 2;
+    u32 before = 1u + 5u * k;
+    char* out = text - before;
+    out[0] = '[';
+    for (u32 at = 1, turn = 0; turn < k; ++turn) at = put_text(out, at, "null,");
+    char behind = text[n];
+    text[n] = ']';
+    fix_name(name, ts.holder[i], i, ".json");
+    int answer = op1f_write(&op1f_card_tape_recall, (unsigned)FOLDER, name, out, before + n + 1u);
+    text[n] = behind;
+    if (answer != (int)(before + n + 1u)) {
+        fault("not written", name, answer);
+        ts.file_hash[i >> 3] = 0;
+        return 1;
+    }
+    ts.fix |= b;
+    if (changed) ts.fix_changed |= b;
+    return 1;
 }
 
 static void scan_frame() {
@@ -1470,10 +1863,26 @@ static void scan_frame() {
     }
     for (; ts.scan_at < 8u; ++ts.scan_at) {
         u32 i = kind * 8u + ts.scan_at, b = 1u << i;
-        const char* text = ts.list + ts.at[ts.scan_at];
+        char* text = ts.list + ts.at[ts.scan_at];
         u32 n = ts.length[ts.scan_at];
         if (ts.asked & b) continue;                       // a load of ours on its way there
+        if (ts.all && ((ts.late | ts.gone) & b)) {        // he gave the slot another sound on the next tape: the tape left has its own
+            ts.holder[i] = 0;
+            ts.hash[i] = 0;
+            continue;
+        }
         u32 h = hash_of(text, n), keep = ts.who && ts.own_tape == ts.who ? to_keep() & b : 0u;
+        if (!(ts.sure & b)) {                             // the first look since the start
+            u32 lost = !(ts.user & b) && !(pending() & b) && recorded(text, n, kind) ? (u32)raw_lost(i, text, n, ts.hash[i] && h != ts.hash[i] ? 1u : 0u) : 0u;
+            if (lost == 2u) return;
+            if (!ts.all && !(lost && !(ts.fix & b))) ts.sure |= b;
+            if (lost) {
+                if (ts.fix & b) ts.adopt &= ~b;
+                continue;
+            }
+        } else if (ts.fix & b) {
+            continue;
+        }
         if (ts.adopt & b) {
             ts.adopt &= ~b;
             ts.hash[i] = h;
@@ -1482,6 +1891,7 @@ static void scan_frame() {
         }
         if (h == ts.hash[i] && ts.holder[i] && !(ts.raws & b) && recorded(text, n, kind)) raw_missing(i);   // since the start
         if (!ts.who || (h == ts.hash[i] && !(ts.user & b) && !keep)) continue;
+        if ((ts.raws & b) && ts.raw_who[i] != ts.who && (ts.user & b)) ts.raws &= ~b;   // the file is his new sound's
         if ((ts.raws & b) && ts.raw_who[i] != ts.who) {
             ts.file_hash[kind] = 0;                       // the tape left keeps its own first: looked at again
             ts.moved = 1;
@@ -1490,6 +1900,11 @@ static void scan_frame() {
         if (ts.own_tape == ts.who && (ts.own & b) && ts.holder[i] != ts.who && !(ts.user & b)) {
             ts.hash[i] = h;                               // another tape's sound turned while the tape's own waits: not kept,
             ts.holder[i] = 0;                             // and no tape's any more
+            continue;
+        }
+        if (ts.lent & b) {                                // once its recording is back (lent_frame looks again)
+            ts.file_hash[kind] = 0;
+            if (ts.all) ts.need |= b;
             continue;
         }
         if (!may_file()) return;
@@ -1507,6 +1922,7 @@ static void scan_frame() {
         sound_name(path, ROOT, ts.who, i, ".raw");
         if (LOOK_FILE_SIZE(path) >= 0) STOCK_REMOVE(path);
         ts.raws &= ~b;
+        ts.held &= ~b;
         slot_kept(i, ts.who, h);
         if (recorded(text, n, kind)) raw_missing(i);
         return;
@@ -1514,57 +1930,134 @@ static void scan_frame() {
     scan_next();
 }
 
-// The recordings to copy now: those of a tape left, but for the slots about to be loaded; all of them while PER TAPE is off.
+// The recordings that go to their tape's folder now: those of a tape left, all while PER TAPE is off, and one on a slot that
+// waits for the tape's own sound. Not one he gave another sound to on that tape and that was not looked at since: its sound
+// is kept first.
 static u32 raws_due() {
-    u32 slots = 0;
-    if (!ts.raws || !ts.tape || ts.load_waits) return 0;
+    if (!ts.raws) return 0;
+    u32 slots = 0, known = ts.tape && !ts.load_waits ? 1u : 0u, wait = known && ts.own_tape == ts.tape ? pending() : 0u;
     for (u32 i = 0; i < (u32)SLOTS; ++i)
-        if (ts.raw_who[i] != ts.tape || ts.setting == 1u) slots |= 1u << i;
-    return slots & ts.raws & ~ts.bulk & ~ts.asked;
+        if (!known || ts.raw_who[i] != ts.tape || ts.setting == 1u) slots |= 1u << i;
+    if (ts.who && ts.setting == 2u) slots &= ~ts.user;
+    return (slots | wait) & ts.raws & ~ts.asked;
 }
 
-// The recordings of another tape on slots the tape `who` is still to keep.
-static u32 raws_before() {
-    u32 slots = 0, all = choice((u32)OPTION_SAVE, (u32)SAVE_ALL) >= (u32)SAVE_ALL ? (u32)ALL_SLOTS : ts.played;
-    for (u32 i = 0; i < (u32)SLOTS; ++i)
-        if (ts.raw_who[i] != ts.who) slots |= 1u << i;
-    return slots & ts.raws & all & ~ts.own;
+// A slot's recording given to its tape's folder: 1 when it is there (or there is none), 0 not now.
+static int raw_give(u32 i) {
+    char name[NAME_ROOM], from[PATH_ROOM], to[PATH_ROOM];
+    u32 b = 1u << i, id = ts.raw_who[i];
+    sound_name(name, "", id, i, "");
+    int answer = op1f_sound_give(&op1f_card_tape_recall, (unsigned)FOLDER, name, kind_of(i), i & 7u);
+    if (answer == OP1F_NO_FILE) {
+        unit_raw(from, i);
+        if (LOOK_FILE_SIZE(from) > 0) {                   // the slots file does not say yet that the slot has one
+            sound_name(to, ROOT, id, i, ".raw");
+            answer = STOCK_RENAME(from, to) ? 1 : 0;
+        }
+    }
+    if (answer == OP1F_NO_FILE) {
+        ts.raws &= ~b;
+        return 1;
+    }
+    if (answer <= 0) return 0;
+    ts.raws &= ~b;
+    ts.lent |= b;
+    ts.lent_who[i] = id;
+    return 1;
 }
 
-static void raws_frame(u32 due) {
+static void raws_give(u32 due) {
+    u32 n = 0;
+    for (u32 i = 0; i < (u32)SLOTS && n < (u32)GIVES_A_FRAME; ++i) {
+        if (!(due & (1u << i))) continue;
+        ++n;
+        (void)raw_give(i);
+    }
+}
+
+// The tape whose recordings lie in its folder is loaded again before they were copied back: the files themselves go back.
+// A slot that waits for the tape's own sound gets it with that.
+static void lent_home() {
+    if (!ts.tape || ts.load_waits || ts.setting != 2u || ts.own_tape != ts.tape) return;
+    for (u32 i = 0; i < (u32)SLOTS; ++i) {
+        u32 b = 1u << i;
+        if (!(ts.lent & b) || ts.lent_who[i] != ts.tape || ts.raw_at == i + 1u || (ts.asked & b)) continue;
+        if (ts.holder[i] == ts.tape && !(ts.user & b)) {
+            char from[PATH_ROOM], to[PATH_ROOM];
+            if (!worker_idle()) return;
+            sound_name(from, ROOT, ts.tape, i, ".raw");
+            unit_raw(to, i);
+            if (LOOK_FILE_SIZE(to) <= 0) {
+                if (!STOCK_RENAME(from, to)) continue;
+                ts.raws |= b;
+                ts.raw_who[i] = ts.tape;
+            }
+        }
+        ts.lent &= ~b;
+    }
+}
+
+static void lent_done(u32 i) {
+    ts.lent &= ~(1u << i);
+    ts.copied |= 1u << i;
+    ts.file_hash[i >> 3] = 0;                             // what waited for it is looked at
+    ts.moved = 1;
+}
+
+// The copies back, the slot in use first. `leaving`: a tape is left that is to keep the sound too; one not to be had then
+// (a full disk) is left out, the tape it is from has it.
+static void lent_frame(u32 due, u32 leaving) {
     if (!ts.raw_at) {
         if (!worker_idle()) return;
-        u32 i = 0;
-        while (!(due & (1u << i))) ++i;
-        unit_raw(ts.io.source, i);
-        sound_name(ts.io.target, ROOT, ts.raw_who[i], i, ".raw");
+        u32 i = slot_in_use();
+        if (!(due & (1u << i)))
+            for (i = 0; !(due & (1u << i));) ++i;
+        unit_raw(ts.io.target, i);
+        sound_name(ts.io.source, ROOT, ts.lent_who[i], i, ".raw");
         int size = LOOK_FILE_SIZE(ts.io.source);
-        if (size <= 0) {                                  // no recording on the unit any more
-            ts.raws &= ~(1u << i);
+        if (size <= 0 || LOOK_FILE_SIZE(ts.io.target) > 0) {   // he gave the slot another one meanwhile
+            lent_done(i);
             return;
         }
         ts.raw_at = i + 1u;
-        io_begin((u32)size);
+        io_begin((u32)size, 1);
         return;
     }
     int done = io_frame();
     if (!done) return;
-    if (done > 0) {
-        ts.raws &= ~(1u << (ts.raw_at - 1u));
-        ts.copied |= 1u << (ts.raw_at - 1u);
-    }
-    else fault("not copied", ts.io.target, done);
+    u32 i = ts.raw_at - 1u;
     ts.raw_at = 0;
+    if (done > 0) {
+        lent_done(i);
+        return;
+    }
+    if (leaving) ts.skip |= 1u << i;
+    else ts.lent_at = ts.live + (u32)AGAIN_MS;
+    if (++ts.state_faults <= (u32)FAULTS_SAID && may_say())
+        op1f_log(2, LOG_FILE, 22, "tape sounds: %s not copied back to its slot: it plays on, its tape %u has it", ts.io.target, ts.lent_who[i]);
 }
 
-// A slot's recording given to the folder of its tape by rename, before another sound goes there: 1 when made.
-static int raw_give(u32 i) {
-    char from[PATH_ROOM], to[PATH_ROOM];
-    unit_raw(from, i);
-    sound_name(to, ROOT, ts.raw_who[i], i, ".raw");
-    if (!STOCK_RENAME(from, to)) return 0;
-    ts.raws &= ~(1u << i);
-    ts.holder[i] = 0;                                     // the slot plays on from memory; its tape loads it again
+// Once a start, a slot a frame: a load the power cut after the recording had gone to the slot and before the slot was said to
+// be the tape's. The recording is that tape's: it goes back to its folder before anything else is loaded. 1 when done.
+static int boot_frame() {
+    while (ts.boot_at < (u32)SLOTS) {
+        u32 i = ts.boot_at;
+        char name[NAME_ROOM], path[PATH_ROOM];
+        unit_raw(path, i);
+        if (!ts.who || ts.holder[i] || LOOK_FILE_SIZE(path) <= 0 || !sound_there(ts.who, i, ".json") || sound_there(ts.who, i, ".raw")) {
+            ++ts.boot_at;
+            continue;
+        }
+        sound_name(name, "", ts.who, i, ".json");
+        int got = op1f_read(&op1f_card_tape_recall, (unsigned)FOLDER, name, ts.list, (unsigned)LIST_ROOM);
+        if (got == OP1F_NOT_NOW) return 0;
+        if (got > 0 && recorded(ts.list, (u32)got, i >> 3)) {
+            ts.raws |= 1u << i;
+            ts.raw_who[i] = ts.who;
+        }
+        ++ts.boot_at;
+        return 0;
+    }
     return 1;
 }
 
@@ -1580,9 +2073,28 @@ static void want_look(const Op1fFrame* now) {
     ts.last_slot = slot;
 }
 
+// A sound of the tape's that was not loaded. It stays the tape's: what plays on the slot is never kept over it (but one he
+// picks there is his choice). Asked for again after ten seconds, three times, then when he goes there or at the next load.
+static void load_failed(u32 i) {
+    if (i == slot_in_use()) ts.want = 0;
+    if (!ts.bad) ++ts.bad_tries;
+    ts.bad |= 1u << i;
+    ts.bad_at = ts.live + (u32)AGAIN_MS;
+    if (ts.bad_tries >= (u32)LOAD_TRIES) ts.bulk &= ~(1u << i);
+}
+
+// After a load with the recording that did not end well: when the recording went to the slot all the same, it is the tape's.
+static void load_undone(u32 i) {
+    char path[PATH_ROOM];
+    unit_raw(path, i);
+    if (sound_there(ts.own_tape, i, ".raw") || LOOK_FILE_SIZE(path) <= 0) return;
+    ts.raws |= 1u << i;
+    ts.raw_who[i] = ts.own_tape;
+}
+
 // t<src>/load.json: a set with the sound alone, at its slot's place.
 static void load_set(u32 i) {
-    if (ts.scan >= (u32)SCAN_READ || !may_file()) return;   // ts.list holds a set being kept
+    if (ts.scan >= (u32)SCAN_READ || ts.take_id || !may_file()) return;   // ts.list holds a set being kept or taken apart
     char name[NAME_ROOM];
     sound_name(name, "", ts.src, i, ".json");
     u32 at = 0;
@@ -1591,9 +2103,8 @@ static void load_set(u32 i) {
     int got = op1f_read(&op1f_card_tape_recall, (unsigned)FOLDER, name, ts.list + at, (unsigned)LIST_ROOM - 64u);
     if (got <= 0) {
         if (got == OP1F_NOT_NOW) return;
-        if (i == slot_in_use()) ts.want = 0;
-        ts.own &= ~(1u << i);
-        if (may_say()) op1f_log(2, LOG_FILE, 45, "tape sounds: %s not read (answer %d)", name, got);
+        load_failed(i);
+        if (may_say()) op1f_log(2, LOG_FILE, 45, "tape sounds: %s not read (answer %d): kept, and tried again", name, got);
         return;
     }
     at += (u32)got;
@@ -1608,18 +2119,19 @@ static void load_set(u32 i) {
 }
 
 static u32 load_free(u32 i) {
-    return !(ts.raws & (1u << i)) || (ts.raw_at != i + 1u && worker_idle());   // its recording can be given
+    return !(ts.raws & (1u << i)) && ts.raw_at != i + 1u;   // the recording there is given first
 }
 
 // The next slot to load without his going there: the one in use, the other instrument's, then the rest: + 1, 0 none now.
 static u32 bulk_next() {
     if (ts.src != ts.tape && ts.copy_to) return 0;        // a copied tape's files first
+    u32 bulk = ts.bulk & ~ts.bad;
     u32 use = slot_in_use(), shown = use & 8u, other = shown ? RD32(SHOWN_SYNTH) & 7u : 8u + (RD32(SHOWN_DRUM) & 7u);
-    if ((ts.bulk & (1u << use)) && load_free(use)) return use + 1u;
-    if ((ts.bulk & (1u << other)) && load_free(other)) return other + 1u;
+    if ((bulk & (1u << use)) && load_free(use)) return use + 1u;
+    if ((bulk & (1u << other)) && load_free(other)) return other + 1u;
     for (u32 k = 0; k < (u32)SLOTS; ++k) {
         u32 i = k ^ shown;
-        if ((ts.bulk & (1u << i)) && load_free(i)) return i + 1u;
+        if ((bulk & (1u << i)) && load_free(i)) return i + 1u;
     }
     return 0;
 }
@@ -1633,31 +2145,25 @@ static void load_look() {
         else if (load_free(i)) next = i + 1u;
     }
     ts.bulk &= pending();
+    if (ts.bad && ts.live >= ts.bad_at) ts.bad = 0;
     if (!next) next = bulk_next();
     if (!next) return;
     u32 i = next - 1u, b = 1u << i;
     char name[NAME_ROOM];
     sound_name(name, "", ts.src, i, "");
     // A recording: the base renames it onto the slot, which takes no time. It does so for a set alone: the sound is written
-    // as one, load.json. Not out of an original's folder. The slot is no tape's in the journal before that: at a start
-    // that finds it so, the recording gone from the folder and one on the slot, a cut came behind the rename, and the base
-    // takes the slot's own.
-    char path[PATH_ROOM], own[PATH_ROOM];
-    sound_name(path, ROOT, ts.src, i, ".raw");
-    unit_raw(own, i);
-    u32 take = ts.src == ts.tape && (LOOK_FILE_SIZE(path) > 0 || (!ts.holder[i] && !(ts.raws & b) && LOOK_FILE_SIZE(own) > 0)) ? 1u : 0u;
+    // as one, load.json. Not out of an original's folder. The slot is no tape's in the journal before that: a start that
+    // finds it so, the recording gone from the folder and one on the slot, knows whose it is (boot_frame).
+    u32 take = ts.src == ts.tape && sound_there(ts.src, i, ".raw") ? 1u : 0u;
     if (take && ts.load_set != i + 1u) {
         load_set(i);
-        if (ts.load_set == i + 1u && !(ts.raws & b)) ts.holder[i] = 0;
-        return;
-    }
-    if (take && (ts.raws & b)) {
-        (void)raw_give(i);                                // the other tape's first; its slot no tape's from here on
+        if (ts.load_set == i + 1u) ts.holder[i] = 0;
         return;
     }
     if (take && state_open()) return;
     ts.load_set = 0;
-    if ((ts.raws & b) && !raw_give(i)) return;            // again at the next frame
+    ts.lent &= ~b;                                        // its recording is in its tape's folder, and the slot gets another
+    ts.fix &= ~b;
     if (take) {
         sub_name(name, ts.src);
         u32 at = 0;
@@ -1680,9 +2186,53 @@ static void load_look() {
         ts.load_set = take ? i + 1u : 0u;
         return;
     }
-    if (i == slot_in_use()) ts.want = 0;
-    ts.own &= ~b;
+    load_failed(i);
+    if (take) load_undone(i);
+    if (may_say()) op1f_log(2, LOG_FILE, 45, "tape sounds: %s not loaded (answer %d): kept, and tried again", name, answer);
+}
+
+// A slot a start found without its recording: loaded again with a copy of it.
+static void fix_begin() {
+    u32 i = slot_in_use();                                // the one he plays first
+    if (!(ts.fix & (1u << i)))
+        for (i = 0; !(ts.fix & (1u << i));) ++i;
+    char name[NAME_ROOM];
+    fix_name(name, ts.holder[i], i, "");
+    ts.loaded = 0;
+    ts.asked = 1u << i;
+    int answer = op1f_sound_set_load(&op1f_card_tape_recall, (unsigned)FOLDER, name, kind_of(i), i & 7u, 0);
+    if (answer > 0) {
+        ts.load_slot = i;
+        ts.load_at = ts.live;
+        ts.fixing = 1;
+        return;
+    }
+    ts.asked = 0;
+    if (!answer) return;                                  // not now
+    ts.fix &= ~(1u << i);
+    ts.lent |= 1u << i;                                   // the recording at least
+    ts.lent_who[i] = ts.holder[i];
     if (may_say()) op1f_log(2, LOG_FILE, 45, "tape sounds: %s not loaded (answer %d)", name, answer);
+}
+
+static void fix_end(u32 told) {
+    u32 i = ts.load_slot, b = 1u << i;
+    char path[PATH_ROOM];
+    fix_name(path + put_text(path, 0, ROOT), ts.holder[i], i, ".json");
+    if (LOOK_FILE_SIZE(path) >= 0) STOCK_REMOVE(path);
+    ts.asked = 0;
+    ts.fixing = 0;
+    ts.fix &= ~b;
+    unit_raw(path, i);
+    if (LOOK_FILE_SIZE(path) <= 0) {                      // no room for the copy: later
+        ts.lent |= b;
+        ts.lent_who[i] = ts.holder[i];
+    }
+    if (ts.fix_changed & b) ts.user |= b;                 // changed since it was kept: kept with the tape loaded
+    else ts.adopt |= b;
+    ts.fix_changed &= ~b;
+    ts.moved = 1;
+    if (may_say()) op1f_log(3, LOG_FILE, 51, "tape sounds: %s %u had no recording at the start: loaded again from tape %u's%s", i >= 8u ? "drum" : "synth", (i & 7u) + 1u, ts.holder[i], told ? "" : ", not told in 20 s");
 }
 
 static void load_end() {
@@ -1690,6 +2240,10 @@ static void load_end() {
     u32 told = (ts.loaded & b) ? 1u : 0u;
     if (!told && ts.live - ts.load_at < (u32)LOAD_MS) return;
     if (told && op1f_sound_busy((int)kind_of(i), (int)(i & 7u)) > 0) return;
+    if (ts.fixing) {
+        fix_end(told);
+        return;
+    }
     char path[PATH_ROOM];
     u32 at = put_text(path, 0, ROOT);
     path[at++] = 't';
@@ -1697,11 +2251,14 @@ static void load_end() {
     path[put_text(path, at, "/load.json")] = 0;
     if (LOOK_FILE_SIZE(path) >= 0) STOCK_REMOVE(path);
     ts.asked = 0;
-    ts.bulk &= ~b;
     if (!told) {
+        load_failed(i);
+        if (ts.load_take) load_undone(i);
         if (may_say()) op1f_log(2, LOG_FILE, 46, "tape sounds: %s %u of tape %u not told loaded in 20 s", i >= 8u ? "drum" : "synth", (i & 7u) + 1u, ts.own_tape);
         return;
     }
+    ts.bulk &= ~b;
+    ts.bad &= ~b;
     ts.holder[i] = ts.own_tape;
     if (ts.load_take && !(ts.raws & b)) raw_missing(i);   // the slot's own file is its recording now
     ts.adopt |= b;                                        // its hash is taken at once
@@ -1766,7 +2323,7 @@ static u32 journal_ids(u32* ids) {
 
 // 1 when nothing else is to do: the tape loaded known, nothing to keep, load or copy, 10 s after the start.
 static int tidy_ready() {
-    return !ts.aside && ts.first_read && !ts.load_waits && !ts.set_waits && ts.tape && !ts.copy_to && !ts.scan && !raws_due() && !ts.want && !ts.bulk && !ts.asked && !ts.io.on &&
+    return !ts.aside && ts.first_read && !ts.load_waits && !ts.set_waits && ts.tape && !ts.copy_to && !ts.scan && !ts.raw_at && !ts.take_id && !ts.fix && !ts.want && !ts.bulk && !ts.asked && !ts.io.on &&
            ts.live >= (u32)TIDY_MS;
 }
 
@@ -1778,12 +2335,6 @@ static int tidy_moved() {
     for (u32 k = 0; k < n; ++k)
         if (ids[k] && !tidy_used(ids[k])) return 1;
     return 0;
-}
-
-static u32 look_length(const char* text) {
-    u32 n = 0;
-    while (text[n]) ++n;
-    return n;
 }
 
 // The id N of a name that begins t<N>, N as put_number writes it (no leading zero, 1 to ID_MOST), what follows into
@@ -1809,6 +2360,11 @@ static int v1_bit(const char* rest) {
 // A set to remove: an id below next that is not in use (one at or above next is left alone and counted).
 static void tidy_candidate(u32 id, u32 has, u32 v1) {
     if (tidy_used(id)) return;
+    for (u32 i = 0; i < (u32)SLOTS; ++i)                  // a slot's recording is still to come from there
+        if (((ts.lent & (1u << i)) && ts.lent_who[i] == id) || ((ts.raws & (1u << i)) && ts.raw_who[i] == id)) {
+            ++ts.tidy_left;
+            return;
+        }
     if (id >= ts.next) {
         ++ts.tidy_left;
         return;
@@ -2176,7 +2732,7 @@ static void tidy_folders() {
     for (int k = 0; k < n; ++k) {
         const char* rest = 0;
         u32 id = name_id(p, &rest);
-        if (same_text(p, NOW_FOLDER) || (p[0] == 'i' && p[1] == 'n')) {}
+        if (same_text(p, NOW_FOLDER) || (p[0] == 'i' && p[1] == 'n') || (p[0] == 'g' && p[1] == 'o' && p[2] == 't')) {}
         else if (id && !*rest) tidy_candidate(id, (u32)HAS_FOLDER, 0);
         else ++ts.tidy_left;
         while (*p) ++p;
@@ -2380,9 +2936,11 @@ static void work() {
         ts.moved = 1;
     }
     u32 on = per_tape_on() ? 1u : 0u;
+    if (on && ts.setting == 1u && ts.lent) on = 0;        // the recordings back on their slots first
     if (ts.setting != on + 1u) {
         if (ts.setting || !on) {                          // turned; or off from the start
             ts.who = 0;
+            if (!on) ts.raws &= ~ts.user;                 // a file he put there since is no tape's
             if (on) {
                 for (u32 i = 0; i < (u32)SLOTS; ++i) ts.holder[i] = 0;   // what plays is no tape's: the tape's own wait
                 ts.adopt = (u32)ALL_SLOTS;
@@ -2398,6 +2956,18 @@ static void work() {
         ts.setting = on + 1u;
     }
     notes_take(on);
+    if (ts.leaving && (!ts.who || (ts.tape && !ts.load_waits && ts.tape == ts.who))) {   // no tape left, or the same one again
+        for (u32 i = 0; i < (u32)SLOTS; ++i)
+            if (ts.gone & (1u << i)) ts.holder[i] = 0;
+        ts.leaving = 0;
+        ts.user = (ts.user | ts.late) & ~(ts.gone & ~ts.late);
+        ts.late = ts.gone = ts.all = ts.need = ts.skip = 0;
+        ts.moved = 1;
+    }
+    if (!boot_frame()) return;
+    u32 give = raws_due();
+    if (give) raws_give(give);
+    if (ts.lent) lent_home();
     if (ts.asked) load_end();
     else if ((ts.want || ts.bulk) && on) load_look();
     if (ts.again_at) {
@@ -2415,15 +2985,21 @@ static void work() {
         if (!ts.scan && !ts.again_at && ts.scan_kinds == 3u) ts.known = 1;
         if (!ts.scan && !ts.again_at && ts.all) {         // the tape left has been looked at whole
             ts.all = 0;
+            if (ts.need & ts.lent & ~ts.skip) return;     // but for these: their recordings back, then once more
             ts.who = 0;
+            ts.leaving = 0;
+            ts.user = ts.late;
+            ts.late = ts.gone = ts.need = ts.skip = 0;
+            ts.moved = 1;
         }
         return;
     }
     if (!ts.asked) {
         if (on && ts.who && !ts.aside && (ts.load_waits || (ts.tape && ts.tape != ts.who))) {
-            u32 first = ts.own_tape != ts.who ? 0u : raws_before();
-            if (ts.raw_at || first) {                     // left before the recordings it is to keep too were copied
-                raws_frame(first);
+            u32 all = choice((u32)OPTION_SAVE, (u32)SAVE_ALL) >= (u32)SAVE_ALL ? (u32)ALL_SLOTS : ts.played;
+            u32 first = ts.own_tape == ts.who ? ((all & ~ts.own) | ts.need) & ts.lent & ~ts.skip & ~ts.late & ~ts.gone & ~ts.user : 0u;
+            if (ts.raw_at || first) {                     // left before the recordings it is to keep too were back
+                lent_frame(first, 1);
                 return;
             }
             ts.all = 1;
@@ -2434,7 +3010,11 @@ static void work() {
         u32 due = ts.copy_to ? raws_due() : 0u;           // a copied tape's own recordings first
         if (id && ts.own_tape != id && !due) {
             if (ts.who && ts.who != id) return;
-            if (ts.bring && files_on() && id == ts.tape && !ts.copy_to) {
+            if (id == ts.tape && ts.take_tried != id && set_waits_there(id)) {   // version 9's set first: what was brought is newer
+                take_begin(id, (u32)ALL_SLOTS);
+                return;
+            }
+            if (ts.bring && id == ts.tape && !ts.copy_to) {
                 if (!bring_frame()) return;
             }
             tape_open(id);
@@ -2448,7 +3028,7 @@ static void work() {
         }
         if (on && ts.tape && !ts.load_waits && ts.own_tape == ts.tape) {
             if (!ts.who) ts.who = ts.tape;
-            u32 keep = ts.keep_first || !raws_due() ? to_keep() : 0u;     // those whose recording is another tape's still: in one go
+            u32 keep = ts.keep_first || !ts.lent || ts.live < ts.lent_at ? to_keep() : 0u;     // those whose recording is another tape's still: in one go
             u32 kinds = kinds_of(ts.bulk ? ts.adopt & 1u << slot_in_use() : ts.adopt | keep);   // the loads first
             if (kinds) {
                 if (!ts.bulk) ts.keep_first = 0;
@@ -2467,16 +3047,26 @@ static void work() {
             }
         }
     }
-    u32 due = raws_due();
-    if (ts.raw_at || (due && !ts.io.on)) {
-        raws_frame(due);
+    if (ts.fix && !ts.asked && ts.tape && !ts.load_waits && ts.own_tape == ts.tape) {
+        fix_begin();
+        return;
+    }
+    u32 back = ts.tape && !ts.load_waits && ts.live >= ts.lent_at ? ts.lent & ~ts.bulk & ~ts.asked : 0u;
+    if (ts.raw_at || (back && !ts.io.on)) {
+        lent_frame(back, 0);
         return;
     }
     if (ts.copy_to && ts.own_tape == ts.copy_to) {
         copy_frame();
         return;
     }
-    if (!ts.moved) tidy_frame();
+    if (ts.moved) return;
+    if (files_on() && ts.ids_known && ts.conv_at < (u32)PLACES) {   // the other tapes' sets of version 9, before the MTP mode shows them
+        u32 id = ts.ids[ts.conv_at++];
+        if (id && id != ts.tape && id != ts.take_tried && set_waits_there(id)) take_begin(id, (u32)ALL_SLOTS);
+        return;
+    }
+    tidy_frame();
 }
 
 // Nothing while the disk mode is open. The journal and the tape's id from the second frame on; the rest 3 s after it.
@@ -2506,10 +3096,15 @@ extern "C" void tape_sounds_part_frame(const Op1fFrame* now) {
         if (!state_read()) return;
         ts.state_read = 1;
         ts.was = ts.seen;                                 // the last tape of the sitting before
+        for (u32 p = 0; p < (u32)PLACES; ++p) {
+            char path[PATH_ROOM];
+            place_path(path, "got", p, "tape");
+            if (LOOK_FILE_SIZE(path) > 0) ts.got |= 1u << p;
+        }
     }
     tape_told();
     want_look(now);
-    u32 files = files_on() ? 1u : 0u;
+    u32 files = places_on() ? 1u : 0u;
     if (files != ts.files_on) {
         ts.files_on = files;
         ts.ids_known = ts.ids_held = ts.ids_at = ts.ids_pass = 0;
@@ -2528,11 +3123,11 @@ extern "C" unsigned tape_sounds_part_landing(unsigned* landed, unsigned* newest)
 extern "C" unsigned tape_sounds_part_landing(unsigned* landed, unsigned* newest) {
     if (!ts.note) return 0;
     u32 same_tape = ts.own_tape && ts.own_tape == ts.tape, keep = same_tape ? to_keep() | (ts.copy_to ? ts.copy_mask : 0u) : 0u;   // a copied tape's files among them
-    if (!same_tape || ts.last_disk || !(ts.bulk | ts.asked | keep | raws_due() | ts.adopt) || ts.live - ts.note_at >= (u32)NOTE_MS || !note_wanted()) {
+    if (!same_tape || ts.last_disk || !(ts.bulk | ts.asked | keep | ts.lent | ts.adopt) || ts.live - ts.note_at >= (u32)NOTE_MS || !note_wanted()) {
         ts.note = ts.note_landed = ts.note_newest = 0;
         return 0;
     }
-    u32 lit = (u32)ALL_SLOTS & ~(ts.bulk | ts.asked | (keep & ~ts.copied) | raws_due()), fresh = lit & ~ts.note_landed;
+    u32 lit = (u32)ALL_SLOTS & ~(ts.bulk | ts.asked | (keep & ~ts.copied) | ts.lent), fresh = lit & ~ts.note_landed;
     if (ts.note_landed)
         for (u32 i = 0; i < (u32)SLOTS; ++i)
             if (fresh & (1u << i)) ts.note_newest = i + 1u;
