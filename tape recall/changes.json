@@ -1,6 +1,17 @@
 {
   "changes": [
     {
+      "version": 10,
+      "date": "2026-12-31",
+      "items": [
+        "Fixes tapes copied with vtape (SHIFT + T3) that shared their original's sounds: a sound changed on one changed on the other.",
+        "Every vtape copy now has its own sounds, the extra tapes in rows 9 to 24 too. Copies you already have get theirs when you load them.",
+        "They start with the sounds the two shared.",
+        "Sounds already changed that way can't be brought back. Your tape recordings were never touched.",
+        "Needs open-field 0.52. With an older one, tape recall works as version 6 did."
+      ]
+    },
+    {
       "version": 9,
       "date": "2026-12-20",
       "items": [

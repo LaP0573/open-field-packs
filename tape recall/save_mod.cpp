@@ -39,6 +39,11 @@
 // comes so late that the tape was taken for an ordinary one (its own value was put on): the owner's settings are then put
 // on as a load of it would, from its master.json, else from its own file (op1f_tape_place); what was changed since that
 // late tape's load stays and is the owner's. Neither to be had: nothing is stored for the owner until it is loaded.
+//
+// Tape recall 10: of two tapes with one id the one loaded gets another (tape_sounds.cpp, "the twin's look"). Both were one
+// tape when the id's master.json was written, so its settings are the newest of both: they go into the loaded one's value
+// too, and the file stays for the other. The look takes nine frames; a load waits for its end only when the id it reads would be acted on: the owner's own, or one with a
+// master.json. Any other load is put on at once, as before.
 
 // The pack `save mod`, version 4, for OS 1.7.3+0 of the OP-1 Field: the mixer's pages 2, 3 and 4, the master effect
 // (its type, whether it is on, and a pack's effect riding it), the mixer's two memories M1 and M2, and the tape's speed,
@@ -122,6 +127,7 @@ extern "C" unsigned tape_recall_aside(void) OP1F_NAMED("tape_recall_aside");    
 extern "C" unsigned tape_recall_asides(void) OP1F_NAMED("tape_recall_asides");           // 1 on a base that knows of them
 extern "C" unsigned tape_sounds_part_tape(void) OP1F_NAMED("tape_sounds_part_tape");     // tape_sounds.cpp
 extern "C" unsigned tape_sounds_part_read(unsigned* id) OP1F_NAMED("tape_sounds_part_read");
+extern "C" unsigned tape_sounds_part_known(unsigned* split) OP1F_NAMED("tape_sounds_part_known");
 extern "C" unsigned tape_sounds_part_folder(char* out, unsigned id) OP1F_NAMED("tape_sounds_part_folder");
 extern "C" int tape_sounds_part_at(unsigned place, unsigned* id) OP1F_NAMED("tape_sounds_part_at");
 extern "C" int op1f_tape_place(const Op1fCard* card, unsigned place, const char* key, Op1fTapePlace* out, char* text, unsigned room)
@@ -841,6 +847,13 @@ static int master_read(u32 id, Kept* k, u32* have) {
     return read_kept(s.text, k, have) ? 1 : -2;
 }
 
+// 1 when tape id's master.json is there, or cannot be told from one that is.
+static int master_there(u32 id) {
+    Kept k;
+    u32 have = 0;
+    return master_read(id, &k, &have) != 0;
+}
+
 // The file to remove, asked until it is gone.
 static void let_go_frame() {
     if (s.let_wait) {
@@ -906,6 +919,23 @@ static int master_back(u32 id) {
     return 1;
 }
 
+// The tape loaded read the id `id` and got one of its own, for another tape has it too: what that id's master.json holds
+// goes into its value, the file left as it is. 1 when done; 0 to ask again at the next frame.
+static int master_shared(u32 id) {
+    if (s.let_go == id) return 1;                         // known to be no newer than a tape's own file
+    Kept f, k;
+    u32 have = 0;
+    int got = op1f_value_get(&op1f_card_tape_recall, OP1F_KEEP_TAPE, 0, KEPT, s.text, sizeof s.text);
+    if (got == OP1F_NOT_NOW) return 0;
+    if (got != OP1F_NO_FILE && (got < 0 || !read_kept(s.text, &f, &have))) return 1;
+    int there = master_read(id, &k, &have);
+    if (there == 0 || there == -2) return 1;
+    if (there == 1 && op1f_value_set(&op1f_card_tape_recall, OP1F_KEEP_TAPE, 0, KEPT, s.text) == 0) return 1;
+    if (++s.tries < (u32)TRIES) return 0;
+    say(2, 12, "save_mod: tape %d's master.json not taken for its copy", (int)id);
+    return 1;
+}
+
 // ---------------------------------------------------------------- the tape
 
 // A tape load told: its value read and put on. A tape with none keeps what plays; a value it cannot read leaves that
@@ -924,11 +954,18 @@ static void tape_loaded() {
     u32 back = 0;
     if (tape_recall_asides()) {
         if (!tape_sounds_part_read(&id)) return;
-        if (told_made) id = 0;                            // a copy holds its original's id still
+        unsigned split = 0;
+        u32 known = tape_sounds_part_known(&split);
+        if (told_made || (known && split)) id = 0;        // a copy holds its original's id still
         back = s.away && s.known && id && id == s.owner ? 1u : 0u;
+        if (!known && id && (back || master_there(id))) {  // whether it is the tape of that id is not known yet
+            owner_store();                                // what plays, before a power cut meanwhile
+            return;
+        }
         if (!back && !owner_store()) return;
         if (!id) s.file = 0;
         else if (!master_back(id)) return;
+        if (known && split && !told_made && !master_shared(split)) return;
         s.tries = 0;
     }
     s.reride = 0;                                         // the tape before's effect values are not put over this load
