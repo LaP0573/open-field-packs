@@ -49,6 +49,15 @@
 // on their way, so that a switch under way ends for that tape, the setting PER TAPE turned on or off counts for it, the
 // way back to it is no switch and the way to a third tape is one from the owner. A start on such a tape takes it from
 // the journal (`seen`). Once it stands aside no more while loaded, it is read as if just loaded.
+//
+// Tape recall 10 (base 79): no two tapes keep one id. A pack may copy a tape as a file and load the copy as any tape
+// (OP1F_KEPT_LOADED, not MADE), so that both carry one id and shared one set. The id of a tape loaded is looked for in the
+// unit's other places first, then in the files of the tapes vtape keeps (twin_look, vtape_look): when another tape holds
+// the id too, the one loaded is taken for a copy, as the unit's own is (a new id, the set copied), whichever of the two
+// came first. An id given to a
+// copy goes into its value with its original's, {"id":M,"of":N,"version":1}, until its own set is made or it is the
+// owner: the journal names one such pair alone, and lets it go at the next tape load. Before version 10 `of` is a member
+// read_id passes over. On a base before 79 the pack is tape recall 9.
 
 #include "build_r6e_card.h"
 
@@ -139,7 +148,7 @@ enum {
     PLACES = 8,                 // the unit's tape places
     TIDY_MOST = 64,             // sets removed at most a start
     JOURNAL_IDS = 11,           // journal_ids()
-    USED_ROOM = 24,             // the ids in use: eight places and the journal's eleven
+    USED_ROOM = 32,             // the ids in use: eight places, two each at most, and the journal's eleven
     PATH_MOST = 80,             // base 79: a name with a sub folder
     PATH_ROOM = 96,
     // The look (tape recall 8). ts.list in three parts: the names of the folder looked through, the folders still to
@@ -178,7 +187,8 @@ static struct {
     u32 old_state, retaking, retake_at, retake_asked, said_guard;   // state.txt to remove; owed slots asked again
     u32 retake_tries[SLOTS];                    // per owed slot: its asks queued and not told
     u32 tape;                                   // the id of the tape loaded (one aside: of the last ordinary one), 0 not known yet
-    u32 was, aside, said_aside;                 // the tape known before the last load told; the tape loaded stands aside
+    u32 was, was_from, was_look;                // the ordinary tape before the last load told, its original (a pair unserved), its look not done
+    u32 aside, said_aside, folded;              // the tape loaded stands aside; two loads told before the first was taken
     u32 first_read;                             // the first tape read since the start is done
     u32 load_waits;                             // a tape load told, its value not read yet: 1 loaded, 2 made
     u32 set_waits, set_id, set_new;             // the tape's value to set, its id, a new id (state.txt written first)
@@ -211,6 +221,14 @@ static struct {
     // next piece's place; files read, sets kept for a file that names their tape; the path.
     u32 look_pass, look_folder, look_folders, look_names, look_name_at, look_size, look_at, look_files, look_kept;
     char look_path[LOOK_PATH];
+    // The twin's look (tape recall 10): the id looked for (0 none), the next place, places that say loaded and hold it,
+    // the others that do, the last of them and one that holds `fresh` (+ 1); places not read; the look goes on beside a
+    // tape aside (aside_look); the id is the told tape's for sure (`seen` names the tape then); the id the last load's tape
+    // read when it got another one; decide_load's look for a copy's own marker (1 none, 2 there); a value to write again.
+    // Of vtape's tapes: the next one's file + 1 (0 not begun, VTAPE_DONE), the one in its place, that place; a value found.
+    u32 twin_own;                               // the loaded tape's place + 1, 0 not seen
+    u32 vtape_next, vtape_cur, vtape_place, vtape_named;
+    u32 twin_id, twin_place, twin_loaded, twin_held, twin_at, twin_fresh, twin_faults, twin_aside, twin_sure, split, probe_own, value_again;
 } ts;
 
 // ---------------------------------------------------------------- small helpers (no library)
@@ -640,7 +658,10 @@ extern "C" void tape_sounds_part_changed(unsigned where, unsigned which, unsigne
     if (where == (unsigned)OP1F_KEEP_TAPE) {
         if (which != 0) return;
         ts.told |= 1u << how;                             // OP1F_KEPT_SAVED among them
-        if (how == (unsigned)OP1F_KEPT_LOADED || how == (unsigned)OP1F_KEPT_MADE) ts.last_load = how;   // of two loads in one frame, the later counts
+        if (how == (unsigned)OP1F_KEPT_LOADED || how == (unsigned)OP1F_KEPT_MADE) {
+            if (ts.last_load) ts.folded = 1;
+            ts.last_load = how;                           // of two loads in one frame, the later counts
+        }
         return;
     }
     if ((where != (unsigned)OP1F_KEEP_SYNTH && where != (unsigned)OP1F_KEEP_DRUM) || which > 7u) return;
@@ -650,9 +671,10 @@ extern "C" void tape_sounds_part_changed(unsigned where, unsigned which, unsigne
 }
 
 // The id out of the value's text {"id":N,"version":1} (members in any order, others of whole numbers left alone): N,
-// or 0 when the text is no such value.
-static u32 read_id(const char* t) {
-    u32 id = 0, version = (u32)KEPT_VERSION;
+// or 0 when the text is no such value. *of: a copy's original while the copy has no set of its own ("of"), else 0.
+static u32 read_ids(const char* t, u32* of) {
+    u32 id = 0, from = 0, version = (u32)KEPT_VERSION;
+    *of = 0;
     const char* p = skip(t);
     if (*p != '{') return 0;
     p = skip(p + 1);
@@ -670,6 +692,7 @@ static u32 read_id(const char* t) {
         p = take_number(p, &v);
         if (!p || *p == '.' || *p == 'e' || *p == 'E') return 0;
         if (same(name, n, "id")) id = v;
+        else if (same(name, n, "of")) from = v;
         else if (same(name, n, "version")) version = v;
         p = skip(p);
         if (*p == ',') {
@@ -680,25 +703,153 @@ static u32 read_id(const char* t) {
         break;
     }
     if (version != (u32)KEPT_VERSION || id > (u32)ID_MOST) return 0;
+    if (from && from <= (u32)ID_MOST && from != id) *of = from;
     return id;
 }
 
+static u32 read_id(const char* t) {
+    u32 of = 0;
+    return read_ids(t, &of);
+}
+
+// The base answers for the unit's eight places (base 79, both its marks).
+static int twin_base() {
+    return &op1f_tapes_1 != 0 && &op1f_sub_folders_1 != 0;
+}
+
+// The value of the tape `id` into ts.text; with its original's while the pair waits for the copy's first set.
 static void text_value(u32 id) {
     u32 at = put_text(ts.text, 0, "{\"id\":");
     at = put_number(ts.text, at, id);
+    if (twin_base() && ts.copy_to == id && ts.copy_from) {
+        at = put_text(ts.text, at, ",\"of\":");
+        at = put_number(ts.text, at, ts.copy_from);
+    }
     at = put_text(ts.text, at, ",\"version\":1}");
     ts.text[at] = 0;
 }
 
-// A tape load told: its value read (OP1F_NOT_NOW: again at the next frame), its id taken, given back (an id cut off
-// by the power at the first read since the start) or a new one given.
+// The pair served, or the copy the owner already: let go, and its value without `of` once it is the tape loaded (else
+// at its next load: a copy with a marked set of its own never takes its original's again, decide_load).
+static void pair_done() {
+    if (ts.tape == ts.copy_to) ts.value_again = 1;
+    ts.copy_to = 0;
+    ts.copy_from = 0;
+}
+
+static int present(const char* name);
+
+// The journal's words for the ordinary tape loaded: its id, and its original's (`from`, 0 none) while it has no set of its
+// own. Always both at once: whatever comes next (a cut, another load, a tape aside) finds the tape named whole. The pair of
+// another tape goes: its value has it still.
+static void tape_is(u32 id, u32 from) {
+    ts.seen = id;
+    if (ts.copy_to && ts.copy_to != id) {
+        ts.copy_to = 0;
+        ts.copy_from = 0;
+    }
+    if (from && ts.copy_to != id && ts.owner != id && twin_base() && !(ts.step && (ts.from == id || ts.to == id))) {
+        ts.copy_to = id;
+        ts.copy_from = from;
+    }
+}
+
+// The look from its first place.
+static void twin_again() {
+    ts.twin_place = ts.twin_loaded = ts.twin_at = ts.twin_held = ts.twin_fresh = ts.twin_own = 0;
+    ts.vtape_next = 0;
+}
+
+static void twin_begin(u32 id) {
+    ts.twin_id = id;
+    ts.twin_sure = 0;
+    twin_again();
+}
+
+static int vtape_there();
+static int vtape_look();
+
+// Whether another tape on the unit holds the id `id` that the tape loaded reads (tape recall 10), one place of the
+// unit's list a frame, its file call, then vtape's tapes (vtape_look): 1 when all are read, 0 to go on at the next frame.
+// Only a place that holds a tape and is not the one loaded counts. OP1F_NOT_NOW: the same place again. A place not read holds no such id
+// (a line): a doubt gives no new id. A tape that stands beside another one never comes here when loaded; not loaded, its
+// place cannot be told from another's, and it may hold an id from a time it was an ordinary tape: never its master's
+// (each was given its own), so the two are not split, and a copy of it is a tape of its own by this rule as well.
+static int twin_look(u32 id) {
+    if (ts.twin_place >= (u32)PLACES) return vtape_look();
+    Op1fTapePlace at;
+    char text[TEXT_ROOM];
+    at.places = at.there = at.loaded = 0;
+    ts.filed = 1;                                         // no other call on a file in this frame
+    int got = op1f_tape_place(&op1f_card_tape_recall, ts.twin_place, KEPT, &at, text, (unsigned)TEXT_ROOM - 1u);
+    if (got == OP1F_NOT_NOW) return 0;
+    u32 place = ++ts.twin_place;                          // + 1
+    if (at.loaded) ts.twin_own = place;
+    if (got < 0 || got > (int)TEXT_ROOM - 1) {
+        if (++ts.twin_faults <= (u32)FAULTS_SAID && may_say())
+            op1f_log(2, LOG_FILE, 37, "tape sounds: place %u of the tapes not read (answer %d): taken as not holding id %u", place - 1u, got, id);
+    } else if (at.there && got) {
+        text[got] = 0;
+        u32 held = read_id(text);
+        if (at.loaded) {
+            if (held == id) ++ts.twin_loaded;
+        } else if (held) {
+            if (held == id) {
+                ++ts.twin_held;
+                ts.twin_at = place;
+            }
+            if (held == ts.fresh) ts.twin_fresh = place;
+        }
+    }
+    return place >= (u32)PLACES && !vtape_there();
+}
+
+static void twin_back() {
+    ts.twin_id = 0;
+    ts.twin_aside = 0;
+}
+
+// A tape load told: its value read (OP1F_NOT_NOW: again at the next frame), its id looked for in the other places (base
+// 79), then taken, given back (an id cut off by the power at the first read since the start) or a new one given.
 static void tape_loaded() {
     int got = op1f_value_get(&op1f_card_tape_recall, (unsigned)OP1F_KEEP_TAPE, 0, KEPT, ts.text, (unsigned)TEXT_ROOM);
     if (got == OP1F_NOT_NOW) return;
     u32 made = ts.load_waits == 2u;
     u32 first = !ts.first_read;
+    u32 of = 0, twin = 0, given = 0, from = got >= 0 ? read_ids(ts.text, &of) : 0u;
+    if (twin_base() && from) {
+        if (!made) {                                      // the tape the unit made is a copy by its word
+            if (ts.twin_id != from) {                     // the journal's last tape read, before the look
+                twin_begin(from);
+                // The value set again as it was read: the base takes it only when no later load waits to be told, so that
+                // the id is this tape's. The journal names the tape from now on as its value does, so that a look cut short
+                // leaves nothing half said; only the look's end gives another id. At a start on the tape whose new id its
+                // file may lack, the journal names it already.
+                ts.twin_sure = op1f_value_set(&op1f_card_tape_recall, (unsigned)OP1F_KEEP_TAPE, 0, KEPT, ts.text) == 0 ? 1u : 0u;
+                if (ts.twin_sure && !(first && ts.fresh && ts.seen == ts.fresh && from == ts.fresh_was)) tape_is(from, of);
+                return;
+            }
+            if (!twin_look(from)) return;                 // nothing stored, given or tidied for the tape until it is done
+            if (ts.twin_loaded == 1u) {
+                twin = ts.twin_at;
+                given = ts.twin_fresh;
+            }
+        }
+        // A copy of a copy that has no set yet is one of that one's original.
+        if ((made || twin) && of && ts.owner != from && !(ts.step && (ts.from == from || ts.to == from))) {
+            if (ts.filed) return;                         // one call on a file a frame
+            char name[NAME_ROOM];
+            mark_name(name, from);
+            ts.filed = 1;
+            int own = present(name);
+            if (own < 0) return;
+            if (!own) from = of;
+        }
+    }
+    twin_back();
     ts.load_waits = 0;
     ts.first_read = 1;
+    ts.split = 0;
     if (got < 0 && got != OP1F_NO_FILE && got != OP1F_TOO_LARGE) {
         if (!ts.said_get) {
             ts.said_get = 1;
@@ -712,18 +863,16 @@ static void tape_loaded() {
         ts.fresh_was = 0;
     }
     u32 id;
-    if (first && !made && ts.fresh && ts.seen == ts.fresh && read == ts.fresh_was) {
+    if (first && !made && !given && ts.fresh && ts.seen == ts.fresh && read == ts.fresh_was) {
         id = ts.fresh;                                    // the power went before the tape's file had its id: given again
-        ts.tape = id;
+        ts.tape = id;                                     // (`given`: another place's file has it, so this is not that tape)
         ts.set_new = 0;
+        ts.split = read;
         if (may_say()) op1f_log(3, LOG_FILE, 35, "tape sounds: the tape reads %u, its id %u not yet in its file at the last stop: id %u set again", read, id, id);
-    } else if (read && !made) {                           // a tape switched to, with its id
+    } else if (read && !made && !twin) {                  // a tape switched to, with its id
         id = read;
         ts.tape = id;
-        if (ts.copy_to && ts.copy_to != id) {             // a copy pair of another tape let go
-            ts.copy_to = 0;
-            ts.copy_from = 0;
-        }
+        tape_is(id, of);                                  // of a copy left before it had a set: its pair again
         if (id >= ts.next) {                              // a journal remade from the folder never gives an id a tape has
             if (ts.guard) ts.guard = id + 1u;             // an id not given since the journal was lost stays below the guard
             ts.next = id + 1u;
@@ -734,15 +883,17 @@ static void tape_loaded() {
         ts.next = id + 1u;
         ts.copy_to = 0;
         ts.copy_from = 0;
-        if (made && read) {                               // a copy of the tape `read`
+        if ((made || twin) && read) {                     // a copy of the tape `read` (`from`: whose set it takes)
             ts.copy_to = id;
-            ts.copy_from = read;
+            ts.copy_from = from;
         }
         ts.fresh = id;
         ts.fresh_was = read;
         ts.set_new = 1;
+        ts.split = read;
         if (may_say()) {
-            if (made && read) op1f_log(3, LOG_FILE, 31, "tape sounds: a copy of tape %u: id %u", read, id);
+            if (twin) op1f_log(3, LOG_FILE, 38, "tape sounds: tape %u's id stands on another place too (place %u): a copy, id %u", read, twin - 1u, id);
+            else if (made && read) op1f_log(3, LOG_FILE, 31, "tape sounds: a copy of tape %u: id %u", read, id);
             else if (made) op1f_log(3, LOG_FILE, 32, "tape sounds: a new tape: id %u", id);
             else op1f_log(3, LOG_FILE, 33, "tape sounds: a tape without an id (answer %d): id %u", got, id);
         }
@@ -775,21 +926,61 @@ static void tape_set() {
     ts.tape = ts.set_id;
 }
 
-// The tape loaded stands beside another one, `loads` told in this frame or not: nothing is read or set, and `tape` stays
-// the last ordinary tape. When that one's id was not read, or not set yet (the base refuses a set while a load is untold:
-// what was read may be this tape's value already), or this one was first taken for an ordinary tape (its word came late):
-// the tape known before it. At a start: the last tape the journal names.
+// The tape loaded is a copy whose pair was served: its value without `of`. The tape's id is the same: an answer other than
+// OP1F_NOT_NOW ends it (the member stays until the tape's next load).
+static void tape_value_again() {
+    text_value(ts.tape);
+    if (op1f_value_set(&op1f_card_tape_recall, (unsigned)OP1F_KEEP_TAPE, 0, KEPT, ts.text) != OP1F_NOT_NOW) ts.value_again = 0;
+}
+
 extern "C" unsigned tape_sounds_part_read(unsigned* id) OP1F_NAMED("tape_sounds_part_read");
+
+// The look for the tape the journal names (`seen`), which is not loaded: its place among the others now. One holder, or
+// none read: it is the last ordinary tape. More: a copy not told apart yet (it will be at its next load), and the tape
+// whose sounds the slots hold, or get, stays; none (PER TAPE off): the one before.
+static void aside_look() {
+    if (!twin_look(ts.twin_id)) return;
+    if (ts.twin_held > 1u) {
+        u32 plays = ts.step && ts.to ? ts.to : ts.owner;
+        if (plays) tape_is(plays, 0);
+        else if (ts.was) tape_is(ts.was, ts.was_from);
+    }
+    ts.tape = ts.seen;
+    twin_back();
+}
+
+// The tape loaded stands beside another one, `loads` told in this frame or not: nothing is read or set, and `tape` stays
+// the last ordinary tape. Which one that is: the one known; the one whose look was not done yet, or that a start's journal
+// names (a cut may have come before its look's end): its look, from the first place; else (its id not read, or its new id
+// not set yet, or this tape first taken for an ordinary one, its word late) the tape before the last load told.
 static void tape_aside(u32 loads) {
-    if (ts.aside && !loads) return;
+    if (ts.aside && !loads) {
+        if (ts.twin_aside) aside_look();
+        return;
+    }
     tidy_back();
-    if (!ts.first_read) {
-        unsigned own = 0;
-        ts.first_read = 1;
-        if (tape_sounds_part_read(&own) && own && own == ts.seen) ts.seen = ts.owner;   // its own, from a start that took it for an ordinary one
-        ts.tape = ts.seen;
-    } else if (!loads || !ts.tape || ts.set_waits) {
-        ts.tape = ts.seen = ts.was;
+    ts.value_again = 0;
+    u32 start = !ts.first_read, look = 1;
+    if (start && !ts.load_waits) {
+        ;                                                 // the start's tape: the journal's
+    } else if (loads && ts.twin_id && ts.twin_sure) {
+        ;                                                 // a look cut short: the journal names its tape
+    } else if (loads && ts.tape) {
+        look = 0;
+    } else {
+        tape_is(ts.was, ts.was_from);
+        look = ts.was_look;
+    }
+    unsigned own = 0;
+    if (start && tape_sounds_part_read(&own) && own && own == ts.seen) tape_is(ts.owner, 0);   // its own, from a start that took it for an ordinary one
+    ts.first_read = 1;
+    twin_back();
+    ts.tape = ts.seen;
+    if (look && ts.seen) {
+        ts.tape = 0;
+        twin_begin(ts.seen);
+        ts.twin_sure = 1;
+        ts.twin_aside = 1;
     }
     ts.load_waits = 0;
     ts.set_waits = 0;
@@ -798,12 +989,15 @@ static void tape_aside(u32 loads) {
     if (ts.said_aside) return;
     ts.said_aside = 1;
     if (may_say())
-        op1f_log(3, LOG_FILE, 36, "tape sounds: the tape loaded stands beside another one: nothing stored or given for it, the last tape %u (said once a start)", ts.tape);
+        op1f_log(3, LOG_FILE, 36, "tape sounds: the tape loaded stands beside another one: nothing stored or given for it, the last tape %u (said once a start)", ts.seen);
 }
 
 static void tape_told() {
     u32 bits = ts.told;
+    u32 last = ts.last_load, folded = ts.folded;
     ts.told = 0;
+    ts.last_load = 0;
+    ts.folded = 0;
     if (tape_recall_aside()) {
         tape_aside(bits & ((1u << OP1F_KEPT_LOADED) | (1u << OP1F_KEPT_MADE)));
         return;
@@ -818,20 +1012,28 @@ static void tape_told() {
     }
     if (bits & ((1u << OP1F_KEPT_LOADED) | (1u << OP1F_KEPT_MADE))) {
         tidy_back();
-        ts.load_waits = ts.last_load == (u32)OP1F_KEPT_MADE ? 2u : 1u;
+        if (ts.load_waits || folded) ts.first_read = 1;   // the start's tape left before it was taken: this is another
+        if (ts.tape || (ts.twin_id && ts.twin_sure)) {    // the tape before, as the journal names it
+            ts.was = ts.seen;
+            ts.was_from = ts.copy_to == ts.seen ? ts.copy_from : 0u;
+            ts.was_look = ts.tape ? 0u : 1u;
+        }
+        twin_back();
+        ts.value_again = 0;
+        ts.load_waits = last == (u32)OP1F_KEPT_MADE ? 2u : 1u;
         ts.set_waits = 0;
         ts.set_new = 0;
-        if (ts.tape) ts.was = ts.tape;
         ts.tape = 0;                                      // not known until its value is read
     }
     if (ts.load_waits) tape_loaded();
     if (ts.set_waits) tape_set();
+    else if (ts.value_again && !ts.load_waits) tape_value_again();
 }
 
 // For save_mod.cpp: the ordinary tape loaded, or while one aside is loaded the one whose sounds play (0 not known).
 extern "C" unsigned tape_sounds_part_tape(void) OP1F_NAMED("tape_sounds_part_tape");
 extern "C" unsigned tape_sounds_part_tape(void) {
-    return ts.tape;
+    return ts.tape ? ts.tape : ts.twin_id;                // the id read, while the other places are looked at for it
 }
 
 // For save_mod.cpp: the id the loaded tape's value holds now into *id (0 for none): 1, or 0 when it is not to be had yet.
@@ -842,10 +1044,20 @@ extern "C" unsigned tape_sounds_part_read(unsigned* id) {
     return 1;
 }
 
+// For save_mod.cpp, called before this part's frame: 1 when the last tape load told is read and looked at; *split: the
+// id its value read when it gets another one (a copy; an id given again), else 0.
+extern "C" unsigned tape_sounds_part_known(unsigned* split) OP1F_NAMED("tape_sounds_part_known");
+extern "C" unsigned tape_sounds_part_known(unsigned* split) {
+    if (ts.load_waits || (ts.told & ((1u << OP1F_KEPT_LOADED) | (1u << OP1F_KEPT_MADE)))) return 0;
+    *split = ts.split;
+    return 1;
+}
+
 // For save_mod.cpp, on base 83: the id the tape of a place of the unit's list holds into *id (0 for none, or a place not to be
 // read): 1, or 0 when it is not to be had yet.
 extern "C" int tape_sounds_part_at(unsigned place, unsigned* id) OP1F_NAMED("tape_sounds_part_at");
 extern "C" int tape_sounds_part_at(unsigned place, unsigned* id) {
+    if (ts.twin_aside) return 0;                          // one place a frame: the look's go first
     int got = op1f_tape_place(&op1f_card_tape_recall, place, KEPT, 0, ts.text, (unsigned)TEXT_ROOM);
     if (got == OP1F_NOT_NOW) return 0;
     *id = got > 0 ? read_id(ts.text) : 0u;
@@ -1054,9 +1266,19 @@ static int decide_load() {
         if (t != ts.probe_tape) {                             // another tape loaded during the reads: they begin again
             ts.probe_tape = t;
             ts.probe_at = 0;
+            ts.probe_own = 0;
         }
         u32 s = ts.copy_to && ts.copy_to == t ? ts.copy_from : t;
         char name[NAME_ROOM];
+        if (s != t && t != a && twin_base()) {                // a pair out of the value may be an old one: its own set first
+            if (!ts.probe_own) {
+                mark_name(name, t);
+                int own = present(name);
+                if (own >= 0) ts.probe_own = own ? 2u : 1u;
+                return 0;
+            }
+            if (ts.probe_own == 2u) s = t;
+        }
         ts.to = t;
         if (t == a) {
             ts.src = a;
@@ -1105,6 +1327,7 @@ static int decide_load() {
     }
     ts.owner = ts.to;
     ts.probe_at = 0;
+    ts.probe_own = 0;
     if (may_say()) op1f_log(3, LOG_FILE, 46, "tape sounds: the slots go to tape %u from tape %u's set (how %u): %s", ts.to, ts.src, ts.how, why);
     return 1;
 }
@@ -1235,10 +1458,7 @@ static void load_frame() {
     ts.retake_asked = 0;
     for (u32 i = 0; i < (u32)SLOTS; ++i) ts.retake_tries[i] = 0;
     ts.owner = ts.to;
-    if (ts.copy_to && ts.copy_to == ts.to) {              // the copy pair served
-        ts.copy_to = 0;
-        ts.copy_from = 0;
-    }
+    if (ts.copy_to && ts.copy_to == ts.to) pair_done();   // the copy pair served
     step_end();
 }
 
@@ -1252,7 +1472,7 @@ static int phases() {
         ts.part = 0;
         ts.mask = (u32)ALL_SLOTS;
         ts.fall = ts.waiting = ts.bad = 0;
-        ts.good = ts.none = ts.refused = ts.fallen = ts.taken = ts.his = ts.probe_at = 0;
+        ts.good = ts.none = ts.refused = ts.fallen = ts.taken = ts.his = ts.probe_at = ts.probe_own = 0;
         ts.ordered = 0;
         ts.step_start = ts.live;
         ts.step_frames = 0;
@@ -1507,11 +1727,11 @@ static void tidy_read() {
         return;
     }
     if (at.there) {
-        u32 id = 0;
+        u32 id = 0, of = 0;
         ++ts.tidy_there;
         if (got > 0) {
             text[got] = 0;
-            id = read_id(text);
+            id = read_ids(text, &of);
             if (!id) {                                    // not a value of ours: what it names is not known
                 tidy_stop();
                 if (may_say()) op1f_log(2, LOG_FILE, 71, "tape sounds: tidy: tape place %u holds a value tape recall does not write (%d bytes): no set removed at this start", p, got);
@@ -1527,7 +1747,7 @@ static void tidy_read() {
             }
         }
         if (id) {
-            if (!tidy_use(id)) {
+            if (!tidy_use(id) || !tidy_use(of)) {         // `of`: the set a copy is still to take
                 tidy_stop();
                 return;
             }
@@ -1641,8 +1861,10 @@ static int written_so(const char* b, u32 p) {
     return b[p] == '\\' || (p && b[p - 1] == '\\' && (b[p] == 'n' || b[p] == 'r' || b[p] == 't'));
 }
 
+static void vtape_found(u32 id);
+
 // The ids n bytes of a file name (`last`: its end; otherwise a word in the last LOOK_OVER bytes is the next piece's):
-// 0 when one of them is not a value of ours.
+// 0 when one of them is not a value of ours. For the tidy, or for the twin's look (which runs only while the tidy waits).
 static int look_piece(const char* b, u32 n, u32 last) {
     for (u32 i = 0; i + sizeof KEPT - 1u <= n; ++i) {
         u32 k = 0;
@@ -1666,9 +1888,14 @@ static int look_piece(const char* b, u32 n, u32 last) {
             if (b[p] == '}') break;
         }
         text[at] = 0;
-        u32 id = read_id(text);
+        u32 of = 0, id = read_ids(text, &of);
         if (!id) return 0;
+        if (ts.tidy != (u32)TIDY_LOOK) {
+            vtape_found(id);
+            return 1;
+        }
         look_found(id);
+        if (of) look_found(of);
     }
     return 1;
 }
@@ -1708,36 +1935,37 @@ static void look_list() {
     ts.look_name_at = 0;
 }
 
-// A piece of the file at look_path read and looked through: 1 when the file is done, 0 when not (or the look stopped).
-static int look_read() {
+// A piece of the file at look_path read and looked through: 0, and *done 1 when the file is done; or why it was not.
+static const char* look_next(u32* done) {
     char* piece = ts.list + LOOK_NAMES + LOOK_FOLDERS;
     u32 left = ts.look_size - ts.look_at;
     u32 want = left < (u32)LOOK_PIECE ? left : (u32)LOOK_PIECE;
     int got = -1;
-    if (ts.look_at && LOOK_FILE_SIZE(ts.look_path) != (int)ts.look_size) {
-        look_stop("changed while it was read");
-        return 0;
-    }
+    *done = 0;
+    if (ts.look_at && LOOK_FILE_SIZE(ts.look_path) != (int)ts.look_size) return "changed while it was read";
     int descriptor = LOOK_FILE_OPEN(ts.look_path, LOOK_READ_MODE);
     if (descriptor >= 0) {
         if (!ts.look_at || LOOK_FILE_SEEK(descriptor, ts.look_at, 0, 0) == (int)ts.look_at) got = LOOK_FILE_READ(piece, 1, (int)want, descriptor);
         LOOK_FILE_CLOSE(descriptor);
     }
-    if (got != (int)want) {
-        look_stop("not read");
-        return 0;
-    }
-    if (!look_piece(piece, want, want == left ? 1u : 0u)) {
-        look_stop("a tape's value tape recall does not write");
-        return 0;
-    }
+    if (got != (int)want) return "not read";
+    if (!look_piece(piece, want, want == left ? 1u : 0u)) return "a tape's value tape recall does not write";
     if (want == left) {
         ts.look_size = 0;
-        ++ts.look_files;
-        return 1;
+        *done = 1;
+    } else {
+        ts.look_at += want - (u32)LOOK_OVER;
     }
-    ts.look_at += want - (u32)LOOK_OVER;
     return 0;
+}
+
+// The same for the tidy: 1 when the file is done, 0 when not (or the look stopped).
+static int look_read() {
+    u32 done = 0;
+    const char* why = look_next(&done);
+    if (why) look_stop(why);
+    if (done) ++ts.look_files;
+    return (int)done;
 }
 
 static void tidy_look() {
@@ -1811,6 +2039,138 @@ static void tidy_look() {
         }
         if (read) return;                                 // one piece a frame
     }
+}
+
+// ---------------------------------------------------------------- the tapes vtape keeps (tape recall 10)
+
+// vtape (atticusmas, open-field's catalogue) keeps up to sixteen tapes beside the unit's eight. They take turns in one of
+// the eight places, with the tape that place held before: a copy and its original that both do so never stand in two places.
+// Its files in user/pf/vtape/, as its versions 2 to 8 write them:
+//   cur.bin     four words: "VVTC", the place, which of its tapes stands there now (0 the place's own tape, 1 to 16 one of
+//               vtape's), a sum of the twelve bytes before
+//   tNN.json    tape NN's document as it was when the tape last left the place (t00.json: the place's own tape). A copy is
+//               written with its original's, the id in it
+//   sw.bin, cp.bin   there while a change of tapes, or a copy, is under way or was cut off by the power
+// So of every tape but the one standing there the file is the tape. That one's own is older than the tape (a copy that got
+// its id keeps the original's there until it leaves), and the place itself has been read: it is passed over, whichever
+// tape is loaded. Each other file that holds the id is another tape. A doubt gives no new id: no cur.bin of that form, a
+// change or a copy cut off (vtape ends it some seconds after the start, with a load of its own), a file not read.
+//
+// A frame reads cur.bin, or a piece of one file. vtape changes its files on the key thread, then loads a tape, and the load
+// told begins the look again. When it is the tape in vtape's place that leaves, it closes it before the first file: a frame
+// begins by asking the base for the loaded place's value (vtape_waits), the frame after the last file too, so that what was
+// read is of the tape loaded. With a tape of another place loaded the files change while it is open, and none is that tape's.
+
+static const char VTAPE[] = "user/pf/vtape/";
+static const char VTAPE_CUR[] = "cur.bin";
+enum { VTAPE_TAPES = 17, VTAPE_DONE = VTAPE_TAPES + 2, VTAPE_WORDS = 4 };
+static const u32 VTAPE_MAGIC = 0x43545656u;
+
+static int vtape_size(const char* name) {
+    u32 at = put_text(ts.look_path, 0, VTAPE);
+    ts.look_path[put_text(ts.look_path, at, name)] = 0;
+    return LOOK_FILE_SIZE(ts.look_path);
+}
+
+// The eight places read: 1 when vtape's tapes are to be looked through as well.
+static int vtape_there() {
+    ts.vtape_next = vtape_size(VTAPE_CUR) < 0 ? (u32)VTAPE_DONE : 0u;
+    return !ts.vtape_next;
+}
+
+static void vtape_doubt(const char* why) {
+    if (++ts.twin_faults <= (u32)FAULTS_SAID && may_say())
+        op1f_log(2, LOG_FILE, 39, "tape sounds: %.60s: %s: taken as not holding id %u", ts.look_path, why, ts.twin_id);
+}
+
+// cur.bin read into vtape_cur and vtape_place: 0 in doubt.
+static int vtape_begin() {
+    if (vtape_size("sw.bin") >= 0 || vtape_size("cp.bin") >= 0) {
+        vtape_doubt("a change of tapes cut off");
+        return 0;
+    }
+    u32 word[VTAPE_WORDS] = { 0, 0, 0, 0 };
+    int got = -1;
+    if (vtape_size(VTAPE_CUR) == (int)sizeof word) {
+        int descriptor = LOOK_FILE_OPEN(ts.look_path, LOOK_READ_MODE);
+        if (descriptor >= 0) {
+            got = LOOK_FILE_READ(word, 1, (int)sizeof word, descriptor);
+            LOOK_FILE_CLOSE(descriptor);
+        }
+    }
+    u32 sum = 0x9e3779b9u;
+    const unsigned char* byte = (const unsigned char*)word;
+    for (u32 i = 0; i < (u32)sizeof word - 4u; ++i) sum = ((sum << 5) | (sum >> 27)) ^ (byte[i] + 0x7f4a7c15u + i);
+    if (got != (int)sizeof word || word[0] != VTAPE_MAGIC || word[3] != sum || word[1] >= (u32)PLACES || word[2] >= (u32)VTAPE_TAPES) {
+        vtape_doubt("not known");
+        return 0;
+    }
+    ts.vtape_place = word[1];
+    ts.vtape_cur = word[2];
+    return 1;
+}
+
+// The document of vtape's tape `vtape_next` - 1 holds `id`. In a line it has the number of its row in vtape's list of 24,
+// from 0 as the places have.
+static void vtape_found(u32 id) {
+    u32 n = ts.vtape_next - 1u;
+    u32 place = n ? (u32)PLACES + n : ts.vtape_place + 1u;   // + 1
+    ts.vtape_named = 1;
+    if (id == ts.twin_id) {
+        ++ts.twin_held;
+        ts.twin_at = place;
+    }
+    if (id == ts.fresh) ts.twin_fresh = place;
+}
+
+// 1 while the tape looked for is not the one loaded, its load told and its values the ones the base holds: no tape open, or
+// the next one's place named already and its values not taken yet (the base tells that only when asked for a value of the
+// loaded place). It costs no file but the list of tapes: the loaded tape's value is in memory.
+static int vtape_waits() {
+    if (!ts.twin_own) return op1f_tape_place(&op1f_card_tape_recall, 0, 0, 0, 0, 0) == OP1F_NOT_NOW;
+    Op1fTapePlace at;
+    char text[TEXT_ROOM];
+    at.places = at.there = at.loaded = 0;
+    int got = op1f_tape_place(&op1f_card_tape_recall, ts.twin_own - 1u, KEPT, &at, text, (unsigned)TEXT_ROOM - 1u);
+    return got == OP1F_NOT_NOW || (got >= 0 && !at.loaded);
+}
+
+static int vtape_look() {
+    if (ts.vtape_next == (u32)VTAPE_DONE) return 1;
+    ts.filed = 1;                                         // no other call on a file in this frame
+    if (vtape_waits()) return 0;
+    if (!ts.vtape_next) {
+        ts.look_size = 0;
+        ts.vtape_next = vtape_begin() ? 1u : (u32)VTAPE_DONE;
+        return ts.vtape_next == (u32)VTAPE_DONE;
+    }
+    for (u32 turn = 0; ts.vtape_next <= (u32)VTAPE_TAPES; ++turn) {
+        if (turn >= (u32)LOOK_A_FRAME) return 0;
+        u32 n = ts.vtape_next - 1u;
+        if (!ts.look_size) {
+            char name[] = "t00.json";
+            name[1] = n >= 10u ? '1' : '0';
+            name[2] = (char)('0' + (n >= 10u ? n - 10u : n));
+            int size = n == ts.vtape_cur ? -1 : vtape_size(name);
+            if (size <= 0) {
+                ++ts.vtape_next;
+                continue;
+            }
+            ts.look_size = (u32)size;
+            ts.look_at = 0;
+            ts.vtape_named = 0;
+        }
+        u32 done = 0;
+        const char* why = look_next(&done);
+        if (why) vtape_doubt(why);
+        if (why || done || ts.vtape_named) {
+            ts.look_size = 0;
+            ++ts.vtape_next;
+        }
+        return 0;                                         // one piece a frame
+    }
+    ts.vtape_next = VTAPE_DONE;
+    return 1;
 }
 
 // Phase 2: the sub folders t<N>.
@@ -2038,6 +2398,7 @@ static void idle() {
         retake_frame();
         return;
     }
+    if (twin_base() && ts.copy_to && ts.copy_to == ts.owner) pair_done();   // the sounds playing became the copy's own
     u32 on = per_tape_on() ? 1u : 0u;
     if (!ts.setting) {
         ts.setting = on + 1u;                             // the first look: no turn
@@ -2108,6 +2469,7 @@ extern "C" void tape_sounds_part_frame(const Op1fFrame* now) {
     ts.last_disk = disk;
     if (disk) {
         tidy_back();
+        twin_again();
         return;
     }
     if (now->mode == 0u) ts.instrument = 0;               // the instrument last shown: the loads' order
@@ -2119,10 +2481,12 @@ extern "C" void tape_sounds_part_frame(const Op1fFrame* now) {
     if (!ts.state_read) {
         if (!state_read()) return;
         ts.state_read = 1;
-        ts.was = ts.seen;                                 // the last tape of the sitting before
+        ts.was = ts.seen;                                 // the last tape of the sitting before, whose look a cut may have ended
+        ts.was_from = ts.copy_to == ts.seen ? ts.copy_from : 0u;
+        ts.was_look = 1;
     }
     tape_told();
-    if (ts.live >= (u32)SETTLE_MS && phases()) idle();
+    if (!ts.filed && ts.live >= (u32)SETTLE_MS && phases()) idle();   // a frame that read a place of the twin's look does no more
     state_flush();
 }
 
@@ -2141,7 +2505,8 @@ extern "C" unsigned tape_sounds_part_landing(unsigned* landed, unsigned* newest)
     u32 want = 0;
     if (op1f_sounds_2 && ts.first_read && !ts.last_disk && per_tape_on()) {
         if (ts.step) want = 1;                            // a switch running
-        else if (ts.owner) want = ts.tape ? (ts.tape != ts.owner ? 1u : 0u) : (ts.load_waits || ts.set_waits ? 1u : 0u);   // one to begin
+        else if (ts.owner) want = ts.tape ? (ts.tape != ts.owner ? 1u : 0u)   // one to begin
+                                          : (ts.set_waits || (ts.load_waits && ts.twin_id != ts.owner) ? 1u : 0u);   // not for the owner's own id, looked for
     }
     u32 got = 0;
     if (want) {

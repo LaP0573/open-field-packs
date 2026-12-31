@@ -1,4 +1,4 @@
-// The pack `tape recall`, version 9, for OS 1.7.3 under the base whose mark is op1f_sounds_2: two parts behind one card
+// The pack `tape recall`, version 10, for OS 1.7.3 under the base whose mark is op1f_sounds_2: two parts behind one card
 // (tape_recall_card.s, written from recipe.json by tools/pack_build.py card):
 //   save_mod.cpp     save mod 4 by Reverdy-Carrasco (MIT, its notice at its top), adopted on 2026-12-06: the mixer's
 //                    pages 2 to 4, the master effect, M1 and M2 and the tape's speed, kept with each tape as the member
@@ -9,6 +9,9 @@
 // on its own, since the parts' helpers share names; they meet through the functions below and the card.
 // Version 9: a tape that stands beside another one (base 83, op1f_tape_aside) keeps the sounds and the master settings
 // that play: the answer both parts go by is tape_recall_aside below. On a base before 83 the pack is version 8.
+// Version 10: a tape whose id another tape of the unit holds too, in one of its places or among those vtape keeps as files,
+// is a copy that was loaded as any tape: it gets an id, and
+// so sounds and settings, of its own (tape_sounds.cpp, base 79).
 
 #include "build_r6e_card.h"
 
