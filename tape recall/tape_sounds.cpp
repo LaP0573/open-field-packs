@@ -1,4 +1,4 @@
-// The sounds part of the pack `tape recall`, version 13, for OS 1.7.3 under a base with the mark op1f_sounds_2.
+// The sounds part of the pack `tape recall`, version 14, for OS 1.7.3 under a base with the mark op1f_sounds_2.
 //
 // Each tape has an id N, kept with it as the member tape_sounds of its file ({"id":N,"version":1}). While the setting
 // PER TAPE is on, a tape keeps sounds of its own, one by one, in the pack's hidden folder: t<N>/synth_K.json or
@@ -21,14 +21,15 @@
 // tape is left, all of its recordings go to its folder first of all, by rename (op1f_sound_give, four a frame): nothing the
 // slot is given afterwards can take one's place. A slot that plays on has no file of its own then (`lent`): it gets a copy
 // back from the folder, in pieces, by jobs on the unit's background worker, so that no frame waits; or, when its tape comes
-// back first, the file itself. A start that finds a slot without its recording loads the sound again from the folder.
+// back first, the file itself. A slot he gives another sound needs none back. A start that finds a slot without its recording
+// loads the sound again from the folder, or gives it a copy when another sound is to come there.
 //
 // The journal, two files written in turn, state_a.txt and state_b.txt, each one line:
 //   4 <seq> <next> <copy_to> <copy_from> <seen> <fresh> <fresh_was> <holder x 16> <hash x 16> <check>
 // next: the next id to give; copy_to, copy_from: a tape copied and its original, until its files are copied; seen: the
 // last tape read; fresh, fresh_was: an id just given and what the tape read before; holder: the tape whose kept sound a
-// slot holds (0 none); hash: the slot's sound when it was last kept or loaded. A change the power cut before it was kept
-// is found by its hash at the next start.
+// slot holds (0 none, so also while a load is under way); hash: the slot's sound when it was last kept or loaded. A change
+// the power cut before it was kept is found by its hash at the next start.
 //
 // Version 9's folders are taken over: its journal (version 3) says which slots hold their tape's sounds, which are then
 // kept as changed ones; a whole set (t<N>/synth_slots.json, drum_slots.json and the marker t<N>.set) is taken apart into
@@ -220,6 +221,8 @@ static struct {
     volatile u32 leaving, late;                 // a tape load told and the tape left not looked at yet; slots given a sound by hand since
     u32 gone;                                   // as `late`, on a tape that was left again before it was opened
     u32 need, skip;                             // the tape left is to keep these once their recording is back; not to be had back
+    u32 check, ask_key[SLOTS];                  // slots just loaded, to be held to the sound asked for (sound_key)
+    u32 load_size, load_print;                  // the recording asked for (raw_print)
     u32 boot_at;                                // the look for loads the power cut: the next slot
     u32 sure, fix, fix_changed, fixing;               // slots a start found without their recording, to load again; the load at hand is one
     u32 bad, bad_at, bad_tries;                 // the tape's sounds that were not loaded, when they are asked for again, how often they were
@@ -1206,6 +1209,20 @@ static u32 member(const char* t, u32 n, const char* name) {
     return 0;
 }
 
+// Which sound a document is: a hash over its name, its engine and its folder. Not over the whole: the unit adds members to an
+// older sound when it is loaded.
+static u32 sound_key(const char* t, u32 n) {
+    static const char* const WHICH[3] = { "name", "type", "original_folder" };
+    u32 h = 2166136261u;
+    for (u32 k = 0; k < 3u; ++k) {
+        u32 p = member(t, n, WHICH[k]);
+        if (p && t[p] == '"')
+            for (u32 end = text_end(t, p, n); p < end && p < n; ++p) h = (h ^ ((u32)t[p] & 255u)) * 16777619u;
+        h = (h ^ 1u) * 16777619u;
+    }
+    return h;
+}
+
 // 1 when that member is a list of `count` numbers.
 static int numbers(const char* t, u32 n, const char* name, u32 count) {
     u32 p = member(t, n, name), found = 0, open = 1;
@@ -1831,6 +1848,22 @@ static int raw_lost(u32 i, char* text, u32 n, u32 changed) {
     return 1;
 }
 
+// Such a slot at a start when the tape's own sound is still to come there (LOAD SLOTS on 1 BY 1): the power went before the
+// copy back. It plays on, so it gets the copy now; with no tape's folder to have it from, the tape's own sound is loaded.
+static void raw_absent(u32 i) {
+    u32 b = 1u << i;
+    char path[PATH_ROOM];
+    unit_raw(path, i);
+    if (((ts.raws | ts.lent | ts.bulk) & b) || LOOK_FILE_SIZE(path) > 0) return;
+    if (ts.holder[i] && sound_there(ts.holder[i], i, ".raw")) {
+        ts.lent |= b;
+        ts.lent_who[i] = ts.holder[i];
+    } else {
+        ts.bulk |= b;
+    }
+    if (may_say()) op1f_log(3, LOG_FILE, 54, "tape sounds: %s %u had no recording at the start: %s", i >= 8u ? "drum" : "synth", (i & 7u) + 1u, (ts.lent & b) ? "a copy to come from its tape's folder" : "the tape's own sound to come");
+}
+
 static void scan_frame() {
     u32 kind = ts.scan_kind;
     const char* set = kind ? "now/drum_slots" : "now/synth_slots";
@@ -1873,6 +1906,7 @@ static void scan_frame() {
         }
         u32 h = hash_of(text, n), keep = ts.who && ts.own_tape == ts.who ? to_keep() & b : 0u;
         if (!(ts.sure & b)) {                             // the first look since the start
+            if (!ts.all && ts.setting == 2u && !(ts.user & b) && (pending() & b) && recorded(text, n, kind)) raw_absent(i);
             u32 lost = !(ts.user & b) && !(pending() & b) && recorded(text, n, kind) ? (u32)raw_lost(i, text, n, ts.hash[i] && h != ts.hash[i] ? 1u : 0u) : 0u;
             if (lost == 2u) return;
             if (!ts.all && !(lost && !(ts.fix & b))) ts.sure |= b;
@@ -1882,6 +1916,13 @@ static void scan_frame() {
             }
         } else if (ts.fix & b) {
             continue;
+        }
+        if (ts.check & b) {
+            ts.check &= ~b;
+            if (!ts.leaving && sound_key(text, n) != ts.ask_key[i]) {   // not the sound asked for: he gave the slot another one meanwhile
+                ts.user |= b;
+                if (may_say()) op1f_log(3, LOG_FILE, 53, "tape sounds: %s %u is not as it was asked for: kept as it is", i >= 8u ? "drum" : "synth", (i & 7u) + 1u);
+            }
         }
         if (ts.adopt & b) {
             ts.adopt &= ~b;
@@ -2092,8 +2133,26 @@ static void load_undone(u32 i) {
     ts.raw_who[i] = ts.own_tape;
 }
 
-// t<src>/load.json: a set with the sound alone, at its slot's place.
-static void load_set(u32 i) {
+// A recording's size and a hash over four pieces of it: enough to tell whether a slot has the one asked for.
+static u32 raw_print(const char* path, u32* size) {
+    u32 h = 2166136261u;
+    int n = LOOK_FILE_SIZE(path), descriptor = n > 0 ? LOOK_FILE_OPEN(path, LOOK_READ_MODE) : -1;
+    *size = 0;
+    if (descriptor < 0) return 0;
+    for (u32 k = 1; k < 8u; k += 2u) {
+        char piece[256];
+        u32 at = ((u32)n >> 3) * k;
+        int got = LOOK_FILE_SEEK(descriptor, at, 0, 0) == (int)at ? LOOK_FILE_READ(piece, 1, (int)sizeof piece, descriptor) : 0;
+        for (int b = 0; b < got; ++b) h = (h ^ ((u32)piece[b] & 255u)) * 16777619u;
+    }
+    LOOK_FILE_CLOSE(descriptor);
+    *size = (u32)n;
+    return h;
+}
+
+// The sound to load read once: what the slot is to hold afterwards is known by it (its key, its recording's print). With a
+// recording (`take`) t<src>/load.json is written: a set with the sound alone, at its slot's place.
+static void load_set(u32 i, u32 take) {
     if (ts.scan >= (u32)SCAN_READ || ts.take_id || !may_file()) return;   // ts.list holds a set being kept or taken apart
     char name[NAME_ROOM];
     sound_name(name, "", ts.src, i, ".json");
@@ -2107,6 +2166,14 @@ static void load_set(u32 i) {
         if (may_say()) op1f_log(2, LOG_FILE, 45, "tape sounds: %s not read (answer %d): kept, and tried again", name, got);
         return;
     }
+    ts.ask_key[i] = sound_key(ts.list + at, (u32)got);
+    if (!take) {
+        ts.load_set = i + 1u;
+        return;
+    }
+    char path[PATH_ROOM];
+    sound_name(path, ROOT, ts.src, i, ".raw");
+    ts.load_print = raw_print(path, &ts.load_size);
     at += (u32)got;
     ts.list[at++] = ']';
     sub_name(name, ts.src);
@@ -2152,15 +2219,16 @@ static void load_look() {
     char name[NAME_ROOM];
     sound_name(name, "", ts.src, i, "");
     // A recording: the base renames it onto the slot, which takes no time. It does so for a set alone: the sound is written
-    // as one, load.json. Not out of an original's folder. The slot is no tape's in the journal before that: a start that
-    // finds it so, the recording gone from the folder and one on the slot, knows whose it is (boot_frame).
+    // as one, load.json. Not out of an original's folder. The slot is no tape's in the journal before any load: a start that
+    // finds it so, the recording gone from the folder and one on the slot, knows whose it is (boot_frame); and what a load
+    // the power cut has put there is not taken for a change of the sound the slot held before.
     u32 take = ts.src == ts.tape && sound_there(ts.src, i, ".raw") ? 1u : 0u;
-    if (take && ts.load_set != i + 1u) {
-        load_set(i);
+    if (ts.load_set != i + 1u) {
+        load_set(i, take);
         if (ts.load_set == i + 1u) ts.holder[i] = 0;
         return;
     }
-    if (take && state_open()) return;
+    if (state_open()) return;
     ts.load_set = 0;
     ts.lent &= ~b;                                        // its recording is in its tape's folder, and the slot gets another
     ts.fix &= ~b;
@@ -2183,7 +2251,7 @@ static void load_look() {
     }
     ts.asked = 0;
     if (!answer) {                                        // not now: again at the next frame
-        ts.load_set = take ? i + 1u : 0u;
+        ts.load_set = i + 1u;
         return;
     }
     load_failed(i);
@@ -2227,12 +2295,26 @@ static void fix_end(u32 told) {
     if (LOOK_FILE_SIZE(path) <= 0) {                      // no room for the copy: later
         ts.lent |= b;
         ts.lent_who[i] = ts.holder[i];
-    }
-    if (ts.fix_changed & b) ts.user |= b;                 // changed since it was kept: kept with the tape loaded
+        if (ts.fix_changed & b) ts.hash[i] = 0;           // changed since it was kept: kept once it has its recording
+        else ts.adopt |= b;
+    } else if (ts.fix_changed & b) ts.user |= b;          // the same, with the tape loaded
     else ts.adopt |= b;
     ts.fix_changed &= ~b;
     ts.moved = 1;
     if (may_say()) op1f_log(3, LOG_FILE, 51, "tape sounds: %s %u had no recording at the start: loaded again from tape %u's%s", i >= 8u ? "drum" : "synth", (i & 7u) + 1u, ts.holder[i], told ? "" : ", not told in 20 s");
+}
+
+// While a load of ours was under way he gave the slot another sound, and that one is there: it is his choice for the tape. When
+// another tape was loaded meanwhile it is that one's, and the tape left keeps its own if it still has the recording.
+static void picked_over(u32 i) {
+    u32 b = 1u << i;
+    ts.holder[i] = 0;
+    ts.hash[i] = 0;
+    ts.check &= ~b;
+    if (ts.leaving && (!ts.load_take || sound_there(ts.own_tape, i, ".raw"))) ts.late |= b;
+    else ts.user |= b;
+    ts.moved = 1;
+    if (may_say()) op1f_log(3, LOG_FILE, 52, "tape sounds: %s %u given another sound while tape %u's was loading: that one stays", i >= 8u ? "drum" : "synth", (i & 7u) + 1u, ts.own_tape);
 }
 
 static void load_end() {
@@ -2259,11 +2341,21 @@ static void load_end() {
     }
     ts.bulk &= ~b;
     ts.bad &= ~b;
+    ++ts.loads;
+    if (ts.load_take) {
+        u32 size = 0, print;
+        unit_raw(path, i);
+        print = raw_print(path, &size);
+        if (size && ts.load_size && (size != ts.load_size || print != ts.load_print)) {
+            picked_over(i);
+            return;
+        }
+    }
     ts.holder[i] = ts.own_tape;
     if (ts.load_take && !(ts.raws & b)) raw_missing(i);   // the slot's own file is its recording now
-    ts.adopt |= b;                                        // its hash is taken at once
+    ts.adopt |= b;                                        // its hash is taken at once, and held to the sound asked for
+    ts.check |= b;
     ts.user &= ~b;
-    ++ts.loads;
     if (may_say()) op1f_log(3, LOG_FILE, 44, "tape sounds: %s %u of tape %u loaded, %u ms", i >= 8u ? "drum" : "synth", (i & 7u) + 1u, ts.own_tape, ts.live - ts.load_at);
 }
 
@@ -2928,6 +3020,12 @@ static u32 kinds_of(u32 slots) {
     return ((slots & 0xffu) ? 1u : 0u) | ((slots & 0xff00u) ? 2u : 0u);
 }
 
+// The slots a tape left can wait for: those whose recording is still to be copied back, and that he gave no other sound to.
+// The look at that tape is made again for these alone, so that it always comes to its end.
+static u32 lent_due() {
+    return ts.own_tape == ts.who ? ts.lent & ~ts.skip & ~ts.late & ~ts.gone & ~ts.user : 0u;
+}
+
 static void work() {
     u32 next = RD32(WORKER_NEXT), end = RD32(WORKER_FREE), ring = next | end << 8;
     if (ring != ts.ring || next != end || RD32(WORKER_JOB)) {
@@ -2944,7 +3042,7 @@ static void work() {
             if (on) {
                 for (u32 i = 0; i < (u32)SLOTS; ++i) ts.holder[i] = 0;   // what plays is no tape's: the tape's own wait
                 ts.adopt = (u32)ALL_SLOTS;
-                ts.user = 0;
+                ts.user = ts.check = 0;
                 if (choice((u32)OPTION_SAVE, (u32)SAVE_ALL) >= (u32)SAVE_ALL) {   // every sound kept: what plays is the tape's
                     ts.adopt = 0;
                     ts.user = (u32)ALL_SLOTS;
@@ -2965,6 +3063,7 @@ static void work() {
         ts.moved = 1;
     }
     if (!boot_frame()) return;
+    ts.lent &= ~ts.user;                                  // he gave the slot another sound: nothing to copy back for it
     u32 give = raws_due();
     if (give) raws_give(give);
     if (ts.lent) lent_home();
@@ -2985,7 +3084,7 @@ static void work() {
         if (!ts.scan && !ts.again_at && ts.scan_kinds == 3u) ts.known = 1;
         if (!ts.scan && !ts.again_at && ts.all) {         // the tape left has been looked at whole
             ts.all = 0;
-            if (ts.need & ts.lent & ~ts.skip) return;     // but for these: their recordings back, then once more
+            if (ts.need & lent_due()) return;             // but for these: their recordings back, then once more
             ts.who = 0;
             ts.leaving = 0;
             ts.user = ts.late;
@@ -2997,7 +3096,7 @@ static void work() {
     if (!ts.asked) {
         if (on && ts.who && !ts.aside && (ts.load_waits || (ts.tape && ts.tape != ts.who))) {
             u32 all = choice((u32)OPTION_SAVE, (u32)SAVE_ALL) >= (u32)SAVE_ALL ? (u32)ALL_SLOTS : ts.played;
-            u32 first = ts.own_tape == ts.who ? ((all & ~ts.own) | ts.need) & ts.lent & ~ts.skip & ~ts.late & ~ts.gone & ~ts.user : 0u;
+            u32 first = ((all & ~ts.own) | ts.need) & lent_due();
             if (ts.raw_at || first) {                     // left before the recordings it is to keep too were back
                 lent_frame(first, 1);
                 return;

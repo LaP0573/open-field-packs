@@ -1,6 +1,16 @@
 {
   "changes": [
     {
+      "version": 14,
+      "date": "2027-01-01",
+      "items": [
+        "Fixed: picking other sounds right after making a tape, then loading another tape, could stop the pack until a restart.",
+        "A sound you pick on a slot while the tape's own is still loading there is the one that stays.",
+        "A power cut while going quickly between two tapes no longer puts one tape's sound in the other.",
+        "With LOAD SLOTS on 1 BY 1, a power cut right after a tape change no longer leaves a sampler or kit without its recording."
+      ]
+    },
+    {
       "version": 13,
       "date": "2026-12-30",
       "items": [
