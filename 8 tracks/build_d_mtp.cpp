@@ -33,10 +33,15 @@ static int same(const char* a, const char* b) {
 }
 
 // 1 when the name is track_5.wav .. track_8.wav (the caller then takes the track from the digit; F2 adds 7 and 8).
-extern "C" int op1f_mtp_extra_name(const char* name) asm("op1f_mtp_extra_name");
-extern "C" int op1f_mtp_extra_name(const char* name) {
+extern "C" int op1f_eight_at(int place) asm("op1f_eight_at");               // R93 (build_r93_tape_type.cpp): whether the tape at a place has eight tracks
+typedef int (*PlaceOfFn)(void* folder);                                     // 0x8fcbaebc: the place of a folder's tape, -1 for none
+#define STOCK_PLACE_OF ((PlaceOfFn)0x8fcbaebcu)
+
+extern "C" int op1f_mtp_extra_name(const char* name, void* folder) asm("op1f_mtp_extra_name");
+extern "C" int op1f_mtp_extra_name(const char* name, void* folder) {
     if (!name) return 0;
     if (!same(name, "track_5.wav") && !same(name, "track_6.wav") && !same(name, "track_7.wav") && !same(name, "track_8.wav")) return 0;
+    if (!op1f_eight_at(STOCK_PLACE_OF(folder))) return 0;
     ++op1f_mtp_extra_lookups;
     return 1;
 }

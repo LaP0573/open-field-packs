@@ -73,7 +73,8 @@ op1f_clips_key_update:
     [--SP] = R2;                            /* the id */
     SP += -12;
     R0 = R7;
-    CALL op1f_clips_key_of_object;
+    R1 = R2;                                /* R94: and the id, for a clip that goes from one list to the other */
+    CALL op1f_clips_key_of_change;
     SP += 12;
     R1 = R0;
     R2 = [SP++];

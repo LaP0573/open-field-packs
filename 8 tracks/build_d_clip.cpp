@@ -31,6 +31,7 @@
 // logging is allowed; the lines are budgeted. Counters for the measurement line: op1f_ext_lift_alls,
 // op1f_ext_drop_alls.
 
+#include "build_r94_long_tape.h"   // a tape past six minutes takes a drop there
 typedef unsigned int u32;
 typedef unsigned char u8;
 typedef int i32;
@@ -121,7 +122,7 @@ extern "C" void op1f_lift_all_ext(const i32* command) {
     i32 start = command[5];
     i32 stop = command[6];
     u32 count = (begin && end >= begin) ? (u32)(end - begin) : 0;
-    if (!count || start < 0 || !(start < stop) || stop > MAX_FRAME) {
+    if (!count || start < 0 || !(start < stop) || stop > tape_frames()) {
         say(2, 1, "lift all refused", start, stop, count);
         return;
     }
@@ -162,6 +163,7 @@ extern "C" void op1f_lift_all_ext(const i32* command) {
 
 // Stock 0x8f00ac78(command) for a vector that holds a track of 4 or more, reached through op1f_drop_all. The
 // command: the vector's begin at +8 and end at +0xc, the position at +0x14; the length is the state's.
+extern "C" volatile u32 op1f_eight_tracks asm("op1f_eight_tracks");        // R93 (build_r93_tape_type.cpp)
 extern "C" void op1f_drop_all_ext(const i32* command) asm("op1f_drop_all_ext");
 extern "C" void op1f_drop_all_ext(const i32* command) {
     const i32* begin = (const i32*)command[2];
@@ -170,7 +172,7 @@ extern "C" void op1f_drop_all_ext(const i32* command) {
     i32 length = STATE_LENGTH;
     i32 stop = position + length;
     u32 count = (begin && end >= begin) ? (u32)(end - begin) : 0;
-    if (!count || position < 0 || length <= 0 || position > MAX_FRAME || stop > MAX_FRAME) {   // stock: a level-3 line and return
+    if (!count || position < 0 || length <= 0 || position > tape_frames() || stop > tape_frames()) {   // stock: a level-3 line and return
         say(2, 4, "drop all refused (out of range)", position, stop, count);
         return;
     }
@@ -178,11 +180,15 @@ extern "C" void op1f_drop_all_ext(const i32* command) {
         say(2, 5, "drop all refused (no content)", position, stop, count);
         return;
     }
+    const u32 tracks = op1f_eight_tracks ? (u32)EIGHT_TRACKS : (u32)tape_tracks();   // R93: lifted on a tape of eight, dropped on one of four: tracks 1 to 4 alone
+    count = 0;
+    for (const i32* p = begin; p != end; ++p) if ((u32)*p < tracks) ++count;
+    if (!count) return;
     i32 chunks = (((stop - 1) >> CHUNK_SHIFT) - (position >> CHUNK_SHIFT) + 1) * (i32)count;
     op1f_take_snapshot_ex(chunks, -1);
     for (const i32* p = begin; p != end; ++p) {
         u32 track = (u32)*p;
-        if (track < EIGHT_TRACKS) STOCK_DROP_WORKER(record_of(track), track, track, position, stop, 0);
+        if (track < tracks) STOCK_DROP_WORKER(record_of(track), track, track, position, stop, 0);
     }
     STOCK_CLEAR_REGION();
     if (TRANSPORT_MODE == 0) STOCK_SET_POSITION(stop);

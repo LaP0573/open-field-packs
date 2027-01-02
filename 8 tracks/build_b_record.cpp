@@ -45,6 +45,7 @@
 // B0a's slots hold six tracks and B0b writes dirty tracks 4-5 through the extension maps.
 // Freestanding like the other units. Logging only from the GUI thread (the key handlers run there).
 
+#include "build_r94_long_tape.h"
 typedef unsigned int u32;
 typedef int i32;
 
@@ -75,7 +76,7 @@ enum {
 };
 static const char LOG_FILE[] = "../src/main/ctls/op1f_tape_record.cpp";
 
-extern "C" u32 op1f_cache_tracks asm("op1f_cache_tracks");   // 6 with the heap-1 cache, 4 after B0a's fallback
+extern "C" u32 op1f_cache_made asm("op1f_cache_made");   // 6 with the heap-1 cache, 4 after B0a's fallback
 extern "C" int op1f_ext_mix_adjust(int track, int knob, int delta) asm("op1f_ext_mix_adjust");   // B3a, build_b_mix.cpp
 extern "C" int op1f_ext_mix_toggle_mute(int track) asm("op1f_ext_mix_toggle_mute");
 extern "C" void __attribute__((weak)) op1f_ext_solo_press(u32 j) asm("op1f_ext_solo_press");   // R6g, build_r6g_solo.cpp: tape + track key j+1 holds track 5+j; weak, so a link without that unit is as before
@@ -88,6 +89,8 @@ u32 op1f_ext_track_selects;
 u32 op1f_ext_keys_blocked;
 u32 op1f_ext_monitor_blocks;
 
+extern "C" volatile u32 op1f_eight_tracks asm("op1f_eight_tracks");        // R93 (build_r93_tape_type.cpp): the loaded tape has eight tracks; 0: the firmware's four
+
 static u32 select_log_budget = LOG_BUDGET;
 static u32 block_log_budget = LOG_BUDGET;
 static i32 ext_output_scratch[128];                   // one per-track output block: left at +0, right at +0x100 bytes
@@ -95,10 +98,11 @@ static i32 ext_output_scratch[128];                   // one per-track output bl
 // TapeController::on_key_down(this, event). Returns 1 when the module took the key.
 extern "C" int op1f_tape_key_filter(void* self, const int* event) asm("op1f_tape_key_filter");
 extern "C" int op1f_tape_key_filter(void*, const int* event) {
+    if (!op1f_eight_tracks) return 0;                                   // R93: a tape of four tracks, the firmware's own keys
     int key = event[0];
     if (key >= KEY_TRACK_1 && key <= KEY_TRACK_4 && TAPE_KEY_HELD) {
         u32 track = (u32)STOCK_TRACKS + (u32)(key - KEY_TRACK_1);        // 4..7 for track keys 1..4
-        if (track < EIGHT_TRACKS && op1f_cache_tracks >= EIGHT_TRACKS) {
+        if (track < EIGHT_TRACKS && op1f_cache_made >= EIGHT_TRACKS) {
             if (&op1f_ext_solo_press != 0) op1f_ext_solo_press(track - STOCK_TRACKS);   // R6g: the hold to solo begins, before the conditions, as stock's press sets its held byte
             if (TRANSPORT_MODE != 1 && STOCK_CLIPS_IDLE()) {               // the same two conditions as stock's 0x8c0c18ec
                 SELECTED_TRACK = (i32)track;
@@ -112,7 +116,7 @@ extern "C" int op1f_tape_key_filter(void*, const int* event) {
         } else if (block_log_budget) {
             --block_log_budget;
             STOCK_LOG(2, LOG_FILE, 3, "tape key + track key %d: track %d is not available (%d-track cache)",
-                      key - KEY_TRACK_1 + 1, track + 1, op1f_cache_tracks);
+                      key - KEY_TRACK_1 + 1, track + 1, op1f_cache_made);
         }
         return 1;                                                       // never arm track 1-4 from this combination
     }
@@ -125,14 +129,15 @@ extern "C" int op1f_tape_key_filter(void*, const int* event) {
 // clip edge) and the arrows run stock for every selected track.
 extern "C" int op1f_tape_shift_key_filter(void* self, const int* event) asm("op1f_tape_shift_key_filter");
 extern "C" int op1f_tape_shift_key_filter(void*, const int* event) {
+    if (!op1f_eight_tracks) return 0;                                   // R93
     int key = event[0];
     if (key >= KEY_TRACK_1 && key <= KEY_TRACK_4 && TAPE_KEY_HELD) {
         u32 track = (u32)STOCK_TRACKS + (u32)(key - KEY_TRACK_1);
-        int done = track < EIGHT_TRACKS && op1f_cache_tracks >= EIGHT_TRACKS && op1f_ext_mix_toggle_mute((int)track);
+        int done = track < EIGHT_TRACKS && op1f_cache_made >= EIGHT_TRACKS && op1f_ext_mix_toggle_mute((int)track);
         if (!done && block_log_budget) {
             --block_log_budget;
             STOCK_LOG(2, LOG_FILE, 5, "tape key + shift + track key %d: track %d is not available (%d-track cache)",
-                      key - KEY_TRACK_1 + 1, track + 1, op1f_cache_tracks);
+                      key - KEY_TRACK_1 + 1, track + 1, op1f_cache_made);
         }
         return 1;                                                       // never toggle a stock mute from this combination
     }
@@ -148,7 +153,7 @@ extern "C" int op1f_tape_shift_key_filter(void*, const int* event) {
 // not use the track.
 extern "C" int op1f_tape_encoder_filter(void* self, int index, int delta) asm("op1f_tape_encoder_filter");
 extern "C" int op1f_tape_encoder_filter(void*, int index, int delta) {
-    if (TAPE_KEY_HELD && (index == 0 || index == 1) && op1f_ext_mix_adjust(SELECTED_TRACK, index, delta)) return 1;
+    if (op1f_eight_tracks && TAPE_KEY_HELD && (index == 0 || index == 1) && op1f_ext_mix_adjust(SELECTED_TRACK, index, delta)) return 1;
     return 0;
 }
 
@@ -168,11 +173,11 @@ extern "C" int op1f_clip_valid(const i32* record) {
     i32 track = record[0];
     i32 start = record[5];
     i32 stop = record[6];
-    if (track < 0 || track >= EIGHT_TRACKS) return 0;
+    if (track < 0 || track >= (op1f_long_now ? tape_tracks() : (int)EIGHT_TRACKS)) return 0;   // R94
     if (start < 0 || stop < 0) return 0;
     if (!(start < stop)) return 0;
-    if (!(start < MAX_FRAME)) return 0;
-    if (!(stop <= MAX_FRAME)) return 0;
+    if (!(start < tape_frames())) return 0;
+    if (!(stop <= tape_frames())) return 0;
     return 1;
 }
 

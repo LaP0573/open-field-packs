@@ -100,6 +100,8 @@ u32 op1f_tape_view_says;
 extern "C" u32 op1f_tape_view_refused OP1F_NAMED("op1f_tape_view_refused");     // frames in which it refused them
 u32 op1f_tape_view_refused;
 
+extern "C" volatile u32 op1f_tape_lanes OP1F_NAMED("op1f_tape_lanes");   // R93: 1 while the tape screen stands in eight lanes
+
 static int view_there() {
 #ifdef OP1F_HOST
     return mock_tape_view_there;
@@ -121,7 +123,7 @@ static int ruler_there() {                           // base 61 on: the record's
 // the part. A base 55 to 60 is handed 19's say: ROWS alone, the 60 bytes.
 extern "C" void op1f_tape_view_frame(const Op1fFrame* now) OP1F_NAMED("op1f_tape_view_frame");
 extern "C" void op1f_tape_view_frame(const Op1fFrame* now) {
-    if (!view_there()) return;
+    if (!view_there() || !op1f_tape_lanes) return;   // R93: a tape of four tracks has the stock screen's layout, which the base knows
     if (now == 0 || now->bytes < (u32)FRAME_LEVEL_2_BYTES || now->mode != (u32)MODE_TAPE || now->page != 0) return;
     const int ruler = ruler_there();
     const unsigned parts = ruler ? (unsigned)(OP1F_TAPE_VIEW_ROWS | OP1F_TAPE_VIEW_RULER) : (unsigned)OP1F_TAPE_VIEW_ROWS;

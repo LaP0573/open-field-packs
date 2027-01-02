@@ -9,7 +9,7 @@
 .global op1f_art_8_tracks
 .type op1f_art_8_tracks, STT_OBJECT
 op1f_art_8_tracks:
-    .long 0x31545241, 8, 24132, 29
+    .long 0x31545241, 9, 26074, 33
     .ascii "8 tracks"
     .fill 8, 1, 0
 .global op1f_art_8_tracks_path
@@ -24,20 +24,23 @@ op1f_art_8_tracks_path:
     .long 2816, 3610, 0x67f2728b    /* 8 tracks/pictures/mixer.svg.make */
     .ascii "help.svg"
     .fill 16, 1, 0
-    .long 6426, 14096, 0xd055dec3    /* 8 tracks/pictures/help.svg.make */
+    .long 6426, 14214, 0x0b880306    /* 8 tracks/pictures/help.svg.make */
     .ascii "signalflow.svg"
     .fill 10, 1, 0
-    .long 20522, 3219, 0x3fc80fe2    /* 8 tracks/pictures/signalflow.svg.make */
+    .long 20640, 3899, 0xb23d80c2    /* 8 tracks/pictures/signalflow.svg.make */
     .ascii "tape_4track.svg"
     .fill 9, 1, 0
-    .long 23741, 96, 0x33b63438    /* 8 tracks/pictures/tape_4track.svg.make */
+    .long 24539, 96, 0x33b63438    /* 8 tracks/pictures/tape_4track.svg.make */
     .ascii "tape_vintage.svg"
     .fill 8, 1, 0
-    .long 23837, 98, 0x772d9d31    /* 8 tracks/pictures/tape_vintage.svg.make */
+    .long 24635, 98, 0x772d9d31    /* 8 tracks/pictures/tape_vintage.svg.make */
     .ascii "tape_cassette.svg"
     .fill 7, 1, 0
-    .long 23935, 97, 0x9db96943    /* 8 tracks/pictures/tape_cassette.svg.make */
+    .long 24733, 97, 0x9db96943    /* 8 tracks/pictures/tape_cassette.svg.make */
     .ascii "tape_minidisk.svg"
     .fill 7, 1, 0
-    .long 24032, 100, 0x0f4eb2e2    /* 8 tracks/pictures/tape_minidisk.svg.make */
+    .long 24830, 100, 0x0f4eb2e2    /* 8 tracks/pictures/tape_minidisk.svg.make */
+    .ascii "tapebrowser.svg"
+    .fill 9, 1, 0
+    .long 24930, 1144, 0x8237c345    /* 8 tracks/pictures/tapebrowser.svg.make */
 .size op1f_art_8_tracks, .-op1f_art_8_tracks

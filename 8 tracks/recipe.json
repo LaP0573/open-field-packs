@@ -1,7 +1,7 @@
 {
-  "about": "Tape tracks 5 to 8: recording, playback, mixing, editing, undo, the disk mode's track files, the screens for eight tracks, a held track key's solo over all eight; and tapes whose files the original firmware still reads. Needs the base (base.pack) and nothing else; works together with the sidechain when that pack is there.",
+  "about": "STUDIO 8-TRACK, a type of tape with eight tracks, chosen in the tape list. Tape tracks 5 to 8: recording, playback, mixing, editing, undo, the disk mode's track files, the screens for eight tracks, a held track key's solo over all eight; and tapes whose files the original firmware still reads. Needs the base (base.pack) and nothing else; works together with the sidechain when that pack is there.",
   "name": "8 tracks",
-  "version": 29,
+  "version": 33,
   "interface": 2,
   "build": "build_r83_8_tracks",
   "sources": [
@@ -43,6 +43,11 @@
     "8 tracks/build_r92_usb_reopen.cpp",
     "8 tracks/build_r50_tape_view.cpp",
     "8 tracks/build_r6g_solo.cpp",
+    "8 tracks/build_r93_tape_type.s",
+    "8 tracks/build_r93_tape_type.cpp",
+    "8 tracks/build_r93_tape_screen.cpp",
+    "8 tracks/build_r94_long_tape.cpp",
+    "8 tracks/build_r94_long_tape.s",
     "8 tracks/build_r4c_8_tracks_card.s",
     "8 tracks/build_r4c_8_tracks_pictures.s",
     "8 tracks/build_r2_8_tracks_needs.s"
@@ -76,7 +81,11 @@
     "op1f_ext_stage_most",
     "op1f_ext_stage_off",
     "op1f_undo_join",
-    "op1f_track_level_set"
+    "op1f_track_level_set",
+    "op1f_eight_tracks",
+    "op1f_tape_long",
+    "op1f_tape_long_1",
+    "op1f_tape_pair_1"
   ],
   "pictures": [
     {
@@ -110,6 +119,10 @@
     {
       "name": "tape_minidisk.svg",
       "file": "8 tracks/pictures/tape_minidisk.svg.make"
+    },
+    {
+      "name": "tapebrowser.svg",
+      "file": "8 tracks/pictures/tapebrowser.svg.make"
     }
   ],
   "card": {
@@ -132,6 +145,14 @@
           "tape_vintage.svg",
           "tape_cassette.svg",
           "tape_minidisk.svg"
+        ]
+      },
+      {
+        "kind": "places",
+        "name": "tape-list",
+        "gives_way": true,
+        "names": [
+          "tapebrowser.svg"
         ]
       },
       {

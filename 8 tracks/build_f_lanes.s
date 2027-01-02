@@ -47,12 +47,18 @@
 .global op1f_clip_rect
 .type op1f_clip_rect, STT_FUNC
 op1f_clip_rect:
+    P2.H = op1f_tape_lanes;             /* R93: a tape of four tracks has the firmware's bars */
+    P2.L = op1f_tape_lanes;
+    R3 = [P2];
+    CC = R3 == 0;
+    IF CC JUMP .Lclip_rect_fill;
     R3 = [SP + 0xc];                    /* the top row, y - 3 */
     R3 += 1;                            /* y - 2 */
     [SP + 0xc] = R3;
     R3 = [SP + 0x10];                   /* the bottom row, y + 3 */
     R3 += -1;                           /* y + 2 */
     [SP + 0x10] = R3;
+.Lclip_rect_fill:
     P2.H = RECT_FILL;
     P2.L = RECT_FILL;
     JUMP (P2);                          /* fills the five rows, then returns to the clip draw through RETS */
@@ -70,6 +76,11 @@ op1f_clip_bar_outer:
 op1f_clip_bar_inner:
     P1 = 0x600 (X);                     /* 1.5 pixels (stock 0x800, 2.0; F5 had 0x400, 1.0) */
 .Lclip_bar_draw:
+    P2.H = op1f_tape_lanes;             /* R93 */
+    P2.L = op1f_tape_lanes;
+    R3 = [P2];
+    CC = R3 == 0;
+    IF CC JUMP .Lclip_bar_line;
     [SP + 0xc] = P1;                    /* the half-width argument, in place of stock's */
     P2 = 0x200 (X);                     /* half a pixel in 22.10 fixed point */
     P0 = R1;                            /* point 1: x at +0, y at +4 */
@@ -84,6 +95,7 @@ op1f_clip_bar_inner:
     P1 = P1 + P2;
     R3 = P1;
     [P0 + 0x4] = R3;
+.Lclip_bar_line:
     P2.H = LINE_HELPER;
     P2.L = LINE_HELPER;
     JUMP (P2);                          /* draws the overlay, then returns to the clip draw through RETS */

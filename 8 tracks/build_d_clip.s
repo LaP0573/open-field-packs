@@ -37,7 +37,14 @@
 .global op1f_lift_all_bound
 .type op1f_lift_all_bound, STT_FUNC
 op1f_lift_all_bound:
+    P2.H = op1f_eight_tracks;           /* R93: four on a tape of four tracks */
+    P2.L = op1f_eight_tracks;
+    R0 = [P2];
+    CC = R0 == 0;
     R0 = 8;                             /* the four displaced stock instructions, with the bound 8 (F2) */
+    IF !CC JUMP .Llift_all_tracks;
+    R0 = 4;
+.Llift_all_tracks:
     CC = R6 < R0;
     R4 = R6;
     R6 += 1;
@@ -60,6 +67,13 @@ op1f_lift_all:
     IF !CC JUMP .Llift_all_ext;
     JUMP .Llift_all_next;
 .Llift_all_stock:
+    [--SP] = RETS;                      /* R94: six minutes at most, what the clipboard holds */
+    [--SP] = R0;
+    SP += -12;
+    CALL op1f_long_lift;
+    SP += 12;
+    R0 = [SP++];
+    RETS = [SP++];
     P2.H = op1f_lift_all_room;          /* the instructions the hook displaced, then 0x8f009ff4 */
     P2.L = op1f_lift_all_room;
     JUMP (P2);

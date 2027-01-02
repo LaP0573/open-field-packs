@@ -45,6 +45,7 @@
 // address). Everything here runs on the tape thread (the command handlers), so logging is allowed; the lines
 // are budgeted.
 
+#include "build_r94_long_tape.h"   // a tape past six minutes takes a drop there
 typedef unsigned int u32;
 typedef unsigned short u16;
 typedef int i32;
@@ -341,11 +342,11 @@ extern "C" void op1f_clear_range_ext(u32 track, i32 start, i32 end) {
 // Stock 0x8f021038(src, dst, pos, frames) when src or dst is 4-5, reached through op1f_drop_copy.
 extern "C" void op1f_drop_copy_ext(u32 src, u32 dst, i32 pos, i32 frames) asm("op1f_drop_copy_ext");
 extern "C" void op1f_drop_copy_ext(u32 src, u32 dst, i32 pos, i32 frames) {
-    if (src >= EIGHT_TRACKS || dst >= EIGHT_TRACKS || pos < 0 || frames <= 0 || pos >= MAX_FRAME) {
+    if (src >= EIGHT_TRACKS || dst >= EIGHT_TRACKS || pos < 0 || frames <= 0 || pos >= tape_frames()) {
         refuse("drop", dst, pos, pos + frames);
         return;
     }
-    if (frames > MAX_FRAME - pos) frames = MAX_FRAME - pos;
+    if (frames > tape_frames() - pos) frames = tape_frames() - pos;
     if (!source_open(src, 0)) {
         refuse("drop (no clipboard store)", dst, pos, pos + frames);
         return;
@@ -377,11 +378,11 @@ extern "C" void op1f_drop_mix_ext(const i32* params) {
     const i32* pans = (const i32*)params[5];
     const i32* begin = state ? (const i32*)state[1] : 0;
     const i32* end = state ? (const i32*)state[2] : 0;
-    if (dst >= EIGHT_TRACKS || pos < 0 || frames <= 0 || pos >= MAX_FRAME || !vols || !pans || !begin || end < begin) {
+    if (dst >= EIGHT_TRACKS || pos < 0 || frames <= 0 || pos >= tape_frames() || !vols || !pans || !begin || end < begin) {
         refuse("drop mix", dst, pos, pos + frames);
         return;
     }
-    if (frames > MAX_FRAME - pos) frames = MAX_FRAME - pos;
+    if (frames > tape_frames() - pos) frames = tape_frames() - pos;
     u32 count = (u32)(end - begin);
     u32 total = (u32)frames;
     u32 done = 0;

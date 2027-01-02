@@ -187,6 +187,7 @@ extern "C" int op1f_usb_live(int track) {
 
 // Once a frame, inside the pack's frame function (eight_tracks_frame): the option as it stands. The option is asked for as
 // an optional name, through a pointer the compiler cannot see through; a base without options is 1-4.
+extern "C" volatile u32 op1f_eight_tracks asm("op1f_eight_tracks");        // R93 (build_r93_tape_type.cpp): the loaded tape has eight tracks; 0: the firmware's four
 typedef int (*OptionAsk)(const Op1fCard* card, unsigned option);
 #ifndef OP1F_HOST
 extern "C" int __attribute__((weak)) op1f_option(const Op1fCard* card, unsigned option) asm("op1f_option");
@@ -198,7 +199,7 @@ extern "C" void op1f_usb_tracks_frame() {
     asm volatile("" : "+d"(ask));
 #endif
     const int said = ask ? ask(&op1f_card_8_tracks, OPTION_USB_TRACKS) : ONE_TO_FOUR;
-    const unsigned char choice = said == FIVE_TO_EIGHT || said == EIGHT_MONO ? (unsigned char)said : (unsigned char)ONE_TO_FOUR;
+    const unsigned char choice = !op1f_eight_tracks ? (unsigned char)ONE_TO_FOUR : said == FIVE_TO_EIGHT || said == EIGHT_MONO ? (unsigned char)said : (unsigned char)ONE_TO_FOUR;
     if (choice == op1f_usb_choice) return;
     op1f_usb_choice = choice;
     if (!log_budget) return;

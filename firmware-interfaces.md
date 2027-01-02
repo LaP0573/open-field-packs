@@ -17,7 +17,7 @@ typedef int (*FileSizeFn)(const char* path);
 
 **The threads.** *The main thread* runs the start-up. *The display thread* draws a frame some sixty times a second; the shared part calls our frame functions from it. *The key thread* hands key presses and knob turns to the mode that is shown. *The audio thread* makes the sound, a block of 64 samples at a time, and must never wait: no log line, no file, no memory asked for there. Where the last column says "ours", it names the threads our code calls the function on today; that it is safe on another thread has not been shown.
 
-There are 150 functions bound in the sources. 69 are described below, by subject. The other 81 are listed at the end with their type and the files that bind them: their words are still to be written.
+There are 154 functions bound in the sources. 69 are described below, by subject. The other 85 are listed at the end with their type and the files that bind them: their words are still to be written.
 
 ## The log
 
@@ -185,6 +185,9 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x8d4eea84` | `void clips_load(void* store)` | `build_k_clips.cpp` |
 | `0x8d4eef00` | `void clip_remove(void* store, i32 id)` | `build_k_clips.cpp` |
 | `0x8d4f23f8` | `int db_clear(int db, const char* key)` | `build_k_clips.cpp` |
+| `0x8d4f26c8` | `int db_push(int db, const char* key, void* object)` | `build_k_clips.cpp` |
+| `0x8d4f27cc` | `int db_update(int db, const char* key, i32 id, void* object)` | `build_k_clips.cpp` |
+| `0x8d4f29ac` | `int db_erase(int db, const char* key, i32 id)` | `build_k_clips.cpp` |
 | `0x8d4f398c` | `void pick(void* record, int id)` | `build_r6c_chain.cpp` |
 | `0x8d4f3a54` | `void lfo_pick(void* record, int id)` | `build_i_lfo4.cpp` |
 | `0x8d4f4e2c` | `void apply_drum(void* descriptor)` | `build_r6c_chain.cpp` |
@@ -233,4 +236,5 @@ Each of these is called by the files named. The type is what our code hands over
 | `0x8fc809cc` | `void clear_region(void)` | `build_d_clip.cpp` |
 | `0x8fc809fc` | `void lift_region(i32 track, i32 start, i32 end, i32 flag)` | `build_d_clip.cpp` |
 | `0x8fca7b08` | `int fx_type_of(void* string)` | `build_r6c_chain.cpp` |
+| `0x8fcbaebc` | `int place_of(void* folder)` | `build_d_mtp.cpp` |
 | `0x8fcc76bc` | `void array_ctor(void* storage, int count, int size, void* ctor, void* dtor)` | `build_r6c_chain.cpp` |

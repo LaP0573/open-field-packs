@@ -264,6 +264,7 @@ extern "C" int op1f_ext_mix_center_pan(int track) {
 // lo + value / 127 x (hi - lo) from the pair, truncated and shifted left 16; the mute is value >= 64. No
 // tape-model notify (a controller can stream values): the tape JSON takes the words at its next save, as it
 // does for stock's channels.
+extern "C" volatile u32 op1f_eight_tracks asm("op1f_eight_tracks");        // R93 (build_r93_tape_type.cpp): the loaded tape has eight tracks; 0: the firmware's four
 extern "C" u32 op1f_midi_ext_changes asm("op1f_midi_ext_changes");
 u32 op1f_midi_ext_changes;
 static u32 midi_log_budget = LOG_BUDGET;
@@ -281,7 +282,7 @@ static i32 midi_law(u32 pair, u32 value) {
 extern "C" void op1f_midi_mixer(i32 channel, i32 type, i32 value) asm("op1f_midi_mixer");
 extern "C" void op1f_midi_mixer(i32 channel, i32 type, i32 value) {
     int j = ext_index(channel);
-    if (j < 0) return;
+    if (j < 0 || !op1f_eight_tracks) return;                             // R93: a tape of four tracks has no strip 5-8
     if (value < 0) value = 0;
     if (value > 127) value = 127;
     const char* what;
@@ -327,15 +328,16 @@ extern "C" int op1f_track_unmuted(int ch) {
 // `display` attribute, every node starts shown, and stock hides its own digits by code (the constructor, then
 // the first update). A missing id gets the dummy node, whose display byte absorbs the writes. (B3f; B3a-B3e
 // looked them up only when track 5/6 was first shown, so both digits stayed visible until then.)
-static void* glyph_screen;
+static void* glyph_screen;                          // R93: the screen's picture, which changes with the tape's type
 static void* glyph_nodes[EXT_TRACKS];
 static void* glyph_fallback_slot;
 static unsigned char dummy_node[0x60] __attribute__((aligned(4)));
 static const char* const GLYPH_IDS[EXT_TRACKS] = { "track5", "track6", "track7", "track8" };   // F2: 7 and 8 too
 
 static void ensure_glyphs(void* screen) {
-    if (screen == glyph_screen) return;
-    glyph_screen = screen;
+    void* picture = ((void**)screen)[1];
+    if (picture == glyph_screen) return;
+    glyph_screen = picture;
     for (int j = 0; j < EXT_TRACKS; ++j) {
         const char* id = GLYPH_IDS[j];
         void* node = STOCK_FIND_NODE(screen, id, 1);
@@ -343,7 +345,7 @@ static void ensure_glyphs(void* screen) {
         if (node) {
             *((unsigned char*)node + NODE_DISPLAY) = 0;                     // hidden until stock shows it
             STOCK_LOG(3, LOG_FILE, 4, "tape screen glyph '%s' found and hidden", id);
-        } else {
+        } else if (op1f_eight_tracks) {
             STOCK_LOG(2, LOG_FILE, 4, "tape screen glyph '%s' missing: the artwork has no digit for track %d", id, STOCK_TRACKS + j + 1);
         }
     }

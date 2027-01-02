@@ -122,7 +122,7 @@ enum {
     FRAME_BYTES = 8
 };
 
-extern "C" u32 op1f_cache_tracks asm("op1f_cache_tracks");           // 8 with the two-region cache, 4 after the fallback
+extern "C" u32 op1f_cache_made asm("op1f_cache_made");           // 8 with the two-region cache, 4 after the fallback
 extern "C" i32 op1f_ext_params[12] asm("op1f_ext_params");           // B3a (build_b_mix.cpp): volumes [0..3], pans [4..7], mute gains [8..11] of tracks 5-8
 extern "C" u16 op1f_ext_vu[4] asm("op1f_ext_vu");                   // B3a: per-track peaks of tracks 5-8, as stock's W[0x11905a34 + 2t]
 extern "C" i32 op1f_ext_loop_buffer[XFADE_TRACKS][LOOP_BUFFER_FRAMES * 2] asm("op1f_ext_loop_buffer");   // B3b (build_b_xfade.cpp)
@@ -407,7 +407,7 @@ extern "C" int op1f_read_block_ext(int speed, void* state, int rolling) {
     if (&op1f_duck_detect != 0) op1f_duck_detect(speed, w0);        // Build G: the detector over this block's frames
     ext_count = 0;
     for (u32 t = 0; t < EXT_TRACKS; ++t) { ext_any[t] = 0; ext_filled[t] = 0; }
-    if (op1f_cache_tracks >= ALL_TRACKS) {
+    if (op1f_cache_made >= ALL_TRACKS) {
         int frames_per_block = speed >> 21;                          // as stock: EXTRACT of bits 21.. of the speed
         if (frames_per_block < 0) frames_per_block = -frames_per_block;
         u32 wanted = (u32)frames_per_block + WINDOW_LEAD;

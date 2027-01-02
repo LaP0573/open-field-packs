@@ -77,6 +77,9 @@ static const char LOG_FILE[] = "../src/gui/op1f_screens.cpp";
 extern "C" i32 op1f_ext_params[3 * STRIP_SLOTS] asm("op1f_ext_params");    // build_b_mix.cpp: volumes 0-3, pans 4-7, mute gains 8-11
 extern "C" int op1f_track_unmuted(int ch) asm("op1f_track_unmuted");       // build_b_mix.cpp: six tracks
 
+extern "C" void op1f_help_layout(void* screen) asm("op1f_help_layout");    // R93 (build_r93_tape_screen.cpp): four tracks or eight
+extern "C" void op1f_flow_layout(void* screen) asm("op1f_flow_layout");
+
 extern "C" u32 op1f_help_ext_frames asm("op1f_help_ext_frames");            // help screen updates with track 5/6 selected
 u32 op1f_help_ext_frames;
 extern "C" u32 op1f_signalflow_ext_reads asm("op1f_signalflow_ext_reads");  // signal-flow level reads of track 5/6
@@ -176,6 +179,7 @@ static void gauge_update() {
 extern "C" i32 op1f_help_track_ext(u8* screen) asm("op1f_help_track_ext");
 extern "C" i32 op1f_help_track_ext(u8* screen) {
     i32 track = SELECTED_TRACK;
+    op1f_help_layout(screen);                                        // R93
     if (legend_screen != (void*)screen) {                            // once per screen object: the nodes by id
         legend_screen = screen;
         u32 found = 0;
@@ -350,6 +354,7 @@ extern "C" void* op1f_signalflow_vu_ext(u8* screen) asm("op1f_signalflow_vu_ext"
 extern "C" void* op1f_signalflow_vu_ext(u8* screen) {
     void* vector = STOCK_VU_VALUES();                                // stock's four, cleared as read, for stock's loop
     if (meter_screen != (void*)screen) meter_setup(screen);
+    op1f_flow_layout(screen);                                        // R93: behind the measuring of the meters' places
     int report = meter_log_budget && (op1f_signalflow_meter_frames % METER_LOG_EVERY) == 0;
     for (u32 j = 0; j < METERS; ++j) {
         if (!meter_line[j] && !meter_bracket[j]) continue;

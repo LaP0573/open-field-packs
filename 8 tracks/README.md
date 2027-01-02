@@ -1,10 +1,18 @@
 # 8 tracks
 
-Eight tape tracks instead of four. Tracks 5 to 8 record, play, loop, lift, drop, clear and undo just like 1 to 4, and the tape, mixer and signal-flow screens show all eight.
+A new type of tape, **STUDIO 8-TRACK**: eight tracks instead of four. Tracks 5 to 8 record, play, loop, lift, drop, clear and undo just like 1 to 4, and the tape, mixer and signal-flow screens show all eight.
+
+## Make an 8-track tape
+
+Press shift + tape to open the tape list, turn the blue knob one step past STUDIO 4-TRACK, to **STUDIO 8-TRACK**, and press NEW. Like any tape it takes one of the unit's eight places; the list loads, copies, names and deletes it as it does the others.
+
+The other types (STUDIO 4-TRACK, VINTAGE, PORTA, DISK MINI) are the unit's own again: four tracks, the unit's keys and the unit's screens. The type is chosen when a tape is made, as on the unit: a 4-track tape can't be turned into an 8-track one.
+
+**Tapes you made with an older 8 tracks:** a tape with something on tracks 5 to 8 keeps its eight tracks, whatever its type. One with nothing there is a 4-track tape from now on.
 
 ## Controls
 
-On the tape:
+On an 8-track tape:
 
 - **Hold tape + press T1 to T4**: select track 5 to 8. T1 to T4 on their own still pick 1 to 4.
 - **Hold tape + hold T1 to T4**: solo track 5 to 8, the same way holding T1 to T4 solos 1 to 4. Hold several to solo them together.
@@ -23,6 +31,8 @@ The unit can send its tape tracks to a computer separately, but only four of the
 - **5-8**: tracks 5 to 8 in stereo, in place of 1 to 4.
 - **8 MONO**: all eight at once, one channel each. Track 1 is on the first track channel, track 2 on the next, and so on to track 8.
 
+While a 4-track tape is loaded, the unit sends tracks 1 to 4, whatever you picked.
+
 USB MODE has to be on 8 CH (the tracks alone) or 10 CH (the stereo mix first, then the tracks). On 2 CH the computer only gets the stereo mix, with all eight tracks in it.
 
 - To record all eight in stereo, take two passes: one on 1-4, one on 5-8.
@@ -36,7 +46,7 @@ The setting is kept when you switch the unit off.
 
 Everything stays with the tape: the audio, the clips, the volume and pan of 5 to 8, and which track was selected. Mutes aren't saved, same as stock.
 
-In disk mode, each tape folder shows `track_5.wav` to `track_8.wav` next to the usual four.
+In disk mode, the folder of an 8-track tape shows `track_5.wav` to `track_8.wav` next to the usual four.
 
 ## When the disk is full
 
@@ -50,13 +60,42 @@ On an older open-field your tapes are kept the same way, but the screen says not
 
 ## Without the pack
 
-The stock firmware still plays the tape: tracks 1 to 4 are stored exactly the way it stores them, and 5 to 8 sit beside them in files it leaves alone.
+The stock firmware shows an 8-track tape as a STUDIO 4-TRACK tape and still plays it: tracks 1 to 4 are stored exactly the way it stores them, and 5 to 8 sit beside them in files it leaves alone.
 
 One thing to watch: if you record on that tape without the pack, the firmware may reuse tape that tracks 5 to 8 were using. When the pack is back, those parts of 5 to 8 play silence. Tracks 1 to 4 are never touched.
 
 ## Not tried on a unit yet
 
 A playing tape recorded over USB with the USB TRACKS setting (live notes only so far, see version 29), MIDI control of tracks 5 to 8 (channels 5 to 8 should set their level, pan and mute), and the cassette and mini-disc tape styles with eight tracks. Importing a file onto `track_5.wav` to `track_8.wav` in disk mode is not supported: don't.
+
+## Versions 31 to 33
+
+- **31 and 33** make room for longer tapes, for packs that bring them: four tracks and twelve minutes ([disk mini max](https://github.com/Reverdy-Carrasco/disk-mini-max)), and two tracks and twenty-four minutes ([mixtape](https://github.com/Reverdy-Carrasco/mixtape), which needs `disk mini max` too next to this pack). What is past six minutes is kept where tracks 5 to 8 are on a STUDIO 8-TRACK tape. Without such a pack nothing changes.
+- **32** fixes a copy of a tape (shift + NEW): tracks 5 to 8 keep their levels and pans. They went back to 99 and centre.
+
+With 29 or older, don't open or record on one of those longer tapes: it takes the same room for tracks 5 to 8.
+
+Version 33 has run in an emulator of the unit with 16 packs: takes on tracks 1, 6 and 8, lift, drop, undo and a copy came out the same as with 32. It also runs on a unit.
+
+### For other packs: a longer tape
+
+`op1f_tape_long(on)` says which tape is about to be opened; call it before the tape's store is opened. 1: four tracks and twelve minutes. 3: two tracks and twenty-four minutes. 0: any other tape. Call it once with 2, or with 4 for the second kind, before any tape is opened, to say that such a type is there. Your pack gives the firmware the tape's length. Declare it weak, and look for the words `op1f_tape_long_1` (31 or newer) and `op1f_tape_pair_1` (33 or newer).
+
+## Version 30
+
+Eight tracks become a choice: until 29 every tape had them, now a tape has them when you make it a STUDIO 8-TRACK (see the top of this page). On such a tape nothing changes from 29: the same keys, screens and sound. On every other tape the unit is stock.
+
+A tape that a pack makes without asking you for a type, such as a scratch tape, has as many tracks as the tape you were on. Dropping what you lifted from all tracks of an 8-track tape onto a 4-track one drops tracks 1 to 4.
+
+Two things to know. With sidechain, the duck page shows eight meters on a 4-track tape too. And with a pack that draws the tape list itself (op-1 tape 9, vtape), the title says STUDIO 8-TRACK but the picture under it is the 4-track machine. On the blue knob, the list now goes one type at a time, however fast you turn.
+
+Version 30 has run in an emulator of the unit on open-field. On 4-track tapes, the tape, mixer, help and signal-flow screens matched the stock unit's pixel for pixel, also after switching from an 8-track tape; on an 8-track tape they matched version 29's. Making, loading, copying and deleting 8-track tapes, tapes recorded with 29, a restart, disk mode's list of files, and running with op-1 tape, tape recall, scratch tape, sidechain and tape automation were tried too, as were undo and redo on both kinds of tape, with no fault in the log. It has also run on a unit with 98 packs, on open-field 0.58: making an 8-track tape and switching between it and a 4-track one.
+
+To go back, copy 8 tracks 29 over it: [its file is at commit `554e722`](https://github.com/LaP0573/open-field-packs/raw/554e72229df76134a20c4dc24cd4582888c0809d/8%20tracks.pack).
+
+### For other packs: four tracks or eight
+
+`op1f_eight_tracks` is a 32-bit word: 1 while the loaded tape has eight tracks, 0 while it has four. It's set as a tape is loaded, before the base tells your pack of the load. Read it, never write it, and declare it weak: where the name isn't there but `op1f_ext_params` is, 8 tracks is older than 30 and every tape has eight. `op1f_cache_tracks` (8 or 4) and `op1f_ext_api` (1 or 0) follow the tape too, so read them each time, not once at the start. In the tape's json the type is a studio tape's, with a member beside it, `"op1f_8_tracks": 1`.
 
 ## Version 29
 
@@ -85,7 +124,7 @@ To go back, copy 8 tracks 26 over it: [its file is at commit `40ee247`](https://
 `op1f_track_level_set(track, level)`: `track` is 5 to 8, `level` 0 to `0x7FFFFFFF`, the scale of tracks 1 to 4 (the mixer shows `0x7FFFFFFF` as 99, `0x5A820000` as 70). Call it from your pack's frame function, never from the audio thread.
 
 - It answers 1 when it's done: the track plays at that level from the next block of sound on, ramped like a turn of the knob, the mixer shows it, and it's saved with the tape a moment later. Like the knob, a level set just before the unit leaves a tape (up to about two seconds, when it's busy) may not make it into that tape: it then comes back with the level it had before.
-- It answers 0 when nothing was changed: there's no such track or level, or it's too early. A new tape or a copy starts with tracks 5 to 8 at 99, and 8 tracks sets that a moment after the tape is loaded, so a level set before then would be lost. The same goes while a tape is being changed and while disk mode is open. Try again at your next frame, and stop trying when the base tells you another tape was loaded: that one has levels of its own.
+- It answers 0 when nothing was changed: there's no such track or level, or it's too early. A new tape starts with tracks 5 to 8 at 99 and a copy, from version 32 on, with its original's levels, and 8 tracks sets that a moment after the tape is loaded, so a level set before then would be lost. The same goes while a tape is being changed and while disk mode is open. Try again at your next frame, and stop trying when the base tells you another tape was loaded: that one has levels of its own.
 
 ```cpp
 extern "C" int __attribute__((weak)) op1f_track_level_set(int track, unsigned level) asm("op1f_track_level_set");
