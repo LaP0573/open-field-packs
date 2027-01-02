@@ -57,7 +57,18 @@
 op1f_mtp_populate_bound:
     R3 = 8;                             /* the four displaced stock instructions, with the bound 8 (F2) */
     CC = R6 < R3;
-    IF CC JUMP .Lpopulate_loop;
+    IF !CC JUMP .Lpopulate_end;
+    R3 = 4;                             /* R93: behind the fourth, whether the tape has eight: R4 is its number, 1 to 8 */
+    CC = R6 == R3;
+    IF !CC JUMP .Lpopulate_loop;
+    R0 = R4;
+    R0 += -1;
+    SP += -12;
+    CALL op1f_eight_at;
+    SP += 12;
+    CC = R0 == 0;
+    IF !CC JUMP .Lpopulate_loop;
+.Lpopulate_end:
     R0 = [FP - 0x68];
     P2.H = POPULATE_CONTINUE;
     P2.L = POPULATE_CONTINUE;
@@ -73,6 +84,7 @@ op1f_mtp_populate_bound:
 op1f_mtp_name_bound:
     CC = R0 == 0;                       /* the strcmp with "track_4.wav" */
     IF CC JUMP .Lname_found;
+    R1 = R6;                            /* R93: the folder, for its tape */
     R0 = R7;                            /* the name */
     CALL op1f_mtp_extra_name;           /* 1 for track_5.wav and track_6.wav; R5-R7 preserved */
     CC = R0 == 0;
@@ -125,10 +137,29 @@ op1f_mtp_partition_bound:
 op1f_unmap_chunk:
     CC = R0 < 4 (IU);
     IF !CC JUMP .Lunmap_ext;
+    P2.H = op1f_long_now;               /* R94: on a long tape a chunk past six minutes stands in another table */
+    P2.L = op1f_long_now;
+    R3 = [P2];
+    CC = R3 == 0;
+    IF CC JUMP .Lunmap_stock;
+    P2.H = op1f_long_unmap;
+    P2.L = op1f_long_unmap;
+    JUMP (P2);
+.global op1f_stock_unmap
+.type op1f_stock_unmap, STT_FUNC
+op1f_stock_unmap:
+.Lunmap_stock:
     P2.H = op1f_unmap_chunk_room;       /* the instructions the hook displaced, then 0x8fc20c68 */
     P2.L = op1f_unmap_chunk_room;
     JUMP (P2);
-.Lunmap_ext:
+.Lunmap_ext:                            /* R94: nobody unmaps tracks 5 to 8 of a long tape: they are its second half */
+    P2.H = op1f_long_now;
+    P2.L = op1f_long_now;
+    R3 = [P2];
+    CC = R3 == 0;
+    IF CC JUMP .Lunmap_ext_go;
+    RTS;
+.Lunmap_ext_go:
     P2.H = op1f_ext_unmap_chunk;
     P2.L = op1f_ext_unmap_chunk;
     JUMP (P2);

@@ -22,7 +22,7 @@ op1f_card_8_tracks_level:
 .global op1f_card_8_tracks
 .type op1f_card_8_tracks, STT_OBJECT
 op1f_card_8_tracks:
-    .long 0x44524143, 64, 7, 29
+    .long 0x44524143, 64, 7, 33
     .ascii "8 tracks"
     .fill 8, 1, 0
     .long eight_tracks_frame
@@ -32,14 +32,15 @@ op1f_card_8_tracks:
     .long 0
     .long 0
     .long op1f_card_8_tracks_asks
-    .long 3
+    .long 4
 .size op1f_card_8_tracks, .-op1f_card_8_tracks
 .global op1f_card_8_tracks_asks
 .type op1f_card_8_tracks_asks, STT_OBJECT
 op1f_card_8_tracks_asks:
     .long 5, 36, op1f_card_8_tracks_ask_0
-    .long 6, 324, op1f_card_8_tracks_ask_1
-    .long 10, 708, op1f_card_8_tracks_ask_2
+    .long 5, 36, op1f_card_8_tracks_ask_1
+    .long 6, 324, op1f_card_8_tracks_ask_2
+    .long 10, 708, op1f_card_8_tracks_ask_3
 .size op1f_card_8_tracks_asks, .-op1f_card_8_tracks_asks
 .global op1f_card_8_tracks_ask_0
 .type op1f_card_8_tracks_ask_0, STT_OBJECT
@@ -75,6 +76,23 @@ op1f_card_8_tracks_ask_0_names:
 .global op1f_card_8_tracks_ask_1
 .type op1f_card_8_tracks_ask_1, STT_OBJECT
 op1f_card_8_tracks_ask_1:
+    .long 36
+    .ascii "tape-list"
+    .fill 7, 1, 0
+    .long 1
+    .long 0
+    .long 1
+    .long op1f_card_8_tracks_ask_1_names
+.size op1f_card_8_tracks_ask_1, .-op1f_card_8_tracks_ask_1
+.global op1f_card_8_tracks_ask_1_names
+.type op1f_card_8_tracks_ask_1_names, STT_OBJECT
+op1f_card_8_tracks_ask_1_names:
+    .ascii "tapebrowser.svg"
+    .fill 9, 1, 0
+.size op1f_card_8_tracks_ask_1_names, .-op1f_card_8_tracks_ask_1_names
+.global op1f_card_8_tracks_ask_2
+.type op1f_card_8_tracks_ask_2, STT_OBJECT
+op1f_card_8_tracks_ask_2:
     .long 324
     .ascii "tape"
     .fill 12, 1, 0
@@ -89,10 +107,10 @@ op1f_card_8_tracks_ask_1:
     .fill 22, 1, 0
     .long 4
     .fill 216, 1, 0
-.size op1f_card_8_tracks_ask_1, .-op1f_card_8_tracks_ask_1
-.global op1f_card_8_tracks_ask_2
-.type op1f_card_8_tracks_ask_2, STT_OBJECT
-op1f_card_8_tracks_ask_2:
+.size op1f_card_8_tracks_ask_2, .-op1f_card_8_tracks_ask_2
+.global op1f_card_8_tracks_ask_3
+.type op1f_card_8_tracks_ask_3, STT_OBJECT
+op1f_card_8_tracks_ask_3:
     .long 708
     .ascii "8_tracks"
     .fill 8, 1, 0
@@ -115,4 +133,4 @@ op1f_card_8_tracks_ask_2:
     .fill 8, 1, 0
     .fill 8, 1, 0
     .fill 588, 1, 0
-.size op1f_card_8_tracks_ask_2, .-op1f_card_8_tracks_ask_2
+.size op1f_card_8_tracks_ask_3, .-op1f_card_8_tracks_ask_3

@@ -283,10 +283,13 @@ static void read_meters() {
 }
 
 void op1f_undo_join_frame(u32 ms);   // 26: a join of undo steps left on too long is ended (build_b_storage.cpp)
+extern "C" void op1f_tape_layout_frame() OP1F_NAMED("op1f_tape_layout_frame");   // R93 (build_r93_tape_screen.cpp)
+extern "C" void op1f_list_parts_frame() OP1F_NAMED("op1f_list_parts_frame");     // R93 (build_r93_tape_type.cpp)
 extern "C" void eight_tracks_frame(const Op1fFrame* now) OP1F_NAMED("eight_tracks_frame");
 extern "C" void eight_tracks_frame(const Op1fFrame* now) {
     int framed = now != 0 && now->bytes >= (unsigned)FRAME_LEVEL_1_BYTES;    // a frame of level 1 at the least: its mode, clock and popup
     if (framed && op1f_mixer_page && now->mode != (unsigned)MODE_MIXER) op1f_mixer_page = 0;   // the key's release went elsewhere
+    op1f_tape_layout_frame();                                         // R93: the tape screen in four lanes or eight, before it is asked below
     if (framed && solo_there()) op1f_solo_frame(now->mode);           // R6g: out of the tape, no hold of tracks 5-8 lasts
     if (framed && &op1f_tape_view_frame != 0) op1f_tape_view_frame(now);   // R50: the eight lanes, to the base's tape view
     if (&op1f_ext_stages_frame != 0) op1f_ext_stages_frame();         // R72: a line for a stage joined or switched off
@@ -299,6 +302,7 @@ extern "C" void eight_tracks_frame(const Op1fFrame* now) {
     op1f_xmap_frame();                                                // binds the mounted tape's extension file to its json
     if (!framed) return;
     op1f_undo_join_frame(now->ms);
+    op1f_list_parts_frame();                                          // R93: the tape list's picture
     if (!state.started) {
         state.started = 1;
         state.window_from = now->ms;
@@ -316,6 +320,8 @@ extern "C" void eight_tracks_frame(const Op1fFrame* now) {
     if (why) say(why);
 }
 
+extern "C" int op1f_tape_pictures_eight(const char* name) OP1F_NAMED("op1f_tape_pictures_eight");   // R93: whether the tape pictures asked for now are ours
+
 static int same(const char* a, const char* b) {
     while (*a && *a == *b) { ++a; ++b; }
     return *a == *b;
@@ -327,5 +333,6 @@ static int same(const char* a, const char* b) {
 extern "C" const char* op1f_art_pick_8_tracks(const char* name) OP1F_NAMED("op1f_art_pick_8_tracks");
 extern "C" const char* op1f_art_pick_8_tracks(const char* name) {
     if (name != 0 && sidechain_runs() && same(name, "signalflow.svg")) return 0;
+    if (name != 0 && name[0] == 't' && name[4] != 'b' && !op1f_tape_pictures_eight(name)) return 0;   // R93: tape.svg and the types' own, as the unit has them
     return name;
 }

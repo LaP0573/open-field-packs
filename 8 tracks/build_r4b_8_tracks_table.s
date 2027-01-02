@@ -79,12 +79,35 @@ op1f_boot_table:
     .long 0x00000012, 0x8d4ee506, op1f_clips_key_push, 0x9f7d109d, 0    /* A call to our stub, which names the firmware's list for a clip of tracks 1 to 4 and a list of our own for a clip of tracks 5 to 8. */
     .long 0x00000012, 0x8d4ee91c, op1f_clips_key_update, 0x9f7d109d, 0    /* A call to our stub, which names the firmware's list for a clip of tracks 1 to 4 and a list of our own for a clip of tracks 5 to 8. */
     .long 0x00000012, 0x8d4eeeec, op1f_clips_key_erase, 0x9f7d109d, 0    /* A call to our stub, which names the firmware's list for a clip of tracks 1 to 4 and a list of our own for a clip of tracks 5 to 8. */
-    .long 0x00000012, 0x8c0b4600, op1f_clips_load, 0x24b4cc54, 0    /* A call to ours, which makes the firmware's call and then loads our own list of the clips of tracks 5 to 8. */
-    .long 0x00000012, 0x8c0d6cd0, op1f_clips_load, 0x24b4cc54, 0    /* A call to ours, which makes the firmware's call and then loads our own list of the clips of tracks 5 to 8. */
+    .long 0x00000012, 0x8c0b4600, op1f_clips_load, 0x24b4cc54, 0    /* A call to ours, which makes the firmware's call and then loads our own list of the clips of tracks 5 to 8, and says whether the tape has four tracks or eight. */
+    .long 0x00000012, 0x8c0d6cd0, op1f_clips_load_tape, 0x24b4cc54, 0    /* A call to our stub, which notes whether the tape was just made and goes on in ours: the firmware's call, then our own list of the clips of tracks 5 to 8, then whether the tape has four tracks or eight. */
     .long 0x00000012, 0x8c0d6ea0, op1f_tape_seconds, 0x790b3215, 0    /* A call to ours, which counts the clips of all eight tracks. */
     .long 0x00000012, 0x8c0d84ae, op1f_tape_clone, 0x269d869b, 0    /* A call to ours, which makes the firmware's call and then copies tracks 5 to 8. */
     .long 0x00000011, 0x11a0820c, op1f_solo_block, 0x0ac8dd2d, 0    /* A call to ours, which makes the firmware's call and then applies the same solo over tracks 1 to 8: a track 5 to 8 held with the tape key solos too, and a solo leaves out tracks 5 to 8 that are not held. */
     .long 0x00000010, 0x84010250, op1f_tape_key_up, 0x5ec95481, 0    /* Ours notes that a track key held with the tape key is let go, which ends the solo of its track 5 to 8; the firmware's own handler then runs for every key. */
+    .long 0x00000012, 0x8c0d71c6, op1f_list_place, 0x70ccca87, 0    /* A call to ours: the place of the type in the list's order, with STUDIO 8-TRACK right behind STUDIO 4-TRACK. */
+    .long 0x00000012, 0x8c0d7254, op1f_list_type_at, 0x9bd8d44d, 0    /* A call to ours: the firmware's answer, and our own number for a studio tape with eight tracks. */
+    .long 0x00000012, 0x8c0d7650, op1f_list_type_now, 0xae470403, 0    /* A call to ours: the firmware's answer, and our own number for a studio tape with eight tracks. */
+    .long 0x00000014, 0x8c0d76c4, op1f_list_knob, 0x278dbbd2, 0    /* Replaced by ours: the same steps with one type more, in the list's order. */
+    .long 0x00000012, 0x8c0d7a72, op1f_list_format, 0x49852c40, 0    /* A call to ours: the firmware's call, and for STUDIO 8-TRACK a studio tape whose settings file says that it has eight tracks. */
+    .long 0x00000012, 0x8c0d85a0, op1f_list_type_at, 0x9bd8d44d, 0    /* A call to ours, as in the list's rows. */
+    .long 0x00000012, 0x8c0d85f0, op1f_list_type_at, 0x9bd8d44d, 0    /* A call to ours, as in the list's rows. */
+    .long 0x00000012, 0x8c0d8688, op1f_list_type_now, 0xae470403, 0    /* A call to ours, as in the opening of the list. */
+    .long 0x00080014, 0x8fc868cc, op1f_list_show, 0xd0a987f0, op1f_list_show_room    /* A jump to ours, which has STUDIO 8-TRACK drawn as the studio type with a title of our own; it goes on in the firmware's function through a trampoline. */
+    .long 0x00000012, 0x8fc86bd6, op1f_list_bar, 0xf918664c, 0    /* A call to our stub: the same product with the type's place in the list's order. */
+    .long 0x00000010, 0x848da6b4, op1f_list_title, 0x16dfcb09, 0    /* Ours hands the drawing the firmware's own title, or ours for STUDIO 8-TRACK. */
+    .long 0x00000014, 0x8fc21280, op1f_slot_of, 0x61fad854, 0    /* Replaced by ours, over a table of 1,938 chunks. */
+    .long 0x00000014, 0x8fc2149a, op1f_slot_wanted, 0x1404e953, 0    /* Replaced by ours, over the same table. */
+    .long 0x00000012, 0x8fc21552, op1f_slot_bound, 0xb9c0da1d, 0    /* A call to our stub: the last chunk of a long tape's track, on one. */
+    .long 0x00000012, 0x8fc2155c, op1f_slots_p0, 0x0e7ceed6, 0    /* A call to our stub: the address of ours. */
+    .long 0x00080014, 0x8f00a788, op1f_lift_one, 0x52ca5063, op1f_lift_one_room    /* A jump to our stub, which keeps a lift of a long tape to six minutes; the handler goes on through a trampoline. */
+    .long 0x00000012, 0x8c0c1b66, op1f_long_save_in, 0x03d22449, 0    /* The same, kept to six minutes for the firmware on a long tape, and the true one beside it. */
+    .long 0x00000012, 0x8c0c1b92, op1f_long_save_out, 0x763d8446, 0    /* As the loop's start. */
+    .long 0x00000012, 0x8c0c1bbe, op1f_long_head_r3, 0x6243bdef, 0    /* As the loop's start. */
+    .long 0x00000012, 0x8c0c34b2, op1f_long_number, 0x84ffe917, 0    /* The firmware's number, or on a long tape the true one. */
+    .long 0x00000012, 0x8c0c34ce, op1f_long_number, 0xd04454c5, 0    /* As the loop's start. */
+    .long 0x00000012, 0x8c0c3528, op1f_long_number, 0xe1438009, 0    /* As the loop's start. */
+    .long 0x00000012, 0x8fcadd8c, op1f_mtp_chunks_bound, 0x7ad8d9c7, 0    /* A call to our stub: the last chunk of a long tape's track, on one. */
 .size op1f_boot_table, .-op1f_boot_table
 .global op1f_boot_table_end
 .type op1f_boot_table_end, STT_OBJECT

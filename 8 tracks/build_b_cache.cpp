@@ -20,7 +20,7 @@
 // boundary; the heap block is rounded up).
 //
 // If the heap allocation fails the stock layout and base are used, the extension tracks stay off
-// (op1f_cache_tracks = 4) and a warning is logged, as B0a did.
+// (op1f_cache_made = 4) and a warning is logged, as B0a did.
 
 typedef unsigned int u32;
 typedef unsigned short u16;
@@ -50,7 +50,8 @@ struct Slot {                 // tape_chunks.cpp slot descriptor, 28 bytes
 #define SLOTS ((Slot*)0x84c68ae8u)                       // 24 descriptors
 #define LRU_HEAD (*(volatile Slot**)0x848ced58u)
 #define LRU_TAIL (*(volatile Slot**)0x848ced5cu)
-#define SLOT_BY_LOGICAL ((volatile Slot**)0x848ced60u)   // 969 entries
+extern "C" struct Slot* volatile op1f_slots[3876] asm("op1f_slots");   // R94: in place of the firmware's 969 at 0x848ced60
+#define SLOT_BY_LOGICAL op1f_slots
 #define INIT_FLAG (*(volatile unsigned char*)0x848cfc84u)
 
 enum {
@@ -66,12 +67,12 @@ enum {
 static const u32 STOCK_CACHE_BASE = 0x8f021280u;
 static const char LOG_FILE[] = "../src/dsp/op1f_tape_cache.cpp";
 
-// op1f_cache_tracks is read by the storage, play and key units (8 with both regions, 4 after the fallback).
+// op1f_cache_made is read by the storage, play and key units (8 with both regions, 4 after the fallback).
 // op1f_cache_base is the heap-1 block (slots 12-23); the stock region holds slots 0-11.
 extern "C" unsigned char* op1f_cache_base asm("op1f_cache_base");
-extern "C" u32 op1f_cache_tracks asm("op1f_cache_tracks");
+extern "C" u32 op1f_cache_made asm("op1f_cache_made");
 unsigned char* op1f_cache_base;
-u32 op1f_cache_tracks;
+u32 op1f_cache_made;
 
 static void allocate_cache() {
     if (op1f_cache_base) return;                     // stock calls init once; keep the block if it ever runs again
@@ -81,21 +82,21 @@ static void allocate_cache() {
         u32 address = (u32)block;
         address = (address + ALIGN - 1) & ~(u32)(ALIGN - 1);
         op1f_cache_base = (unsigned char*)address;
-        op1f_cache_tracks = EIGHT_TRACKS;
+        op1f_cache_made = EIGHT_TRACKS;
         STOCK_LOG(3, LOG_FILE, 1, "tape cache: %d slots x %d tracks: %d at 0x%08x (stock region), %d at 0x%08x (heap %d block 0x%08x, %u bytes)",
                   SLOT_COUNT, EIGHT_TRACKS, STOCK_REGION_SLOTS, STOCK_CACHE_BASE, SLOT_COUNT - STOCK_REGION_SLOTS,
                   address, HEAP_INDEX, (u32)block, bytes + ALIGN);
     } else {
         op1f_cache_base = (unsigned char*)STOCK_CACHE_BASE;
-        op1f_cache_tracks = STOCK_TRACKS;
+        op1f_cache_made = STOCK_TRACKS;
         STOCK_LOG(1, LOG_FILE, 2, "tape cache: heap %d allocation of %u bytes failed, stock 4-track layout kept",
                   HEAP_INDEX, bytes + ALIGN);
     }
 }
 
 static unsigned char* slot_data(u32 i) {
-    u32 stride = op1f_cache_tracks * TRACK_BYTES;    // 1 MiB with eight tracks, 512 KiB after the fallback
-    if (op1f_cache_tracks != EIGHT_TRACKS) return (unsigned char*)STOCK_CACHE_BASE + i * stride;   // stock's layout
+    u32 stride = op1f_cache_made * TRACK_BYTES;    // 1 MiB with eight tracks, 512 KiB after the fallback
+    if (op1f_cache_made != EIGHT_TRACKS) return (unsigned char*)STOCK_CACHE_BASE + i * stride;   // stock's layout
     if (i < STOCK_REGION_SLOTS) return (unsigned char*)STOCK_CACHE_BASE + i * stride;
     return op1f_cache_base + (i - STOCK_REGION_SLOTS) * stride;
 }
@@ -125,6 +126,7 @@ extern "C" void op1f_tape_chunks_init() {
         LRU_TAIL = slot;
         previous = slot;
     }
-    for (u32 l = 0; l < CHUNKS_PER_TRACK; ++l) SLOT_BY_LOGICAL[l] = 0;
+    for (u32 l = 0; l < 4 * CHUNKS_PER_TRACK; ++l) SLOT_BY_LOGICAL[l] = 0;
+    for (u32 l = 0; l < CHUNKS_PER_TRACK; ++l) ((volatile u32*)0x848ced60u)[l] = 0;
     INIT_FLAG = 1;
 }

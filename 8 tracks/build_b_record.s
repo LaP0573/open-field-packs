@@ -206,6 +206,29 @@ op1f_saved_track_r1:
 op1f_tape_io_read:
     CC = R0 < 4 (IU);
     IF !CC JUMP .Lread_ext;
+    P2.H = op1f_long_now;               /* R94: a range past six minutes of a long tape */
+    P2.L = op1f_long_now;
+    R3 = [P2];
+    CC = R3 == 0;
+    IF CC JUMP .Lread_stock;
+    CC = R3 == 1;
+    IF CC JUMP .Lread_four;
+    CC = R0 < 2 (IU);                   /* a tape of two tracks: the other two are not there */
+    IF !CC JUMP .Lread_long;
+.Lread_four:
+    R3 = R1 + R2;
+    P2.H = 0x0792;
+    P2.L = 0x0000;
+    [--SP] = R4;
+    R4 = P2;
+    CC = R3 <= R4 (IU);
+    R4 = [SP++];
+    IF CC JUMP .Lread_stock;
+.Lread_long:
+    P2.H = op1f_long_io_read;
+    P2.L = op1f_long_io_read;
+    JUMP (P2);
+.Lread_stock:
     P2.H = op1f_tape_io_read_room;      /* the instructions the hook displaced, then 0x8fc200b4 */
     P2.L = op1f_tape_io_read_room;
     JUMP (P2);
@@ -214,6 +237,13 @@ op1f_tape_io_read:
     P2.L = op1f_tape_io_read_ext;
     JUMP (P2);
 .size op1f_tape_io_read, .-op1f_tape_io_read
+.global op1f_stock_io_read
+.type op1f_stock_io_read, STT_FUNC
+op1f_stock_io_read:                       /* R94: the firmware's own, for a range within six minutes */
+    P2.H = op1f_tape_io_read_room;
+    P2.L = op1f_tape_io_read_room;
+    JUMP (P2);
+.size op1f_stock_io_read, .-op1f_stock_io_read
 
 /* Replaces the entry of tape_io_write 0x8fc21d1c. */
 .global op1f_tape_io_write
@@ -221,6 +251,29 @@ op1f_tape_io_read:
 op1f_tape_io_write:
     CC = R0 < 4 (IU);
     IF !CC JUMP .Lwrite_ext;
+    P2.H = op1f_long_now;               /* R94: a range past six minutes of a long tape */
+    P2.L = op1f_long_now;
+    R3 = [P2];
+    CC = R3 == 0;
+    IF CC JUMP .Lwrite_stock;
+    CC = R3 == 1;
+    IF CC JUMP .Lwrite_four;
+    CC = R0 < 2 (IU);                   /* a tape of two tracks: the other two are not there */
+    IF !CC JUMP .Lwrite_long;
+.Lwrite_four:
+    R3 = R1 + R2;
+    P2.H = 0x0792;
+    P2.L = 0x0000;
+    [--SP] = R4;
+    R4 = P2;
+    CC = R3 <= R4 (IU);
+    R4 = [SP++];
+    IF CC JUMP .Lwrite_stock;
+.Lwrite_long:
+    P2.H = op1f_long_io_write;
+    P2.L = op1f_long_io_write;
+    JUMP (P2);
+.Lwrite_stock:
     P2.H = op1f_tape_io_write_room;     /* the instructions the hook displaced, then 0x8fc20224 */
     P2.L = op1f_tape_io_write_room;
     JUMP (P2);
@@ -229,6 +282,13 @@ op1f_tape_io_write:
     P2.L = op1f_tape_io_write_ext;
     JUMP (P2);
 .size op1f_tape_io_write, .-op1f_tape_io_write
+.global op1f_stock_io_write
+.type op1f_stock_io_write, STT_FUNC
+op1f_stock_io_write:                       /* R94: the firmware's own, for a range within six minutes */
+    P2.H = op1f_tape_io_write_room;
+    P2.L = op1f_tape_io_write_room;
+    JUMP (P2);
+.size op1f_stock_io_write, .-op1f_stock_io_write
 
 /* 4. The clip-edge crossfades. At record stop (and after a drop) stock blends the audio outside a clip's
  *    edges into the clip through tape_c's crossfade writer 0x8f01dec4(track, from, to, padding, direction) or,

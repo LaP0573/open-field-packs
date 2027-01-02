@@ -76,6 +76,7 @@ extern "C" void op1f_tape_clone(int source, int destination, ProgressFn progress
 extern "C" u32 op1f_copy_counts[6] asm("op1f_copy_counts");
 u32 op1f_copy_counts[6];                         // copies, with tracks 5 to 8, chunks copied, stock's copy not landed or no map, failures, nothing to copy
 
+extern "C" volatile u32 op1f_tape_chosen asm("op1f_tape_chosen");       // R93: the copy says itself what it is, its json is the original's
 static u32 log_budget = LOG_BUDGET;
 
 static void partition_name(char* name, int tape) {       // "tapeNN.raw", NN = tape + 1, as 0x8d4fa4f8 makes it
@@ -96,6 +97,8 @@ static void say(int level, int line, const char* what, int source, int destinati
 
 // In place of the tape list's call of stock's clone.
 void op1f_tape_clone(int source, int destination, ProgressFn progress, u32 fourth) {
+    op1f_tape_chosen = 1;
+    if (fourth > 8u) fourth = 2u;                    // R94: the list's number of MIXTAPE, which the firmware does not know: as PORTA, which it is made as
     STOCK_CLONE(source, destination, progress, fourth);
     ++op1f_copy_counts[0];
     if (source < 0 || source >= TAPES || destination < 0 || destination >= TAPES || source == destination) return;

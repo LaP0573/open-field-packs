@@ -142,9 +142,10 @@ extern "C" int op1f_ext_mix_click_mute(int track) asm("op1f_ext_mix_click_mute")
 extern "C" int op1f_ext_mix_center_pan(int track) asm("op1f_ext_mix_center_pan");      // 13: the pan of track 5-8 to the centre
 extern "C" void op1f_ext_mix_set_defaults() asm("op1f_ext_mix_set_defaults");
 extern "C" int op1f_track_unmuted(int track) asm("op1f_track_unmuted");
-extern "C" u32 op1f_cache_tracks asm("op1f_cache_tracks");                  // build_b_cache.cpp: 6 with the heap-1 cache
+extern "C" u32 op1f_cache_made asm("op1f_cache_made");                  // build_b_cache.cpp: 6 with the heap-1 cache
 
 // Counters for the measurement line (weak references in the first frame hook's measuring unit).
+extern "C" volatile u32 op1f_eight_tracks asm("op1f_eight_tracks");        // R93 (build_r93_tape_type.cpp): the loaded tape has eight tracks; 0: the firmware's four
 extern "C" u32 op1f_ext_page_holds asm("op1f_ext_page_holds");
 extern "C" u32 op1f_ext_page_knob_moves asm("op1f_ext_page_knob_moves");
 extern "C" u32 op1f_ext_params_saves asm("op1f_ext_params_saves");
@@ -191,7 +192,7 @@ static void refuse_track(const char* what, int track) {   // unreachable since F
 extern "C" int op1f_mixer_key_filter(void* self, const int* event) asm("op1f_mixer_key_filter");
 extern "C" int op1f_mixer_key_filter(void*, const int* event) {
     int key = event[0];
-    if (key == KEY_MIXER && !op1f_mixer_page) {
+    if (key == KEY_MIXER && !op1f_mixer_page && op1f_eight_tracks) {          // R93: a tape of four tracks has no page of 5-8
         op1f_mixer_page = 1;                                    // stock selects the levels page as before
         ++op1f_ext_page_holds;
     }

@@ -31,8 +31,9 @@
 //   leaves its own four tracks'.
 //   A tape the unit has just made, new or copied (OP1F_KEPT_MADE, the firmware's own load with its flag set): the
 //   strip back to its defaults (1.0 and the centre), as the firmware sets its own four tracks' and B3d set these four,
-//   whatever a copy's file holds, and the track not put back. The base holds a copy's values as its file had them, and
-//   the strip set here is written over them at the copy's next write, as B3d wrote it.
+//   and the track not put back. Version 32: a copy's file holds the original's strip, and that is then put on, so the
+//   copy sounds as the original on tracks 5 to 8. Before, its faders went back to full, which lost the balance without a
+//   word. A new tape holds no strip and keeps the defaults.
 //   A tape written: the base writes the values it holds. So once a tape has been loaded, this pack sets each member
 //   whenever what B3d's save would have written differs from what the base holds: the strip as op1f_ext_params holds
 //   it, the selected track as the firmware's word holds it. Nothing is set before the first tape is told: the base
@@ -65,7 +66,7 @@ extern "C" const Op1fCard op1f_card_8_tracks OP1F_NAMED("op1f_card_8_tracks");
 // The pack's other units (8 tracks/build_b_mix.cpp, build_b_cache.cpp, build_r4b_mixer.cpp).
 extern "C" i32 op1f_ext_params[12] OP1F_NAMED("op1f_ext_params");             // volumes 5-8, pans 5-8, mute gains
 extern "C" void op1f_ext_mix_set_defaults() OP1F_NAMED("op1f_ext_mix_set_defaults");
-extern "C" unsigned op1f_cache_tracks OP1F_NAMED("op1f_cache_tracks");        // 8 with the heap-1 cache
+extern "C" unsigned op1f_cache_made OP1F_NAMED("op1f_cache_made");        // 8 with the heap-1 cache
 extern "C" unsigned op1f_ext_params_saves OP1F_NAMED("op1f_ext_params_saves");
 extern "C" unsigned op1f_ext_params_loads OP1F_NAMED("op1f_ext_params_loads");
 extern "C" unsigned op1f_ext_track_restores OP1F_NAMED("op1f_ext_track_restores");
@@ -203,18 +204,19 @@ static int read_member(const char* key, Held* h, int strip) {
 }
 
 // A tape was loaded: its strip and its track, as B3d's load after the firmware's took them. `made`: a tape the unit has
-// just made, new or copied: the strip's defaults, as B3d's load with the firmware's flag set.
+// just made: the strip's defaults, as B3d's load with the firmware's flag set, and then a copy's own (version 32).
+extern "C" volatile u32 op1f_eight_tracks asm("op1f_eight_tracks");        // R93 (build_r93_tape_type.cpp): the loaded tape has eight tracks; 0: the firmware's four
 static void loaded(int made) {
     read_member(TRACK_KEY, &held_track, 0);
     int strip = read_member(EXT_KEY, &held_ext, 1);
     tape_known = 1;
     if (made) {
         op1f_ext_mix_set_defaults();
-        return;
+        if (!strip) return;                                      // a new tape
     }
-    if (held_track.how == (u32)HELD_VALUES) {                    // B3e: the selected extension track comes back
+    if (!made && held_track.how == (u32)HELD_VALUES) {                    // B3e: the selected extension track comes back
         i32 track = held_track.values[0];
-        if (track >= STOCK_TRACKS && track < EIGHT_TRACKS && op1f_cache_tracks >= (unsigned)EIGHT_TRACKS) {
+        if (op1f_eight_tracks && track >= STOCK_TRACKS && track < EIGHT_TRACKS && op1f_cache_made >= (unsigned)EIGHT_TRACKS) {
             SELECTED_TRACK = track;
             ++op1f_ext_track_restores;
             if (load_log_budget) {

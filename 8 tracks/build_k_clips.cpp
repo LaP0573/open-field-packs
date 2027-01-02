@@ -78,6 +78,7 @@
 // which the db's functions lock.
 // Freestanding: no library, no division.
 
+#include "build_r94_long_tape.h"
 typedef unsigned char u8;
 typedef unsigned short u16;
 typedef unsigned int u32;
@@ -162,6 +163,17 @@ static const u32 MINUS_ONE_FLOAT = 0xbf800000u;  // what 0x8d4ef8ec answers for 
 
 static const char LOG_FILE[] = "../src/db2/op1f_clips.cpp";
 static const char OURS[] = "op1f_clips";
+// R94: a long tape's clips that end past six minutes, whole. What they have within six minutes stands in the firmware's
+// list too, as a clip of the same id that ends there: the firmware, and a pack that reads its list alone, keep that part.
+static const char LATE[] = "op1f_late_clips";
+typedef int (*DbUpdateFn)(int db, const char* key, i32 id, void* object);   // 0x8d4f27cc: 1 when the list had the id
+typedef int (*DbEraseFn)(int db, const char* key, i32 id);                  // 0x8d4f29ac
+typedef int (*DbPushFn)(int db, const char* key, void* object);             // 0x8d4f26c8
+#define STOCK_JSON_OF_INT ((JsonCtorFn)0x8c083b1cu)                         // (json, number)
+#define STOCK_DB_UPDATE ((DbUpdateFn)0x8d4f27ccu)
+#define STOCK_DB_ERASE ((DbEraseFn)0x8d4f29acu)
+#define STOCK_DB_PUSH ((DbPushFn)0x8d4f26c8u)
+extern "C" const char* op1f_clips_key_of_change(void* object, i32 id) asm("op1f_clips_key_of_change");
 static const char KEY_ID[] = "id";
 static const char KEY_CH[] = "ch";
 static const char KEY_START[] = "start";
@@ -171,6 +183,9 @@ static const char KEY_PADDING[] = "padding";
 struct Json { u32 words[4]; };                   // a stock json value is 12 bytes; 16 for alignment
 
 extern "C" int op1f_ext_chunk_mapped(u32 track, u32 logical) asm("op1f_ext_chunk_mapped");   // build_b_storage.cpp
+static int op1f_stock_chunk_mapped(u32 table, u32 at) {             // the same of the firmware's four tables, in the live record
+    return *(const u16*)(0x84c68d88u + *(volatile u32*)0x848cff90u * 22160u + table * 1938u + at * 2u) < 8192u;
+}
 extern "C" int op1f_ext_load_tape asm("op1f_ext_load_tape");
 extern "C" int op1f_ext_load_state asm("op1f_ext_load_state");
 
@@ -193,6 +208,8 @@ volatile u32 op1f_tape_loaded;
 
 extern "C" u32 op1f_mtp_track_stops asm("op1f_mtp_track_stops");   // the files of tracks 5 to 8 the disk mode made
 u32 op1f_mtp_track_stops;
+
+extern "C" void op1f_eight_decide(int from_clips) asm("op1f_eight_decide");   // R93 (build_r93_tape_type.cpp): four tracks or eight
 
 static u32 log_budget = LOG_BUDGET;
 static u32 swept;
@@ -219,6 +236,18 @@ static int has_clip(const u8* store, i32 id) {
 
 // ---------------------------------------------------------------------------------------------- the four stubs
 
+// R94: a clip of a long tape that ends past six minutes; and its part within them, in the object itself.
+static int late_object(void* object) {
+    return op1f_long_now && object && kind_of(object) == JSON_OBJECT && STOCK_JSON_HAS(object, KEY_STOP) && STOCK_JSON_HAS(object, KEY_START) &&
+           STOCK_JSON_INT(STOCK_JSON_GET(object, KEY_STOP)) > MAX_FRAME;
+}
+static void cut_object(void* object) {
+    Json v;
+    STOCK_JSON_OF_INT(&v, MAX_FRAME);
+    STOCK_JSON_ASSIGN(STOCK_JSON_LOOKUP(object, KEY_STOP), &v);
+    STOCK_JSON_DTOR(&v);
+}
+
 // For stock's add and change: the object stock has just built on its own stack. Its "ch" decides the list.
 const char* op1f_clips_key_of_object(void* object) {
     if (object && kind_of(object) == JSON_OBJECT && STOCK_JSON_HAS(object, KEY_CH)) {
@@ -227,7 +256,27 @@ const char* op1f_clips_key_of_object(void* object) {
             ++op1f_clips_counts[9];
             return OURS;
         }
+        if (late_object(object)) {
+            if (STOCK_JSON_INT(STOCK_JSON_GET(object, KEY_START)) >= MAX_FRAME) return LATE;
+            STOCK_DB_PUSH(TAPE_DB, LATE, object);
+            cut_object(object);                                    // the firmware's call that follows adds its part
+        }
     }
+    return STOCK_CLIPS_KEY;
+}
+
+// R94, for stock's change: the clip's place in both lists.
+const char* op1f_clips_key_of_change(void* object, i32 id) {
+    if (!op1f_long_now) return op1f_clips_key_of_object(object);
+    if (late_object(object)) {
+        if (!STOCK_DB_UPDATE(TAPE_DB, LATE, id, object)) STOCK_DB_PUSH(TAPE_DB, LATE, object);
+        if (STOCK_JSON_INT(STOCK_JSON_GET(object, KEY_START)) >= MAX_FRAME) {
+            STOCK_DB_ERASE(TAPE_DB, STOCK_CLIPS_KEY, id);
+            return LATE;
+        }
+        cut_object(object);
+    } else STOCK_DB_ERASE(TAPE_DB, LATE, id);
+    if (!STOCK_DB_UPDATE(TAPE_DB, STOCK_CLIPS_KEY, id, object)) STOCK_DB_PUSH(TAPE_DB, STOCK_CLIPS_KEY, object);
     return STOCK_CLIPS_KEY;
 }
 
@@ -239,6 +288,7 @@ const char* op1f_clips_key_of_id(i32 id) {
         ++op1f_clips_counts[9];
         return OURS;
     }
+    if (op1f_long_now) STOCK_DB_ERASE(TAPE_DB, LATE, id);         // R94: it may be in both
     return STOCK_CLIPS_KEY;
 }
 
@@ -246,6 +296,7 @@ const char* op1f_clips_key_of_id(i32 id) {
 void op1f_clips_clear_ours() {
     ++op1f_clips_counts[10];
     STOCK_DB_CLEAR(TAPE_DB, OURS);
+    if (op1f_long_now) STOCK_DB_CLEAR(TAPE_DB, LATE);
 }
 
 // ---------------------------------------------------------------------------------------------- the loader
@@ -260,7 +311,7 @@ static int int_member(void* object, const char* key, i32* out) {
 
 // One entry of the list of ours, held to the store's rule for a record. The paddings as stock's loader reads
 // them: the array's first four numbers, -1 where there is none.
-static int read_entry(void* object, Entry* e) {
+static int read_entry(void* object, Entry* e, int late) {
     if (!object || kind_of(object) != JSON_OBJECT) return 0;
     if (!int_member(object, KEY_CH, &e->track) || !int_member(object, KEY_START, &e->start) || !int_member(object, KEY_STOP, &e->stop)) return 0;
     if (!int_member(object, KEY_ID, &e->id)) e->id = -1;
@@ -272,6 +323,7 @@ static int read_entry(void* object, Entry* e) {
             for (int k = 0; k < 4 && k < n; ++k) e->padding[k] = STOCK_JSON_INT(STOCK_JSON_AT(list, k));
         }
     }
+    if (late) return e->track >= 0 && e->track < tape_tracks() && e->start >= 0 && e->start < e->stop && e->stop <= tape_frames();
     if (!extension_track(e->track)) return 0;
     if (e->start < 0 || e->stop < 0 || !(e->start < e->stop) || !(e->start < MAX_FRAME) || !(e->stop <= MAX_FRAME)) return 0;
     return 1;
@@ -298,6 +350,17 @@ static int nothing_under(const i32* record) {
     for (u32 chunk = first; chunk <= last; ++chunk)
         if (op1f_ext_chunk_mapped((u32)record[0], chunk)) return 0;
     return 1;
+}
+
+static int nothing_late_under(const Entry* e) {        // R94: no chunk past six minutes under a late clip
+    u32 first = (u32)(e->start > MAX_FRAME ? e->start : MAX_FRAME) >> CHUNK_SHIFT, last = (u32)(e->stop - 1) >> CHUNK_SHIFT;
+    for (u32 chunk = first < TRACK_CHUNKS ? (u32)TRACK_CHUNKS : first; chunk <= last; ++chunk) {
+        u32 table;
+        i32 at;
+        chunk_home((u32)e->track, (i32)chunk, &table, &at);
+        if (table >= (u32)STOCK_TRACKS ? op1f_ext_chunk_mapped(table, (u32)at) : op1f_stock_chunk_mapped(table, (u32)at)) return 0;
+    }
+    return last >= (u32)TRACK_CHUNKS;
 }
 
 // ---------------------------------------------------------------------------------------------- the other tapes
@@ -374,24 +437,54 @@ void op1f_clips_load(void* store_pointer) {
     op1f_tape_loaded = op1f_tape_opens;                            // R89
     const u8* store = (const u8*)store_pointer;
     void* doc = STOCK_TAPE_DOC();
-    if (!store || !doc || kind_of(doc) != JSON_OBJECT) return;     // stock's loader has made the document an object by asking it for "clips"
+    if (!store || !doc || kind_of(doc) != JSON_OBJECT) {           // stock's loader has made the document an object by asking it for "clips"
+        op1f_eight_decide(0);
+        return;
+    }
     int tape = STOCK_MOUNTED_TAPE();
 
     u32 from_stock = 0, from_ours = 0, overlapping = 0, unusable = 0, renumbered = 0, empty = 0;
     for (i32 id = 0; id < MAX_CLIPS; ++id)
         if (has_clip(store, id) && extension_track(record_at(store, id)[0])) ++from_stock;
 
-    int listed = 0;
-    if (STOCK_JSON_HAS(doc, OURS)) {
-        void* list = STOCK_JSON_GET(doc, OURS);
+    if (op1f_long_now && STOCK_JSON_HAS(doc, STOCK_CLIPS_KEY)) {  // R94: a clip the disk mode made, whole in the firmware's list
+        void* list = STOCK_JSON_GET(doc, STOCK_CLIPS_KEY);
+        int n = kind_of(list) == JSON_ARRAY ? STOCK_JSON_SIZE(list) : 0;
+        for (int i = 0; i < n; ++i) if (late_object(STOCK_JSON_AT(list, i))) ++renumbered;
+    }
+    int listed = 0, late_listed = 0;
+    for (int late = 0; late <= (op1f_long_now ? 1 : 0); ++late) {    // R94: then the list of a long tape's late clips
+        const char* const name = late ? LATE : OURS;
+        if (!STOCK_JSON_HAS(doc, name)) continue;
+        void* list = STOCK_JSON_GET(doc, name);
         if (kind_of(list) == JSON_ARRAY) {
-            listed = 1;
+            if (late) late_listed = 1; else listed = 1;
             int n = STOCK_JSON_SIZE(list);
             for (int i = 0; i < n; ++i) {
                 Entry e;
-                if (!read_entry(STOCK_JSON_AT(list, i), &e)) {
+                if (!read_entry(STOCK_JSON_AT(list, i), &e, late)) {
                     ++unusable;
                     continue;
+                }
+                if (late && nothing_late_under(&e)) {              // R94: its track was copied in anew, in the disk mode
+                    ++empty;
+                    continue;
+                }
+                if (late && e.start < MAX_FRAME) {                 // R94: its part in the firmware's list
+                    i32 part = -1;
+                    for (i32 id = 0; part < 0 && id < MAX_CLIPS; ++id) {
+                        const i32* p = record_at(store, id);
+                        if (has_clip(store, id) && p[0] == e.track && p[5] == e.start && p[6] == MAX_FRAME) part = id;
+                    }
+                    if (part >= 0) {
+                        i32 whole[RECORD_WORDS];
+                        STOCK_CLIP_FILL(whole, e.track, e.start, e.stop, e.padding);
+                        STOCK_CLIP_SET(store_pointer, part, whole, 0);
+                        if (part != e.id) ++renumbered;
+                        continue;
+                    }
+                    e.start = MAX_FRAME;                           // changed there since, without this pack: what is past six minutes stays
+                    ++renumbered;
                 }
                 if (overlaps(store, &e)) {
                     ++overlapping;
@@ -409,7 +502,7 @@ void op1f_clips_load(void* store_pointer) {
                 i32 record[RECORD_WORDS];
                 STOCK_CLIP_FILL(record, e.track, e.start, e.stop, e.padding);
                 STOCK_CLIP_SET(store_pointer, id, record, 0);      // as stock's loader sets its own: the store alone
-                ++from_ours;
+                if (!late) ++from_ours;
             }
         }
     }
@@ -419,6 +512,12 @@ void op1f_clips_load(void* store_pointer) {
         STOCK_DB_SET(TAPE_DB, OURS, &none);
         STOCK_JSON_DTOR(&none);
         ++op1f_clips_counts[1];
+    }
+    if (op1f_long_now && !late_listed) {                           // R94
+        Json none;
+        STOCK_JSON_CTOR(&none, JSON_ARRAY);
+        STOCK_DB_SET(TAPE_DB, LATE, &none);
+        STOCK_JSON_DTOR(&none);
     }
     // a clip of tracks 5 to 8 with nothing under it; the map of this tape was loaded just before, at its mount
     if (tape >= 0 && tape == op1f_ext_load_tape && op1f_ext_load_state >= 0 && op1f_ext_load_state != XEXT_NEWER) {
@@ -448,6 +547,9 @@ void op1f_clips_load(void* store_pointer) {
                   tape + 1, from_ours, from_stock, overlapping, unusable, empty, renumbered,
                   rebuild ? "both lists written anew" : (listed ? "the lists as they were" : "the list of ours made"));
     }
+    int held = 0;
+    for (i32 id = 0; !held && id < MAX_CLIPS; ++id) held = has_clip(store, id) && extension_track(record_at(store, id)[0]);
+    op1f_eight_decide(held);                                       // R93
     sweep(tape);                                                   // once a start: the other tapes' files
 }
 
@@ -482,12 +584,13 @@ u32 op1f_tape_seconds(int tape) {
     if (read && kind_of(&doc) == JSON_OBJECT) {
         longest = last_stop(&doc, STOCK_CLIPS_KEY, longest);
         longest = last_stop(&doc, OURS, longest);
+        if (op1f_long_types) longest = last_stop(&doc, LATE, longest);
     }
     STOCK_JSON_DTOR(&doc);
     if (!read) return MINUS_ONE_FLOAT;
-    if (longest > MAX_FRAME) longest = MAX_FRAME;
+    if (longest > (op1f_long_types ? longest_frames() : (i32)MAX_FRAME)) longest = op1f_long_types ? longest_frames() : (i32)MAX_FRAME;
     i32 seconds = 0;
-    while (longest >= FRAMES_A_SECOND) {                           // at most 360 turns; no division in the module
+    while (longest >= FRAMES_A_SECOND) {                           // at most 1,440 turns; no division in the module
         longest -= FRAMES_A_SECOND;
         ++seconds;
     }
@@ -519,13 +622,14 @@ static i32 track_stop(void* doc, const char* key, i32 track, i32 longest) {
 // to 8 this one then reads the json again and walks the list of ours. It runs on the disk mode's thread, as stock's does.
 i32 op1f_mtp_track_stop(const char* path, i32 track) {
     i32 longest = STOCK_TRACK_STOP(path, track);
-    if (!path || !extension_track(track)) return longest;
+    const int late = !extension_track(track);
+    if (!path || (late && !op1f_long_types)) return longest;
     ++op1f_mtp_track_stops;
     Json doc;
     STOCK_JSON_CTOR(&doc, 0);
     if (STOCK_JSON_READ_FILE(path, &doc) && kind_of(&doc) == JSON_OBJECT)
-        longest = track_stop(&doc, OURS, track, longest);
+        longest = track_stop(&doc, late ? LATE : OURS, track, longest);
     STOCK_JSON_DTOR(&doc);
-    if (longest > MAX_FRAME) longest = MAX_FRAME;
+    if (longest > (late ? longest_frames() : (i32)MAX_FRAME)) longest = late ? longest_frames() : (i32)MAX_FRAME;
     return longest;
 }

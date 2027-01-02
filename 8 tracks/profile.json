@@ -539,6 +539,167 @@
    "sum": "0x5ec95481",
    "group": "8 tracks",
    "name": "A word in the tape controller's table: its key-up handler."
+  },
+  {
+   "address": "0x8c0d71c6",
+   "length": 8,
+   "sum": "0x70ccca87",
+   "group": "8 tracks",
+   "name": "In the tape list's making of its rows: the call that makes the type's number the knob's place."
+  },
+  {
+   "address": "0x8c0d7254",
+   "length": 8,
+   "sum": "0x9bd8d44d",
+   "group": "8 tracks",
+   "name": "In the tape list's making of its rows: the call that asks for a tape's type."
+  },
+  {
+   "address": "0x8c0d7650",
+   "length": 8,
+   "sum": "0xae470403",
+   "group": "8 tracks",
+   "name": "In the opening of the tape list: the call that asks for the loaded tape's type."
+  },
+  {
+   "address": "0x8c0d76c4",
+   "length": 8,
+   "sum": "0x278dbbd2",
+   "group": "8 tracks",
+   "name": "The entry of the tape list's function for the knob that turns to another type."
+  },
+  {
+   "address": "0x8c0d7a72",
+   "length": 8,
+   "sum": "0x49852c40",
+   "group": "8 tracks",
+   "name": "In the tape list's NEW: the call that makes the empty tape's files."
+  },
+  {
+   "address": "0x8c0d85a0",
+   "length": 8,
+   "sum": "0x9bd8d44d",
+   "group": "8 tracks",
+   "name": "In the tape list's delete, looking for the tape to load next: the first call that asks for a tape's type."
+  },
+  {
+   "address": "0x8c0d85f0",
+   "length": 8,
+   "sum": "0x9bd8d44d",
+   "group": "8 tracks",
+   "name": "In the tape list's delete, looking for the tape to load next: the second call that asks for a tape's type."
+  },
+  {
+   "address": "0x8c0d8688",
+   "length": 8,
+   "sum": "0xae470403",
+   "group": "8 tracks",
+   "name": "In the tape list's delete, behind the load of the next tape: the call that asks for its type."
+  },
+  {
+   "address": "0x8fc868cc",
+   "length": 8,
+   "sum": "0xd0a987f0",
+   "group": "8 tracks",
+   "name": "The entry of the function that draws a tape type in the tape list."
+  },
+  {
+   "address": "0x8fc86bd6",
+   "length": 8,
+   "sum": "0xf918664c",
+   "group": "8 tracks",
+   "name": "In the drawing of a tape type in the tape list: the product that gives the place of the bar beside the types."
+  },
+  {
+   "address": "0x848da6b4",
+   "length": 4,
+   "sum": "0x16dfcb09",
+   "group": "8 tracks",
+   "name": "A word in the tape list's table of titles by type: the studio type's."
+  },
+  {
+   "address": "0x8fc21280",
+   "length": 8,
+   "sum": "0x61fad854",
+   "group": "8 tracks",
+   "name": "The entry of the function that finds a chunk's slot in the tape's cache."
+  },
+  {
+   "address": "0x8fc2149a",
+   "length": 8,
+   "sum": "0x1404e953",
+   "group": "8 tracks",
+   "name": "The entry of the function that gives a chunk a slot of the tape's cache."
+  },
+  {
+   "address": "0x8fc21552",
+   "length": 8,
+   "sum": "0xb9c0da1d",
+   "group": "8 tracks",
+   "name": "In the request for a chunk: the last chunk of a track."
+  },
+  {
+   "address": "0x8fc2155c",
+   "length": 8,
+   "sum": "0x0e7ceed6",
+   "group": "8 tracks",
+   "name": "In the request for a chunk: the address of the table of slots."
+  },
+  {
+   "address": "0x8f00a788",
+   "length": 8,
+   "sum": "0x52ca5063",
+   "group": "8 tracks",
+   "name": "The entry of the handler that lifts one track."
+  },
+  {
+   "address": "0x8c0c1b66",
+   "length": 8,
+   "sum": "0x03d22449",
+   "group": "8 tracks",
+   "name": "In the writing of the tape's settings: the loop's start."
+  },
+  {
+   "address": "0x8c0c1b92",
+   "length": 8,
+   "sum": "0x763d8446",
+   "group": "8 tracks",
+   "name": "There: the loop's end."
+  },
+  {
+   "address": "0x8c0c1bbe",
+   "length": 8,
+   "sum": "0x6243bdef",
+   "group": "8 tracks",
+   "name": "There: the place of the head."
+  },
+  {
+   "address": "0x8c0c34b2",
+   "length": 8,
+   "sum": "0x84ffe917",
+   "group": "8 tracks",
+   "name": "In the reading of the tape's settings: the loop's start as a number."
+  },
+  {
+   "address": "0x8c0c34ce",
+   "length": 8,
+   "sum": "0xd04454c5",
+   "group": "8 tracks",
+   "name": "There: the loop's end."
+  },
+  {
+   "address": "0x8c0c3528",
+   "length": 8,
+   "sum": "0xe1438009",
+   "group": "8 tracks",
+   "name": "There: the place of the head."
+  },
+  {
+   "address": "0x8fcadd8c",
+   "length": 8,
+   "sum": "0x7ad8d9c7",
+   "group": "8 tracks",
+   "name": "In the disk mode's end of a track's import: the last chunk of a track."
   }
  ],
  "image": [],
@@ -1012,13 +1173,13 @@
      "address": "0x8c0b4600",
      "form": "call",
      "target": "op1f_clips_load",
-     "does": "A call to ours, which makes the firmware's call and then loads our own list of the clips of tracks 5 to 8."
+     "does": "A call to ours, which makes the firmware's call and then loads our own list of the clips of tracks 5 to 8, and says whether the tape has four tracks or eight."
     },
     {
      "address": "0x8c0d6cd0",
      "form": "call",
-     "target": "op1f_clips_load",
-     "does": "A call to ours, which makes the firmware's call and then loads our own list of the clips of tracks 5 to 8."
+     "target": "op1f_clips_load_tape",
+     "does": "A call to our stub, which notes whether the tape was just made and goes on in ours: the firmware's call, then our own list of the clips of tracks 5 to 8, then whether the tape has four tracks or eight."
     },
     {
      "address": "0x8c0d6ea0",
@@ -1043,6 +1204,148 @@
      "form": "word",
      "target": "op1f_tape_key_up",
      "does": "Ours notes that a track key held with the tape key is let go, which ends the solo of its track 5 to 8; the firmware's own handler then runs for every key."
+    },
+    {
+     "address": "0x8c0d71c6",
+     "form": "call",
+     "target": "op1f_list_place",
+     "does": "A call to ours: the place of the type in the list's order, with STUDIO 8-TRACK right behind STUDIO 4-TRACK."
+    },
+    {
+     "address": "0x8c0d7254",
+     "form": "call",
+     "target": "op1f_list_type_at",
+     "does": "A call to ours: the firmware's answer, and our own number for a studio tape with eight tracks."
+    },
+    {
+     "address": "0x8c0d7650",
+     "form": "call",
+     "target": "op1f_list_type_now",
+     "does": "A call to ours: the firmware's answer, and our own number for a studio tape with eight tracks."
+    },
+    {
+     "address": "0x8c0d76c4",
+     "form": "jump",
+     "target": "op1f_list_knob",
+     "does": "Replaced by ours: the same steps with one type more, in the list's order."
+    },
+    {
+     "address": "0x8c0d7a72",
+     "form": "call",
+     "target": "op1f_list_format",
+     "does": "A call to ours: the firmware's call, and for STUDIO 8-TRACK a studio tape whose settings file says that it has eight tracks."
+    },
+    {
+     "address": "0x8c0d85a0",
+     "form": "call",
+     "target": "op1f_list_type_at",
+     "does": "A call to ours, as in the list's rows."
+    },
+    {
+     "address": "0x8c0d85f0",
+     "form": "call",
+     "target": "op1f_list_type_at",
+     "does": "A call to ours, as in the list's rows."
+    },
+    {
+     "address": "0x8c0d8688",
+     "form": "call",
+     "target": "op1f_list_type_now",
+     "does": "A call to ours, as in the opening of the list."
+    },
+    {
+     "address": "0x8fc868cc",
+     "form": "jump",
+     "target": "op1f_list_show",
+     "room": "op1f_list_show_room",
+     "copies": 8,
+     "does": "A jump to ours, which has STUDIO 8-TRACK drawn as the studio type with a title of our own; it goes on in the firmware's function through a trampoline."
+    },
+    {
+     "address": "0x8fc86bd6",
+     "form": "call",
+     "target": "op1f_list_bar",
+     "does": "A call to our stub: the same product with the type's place in the list's order."
+    },
+    {
+     "address": "0x848da6b4",
+     "form": "word",
+     "target": "op1f_list_title",
+     "does": "Ours hands the drawing the firmware's own title, or ours for STUDIO 8-TRACK."
+    },
+    {
+     "address": "0x8fc21280",
+     "form": "jump",
+     "target": "op1f_slot_of",
+     "does": "Replaced by ours, over a table of 1,938 chunks."
+    },
+    {
+     "address": "0x8fc2149a",
+     "form": "jump",
+     "target": "op1f_slot_wanted",
+     "does": "Replaced by ours, over the same table."
+    },
+    {
+     "address": "0x8fc21552",
+     "form": "call",
+     "target": "op1f_slot_bound",
+     "does": "A call to our stub: the last chunk of a long tape's track, on one."
+    },
+    {
+     "address": "0x8fc2155c",
+     "form": "call",
+     "target": "op1f_slots_p0",
+     "does": "A call to our stub: the address of ours."
+    },
+    {
+     "address": "0x8f00a788",
+     "form": "jump",
+     "target": "op1f_lift_one",
+     "does": "A jump to our stub, which keeps a lift of a long tape to six minutes; the handler goes on through a trampoline.",
+     "room": "op1f_lift_one_room",
+     "copies": 8
+    },
+    {
+     "address": "0x8c0c1b66",
+     "form": "call",
+     "target": "op1f_long_save_in",
+     "does": "The same, kept to six minutes for the firmware on a long tape, and the true one beside it."
+    },
+    {
+     "address": "0x8c0c1b92",
+     "form": "call",
+     "target": "op1f_long_save_out",
+     "does": "As the loop's start."
+    },
+    {
+     "address": "0x8c0c1bbe",
+     "form": "call",
+     "target": "op1f_long_head_r3",
+     "does": "As the loop's start."
+    },
+    {
+     "address": "0x8c0c34b2",
+     "form": "call",
+     "target": "op1f_long_number",
+     "does": "The firmware's number, or on a long tape the true one."
+    },
+    {
+     "address": "0x8c0c34ce",
+     "form": "call",
+     "target": "op1f_long_number",
+     "does": "As the loop's start."
+    },
+    {
+     "address": "0x8c0c3528",
+     "form": "call",
+     "target": "op1f_long_number",
+     "does": "As the loop's start."
+    },
+    {
+     "address": "0x8fcadd8c",
+     "form": "call",
+     "target": "op1f_mtp_chunks_bound",
+     "does": "A call to our stub: the last chunk of a long tape's track, on one."
     }
    ]
   }

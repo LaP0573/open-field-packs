@@ -25,6 +25,7 @@
 // no memset/memcpy of our own (the ROM memset stock uses is called by address).
 
 #include "build_k_maps.h"       // K1: the block map in two files, stock's own and the extension file
+#include "build_r94_long_tape.h"   // R94: the second half of a long tape's tracks is in the tables of tracks 5 to 8
 #include "build_k_sums.h"       // K5: the chunks of tracks 5 to 8 from the top of the tape, and a sum for each
 
 typedef unsigned int u32;
@@ -120,7 +121,7 @@ static const char STORE_LOG_FILE[] = "../src/dsp/op1f_tape_store.cpp";
 
 // From 8 tracks/build_b_cache.cpp (step B0a): 6 with the heap-1 cache, 4 after its fallback. A slot then has no
 // room for tracks 4-5, so the service loop must not touch them.
-extern "C" u32 op1f_cache_tracks asm("op1f_cache_tracks");
+extern "C" u32 op1f_cache_made asm("op1f_cache_made");
 extern "C" void op1f_xfade_mark_loaded_range(i32 start, i32 end, i32 loop_a, i32 loop_b, u32 track_mask) asm("op1f_xfade_mark_loaded_range");   // B3b (build_b_xfade.cpp): six-track version of 0x8fc2337c
 
 // The extension maps, one per snapshot record as stock keeps its own (Build C; B0b to B3f had one live map and
@@ -328,9 +329,13 @@ static unsigned char ext_stage[CHUNK_BYTES] __attribute__((aligned(32)));   // o
 #endif
 static u32 ext_io_log_budget = LOG_BUDGET;
 
+// R94: the tables of a long tape are its tracks' second halves: no one else reads or writes them as tracks 5 to 8.
+extern "C" i32 op1f_ext_io_read(u32 track, u32 byte_offset, u32 length, unsigned char* buffer) asm("op1f_ext_io_read");
+extern "C" i32 op1f_ext_io_write(u32 track, u32 byte_offset, u32 length, const unsigned char* buffer) asm("op1f_ext_io_write");
+
 static i32 ext_io_open(u32 track, const char* what) {           // the tape partition handle, or -1 (logged)
-    if (track < STOCK_TRACKS || track >= EIGHT_TRACKS || op1f_cache_tracks < EIGHT_TRACKS) {
-        STOCK_LOG(1, STORE_LOG_FILE, 8, "tape io %s: track %d is not available (%d-track cache)", what, track + 1, op1f_cache_tracks);
+    if (track < STOCK_TRACKS || track >= EIGHT_TRACKS || op1f_cache_made < EIGHT_TRACKS) {
+        STOCK_LOG(1, STORE_LOG_FILE, 8, "tape io %s: track %d is not available (%d-track cache)", what, track + 1, op1f_cache_made);
         return -1;
     }
     if (STOCK_TAPE_INDEX() < 0) return -1;
@@ -344,6 +349,9 @@ static i32 ext_io_open(u32 track, const char* what) {           // the tape part
 
 extern "C" i32 op1f_tape_io_read_ext(u32 track, u32 byte_offset, u32 length, unsigned char* buffer) asm("op1f_tape_io_read_ext");
 extern "C" i32 op1f_tape_io_read_ext(u32 track, u32 byte_offset, u32 length, unsigned char* buffer) {
+    return op1f_long_now ? -1 : op1f_ext_io_read(track, byte_offset, length, buffer);
+}
+extern "C" i32 op1f_ext_io_read(u32 track, u32 byte_offset, u32 length, unsigned char* buffer) {
     i32 handle = ext_io_open(track, "read");
     if (handle < 0) return -1;
     if (ext_io_log_budget) {
@@ -380,6 +388,9 @@ extern "C" i32 op1f_tape_io_read_ext(u32 track, u32 byte_offset, u32 length, uns
 
 extern "C" i32 op1f_tape_io_write_ext(u32 track, u32 byte_offset, u32 length, const unsigned char* buffer) asm("op1f_tape_io_write_ext");
 extern "C" i32 op1f_tape_io_write_ext(u32 track, u32 byte_offset, u32 length, const unsigned char* buffer) {
+    return op1f_long_now ? -1 : op1f_ext_io_write(track, byte_offset, length, buffer);
+}
+extern "C" i32 op1f_ext_io_write(u32 track, u32 byte_offset, u32 length, const unsigned char* buffer) {
     i32 handle = ext_io_open(track, "write");
     if (handle < 0) return -1;
     if (ext_io_log_budget) {
@@ -459,6 +470,8 @@ extern "C" i32 op1f_tape_io_write_ext(u32 track, u32 byte_offset, u32 length, co
 // were loaded; return 1. Nothing to do: return 0 (the caller then saves the map if it is dirty).
 
 extern "C" int op1f_chunks_service(int flush_only, int loop_a, int loop_b) asm("op1f_chunks_service");
+extern "C" i32 op1f_stock_io_read(u32, u32, u32, unsigned char*) asm("op1f_stock_io_read");        // long_stubs.s: the firmware's own
+extern "C" i32 op1f_stock_io_write(u32, u32, u32, const unsigned char*) asm("op1f_stock_io_write");
 static void log_v2_save(u32 tape, const u32* allocated, u32 quiet) {
     STOCK_LOG(3, STORE_LOG_FILE, 7, "block map and ext map for tape %d saved: tracks 5-8 hold %d/%d/%d/%d chunk(s), %d quiet save(s) while recording, %d snapshot(s) taken, %d dropped",
               tape + 1, allocated[0], allocated[1], allocated[2], allocated[3], quiet, op1f_snapshots_taken, op1f_snapshots_dropped);
@@ -467,19 +480,24 @@ static void log_v2_save(u32 tape, const u32* allocated, u32 quiet) {
 // A stock track's chunk read through stock's tape_io_read, timed when the chunk is allocated (an unallocated
 // chunk is a zero fill in stock, not an eMMC read), for the F1 measurement line.
 static void stock_read(u32 track, i32 logical, unsigned char* data) {
+    if (op1f_long_now) {                                            // R94: the table it stands in
+        if (track >= (u32)tape_tracks()) { zero_chunk(data); return; }
+        chunk_home(track, logical, &track, &logical);
+        if (track >= STOCK_TRACKS) { ext_read(track, logical, data); return; }
+    }
     u32 allocated = logical >= 0 && logical < CHUNKS_PER_TRACK && live_map_entry(track, (u32)logical) != UNALLOCATED;
     if (!allocated) {                                               // F2: stock's read would memset the region; the fast fill instead
         zero_chunk(data);
         return;
     }
     u32 before = cycles();
-    STOCK_TAPE_IO_READ(track, (u32)logical << 17, CHUNK_BYTES, data);
+    op1f_stock_io_read(track, (u32)logical << 17, CHUNK_BYTES, data);
     op1f_io_read_cycles += cycles() - before;
     ++op1f_io_read_chunks;
 }
 
 extern "C" int op1f_chunks_service(int flush_only, int loop_a, int loop_b) {
-    u32 tracks = op1f_cache_tracks ? op1f_cache_tracks : STOCK_TRACKS;
+    u32 tracks = op1f_cache_made ? op1f_cache_made : STOCK_TRACKS;
     if (quiet_saves && !RECORDING) {                                 // B2: one line for the saves a recording caused
         log_v2_save(quiet_tape, quiet_allocated, quiet_saves);
         quiet_saves = 0;
@@ -495,8 +513,13 @@ extern "C" int op1f_chunks_service(int flush_only, int loop_a, int loop_b) {
                 slot->dirty_tracks = (u16)(slot->dirty_tracks & ~(1u << track));
                 i32 logical = slot->logical_chunk;
                 unsigned char* data = slot->data + track * CHUNK_BYTES;
-                if (track < STOCK_TRACKS) STOCK_TAPE_IO_WRITE(track, (u32)logical << 17, CHUNK_BYTES, data);
-                else ext_write(track, logical, data);
+                u32 table = track;
+                if (op1f_long_now) {                                // R94
+                    if (track >= (u32)tape_tracks()) continue;
+                    chunk_home(track, logical, &table, &logical);
+                }
+                if (table < STOCK_TRACKS) op1f_stock_io_write(table, (u32)logical << 17, CHUNK_BYTES, data);
+                else ext_write(table, logical, data);
             }
             ++op1f_io_writebacks;
             return 1;
@@ -692,7 +715,7 @@ extern "C" int op1f_diff_range(i32 other, i32* minimum, i32* maximum) {
     if (other < 0 || other >= MAX_SNAPSHOTS || minimum == 0 || maximum == 0) return 0;
     i32 current = CURRENT_SNAPSHOT;
     if (current < 0 || current >= MAX_SNAPSHOTS) return 0;
-    *minimum = TAPE_FRAMES;
+    *minimum = tape_frames();
     *maximum = 0;
     int differs = 0;
     for (u32 track = 0; track < EIGHT_TRACKS; ++track) {
@@ -708,6 +731,7 @@ extern "C" int op1f_diff_range(i32 other, i32* minimum, i32* maximum) {
         for (u32 logical = 0; logical < CHUNKS_PER_TRACK; ++logical) {
             if (a[logical] == b[logical]) continue;
             i32 frame = (i32)(logical * CHUNK_FRAMES);
+            frame += table_start(track) * (i32)CHUNK_FRAMES;            // R94
             if (frame < *minimum) *minimum = frame;
             if (frame + (i32)CHUNK_FRAMES > *maximum) *maximum = frame + (i32)CHUNK_FRAMES;
             differs = 1;
@@ -876,8 +900,9 @@ extern "C" int op1f_load_block_map(int tape) {
 //
 // A chunk put here has no sum until its next whole read gives it one (K5's rule for a chunk with none).
 
-extern "C" const u32 op1f_ext_api asm("op1f_ext_api");
-const u32 op1f_ext_api = 1;                     // what these names mean; a new meaning takes a new number
+extern "C" volatile u32 op1f_ext_api asm("op1f_ext_api");
+volatile u32 op1f_ext_api = 1;                  // since R93 0 while the loaded tape has four tracks: there is nothing of 5 to 8 to see
+                                                //                    // what these names mean; a new meaning takes a new number
 
 // The map of track 5 + track (track 0..3) in undo record `record` (0..7): 969 physical chunk numbers, 0xFFFF for
 // none. The live record is stock's 0x848cff90. The pointer is good until the next snapshot or tape load moves the
@@ -900,7 +925,7 @@ static int cache_write_waits() {
 
 extern "C" int op1f_ext_quiet() asm("op1f_ext_quiet");
 extern "C" int op1f_ext_quiet() {
-    return STOCK_TAPE_HANDLE() != -1 && !RECORDING && op1f_cache_tracks >= EIGHT_TRACKS && !cache_write_waits() ? 1 : 0;
+    return STOCK_TAPE_HANDLE() != -1 && !RECORDING && op1f_cache_made >= EIGHT_TRACKS && !cache_write_waits() ? 1 : 0;
 }
 
 // The live record's entry of track 5 + track at chunk `logical` made `physical` (0xFFFF: none), as stock's map
@@ -910,7 +935,7 @@ extern "C" int op1f_ext_quiet() {
 // argument out of range or when not quiet.
 extern "C" int op1f_ext_put(i32 track, i32 logical, u32 physical) asm("op1f_ext_put");
 extern "C" int op1f_ext_put(i32 track, i32 logical, u32 physical) {
-    if (track < 0 || track >= EXT_TRACKS || logical < 0 || logical >= CHUNKS_PER_TRACK) return -1;
+    if (op1f_long_now || track < 0 || track >= EXT_TRACKS || logical < 0 || logical >= CHUNKS_PER_TRACK) return -1;
     if (physical != UNALLOCATED && physical >= CHUNKS_PER_PARTITION) return -1;
     if (!op1f_ext_quiet()) return -1;
     u16* entry = &EXT_MAP(track)[logical];

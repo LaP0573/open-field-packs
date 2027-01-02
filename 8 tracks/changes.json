@@ -1,6 +1,36 @@
 {
   "changes": [
     {
+      "version": 33,
+      "date": "2027-01-02",
+      "items": [
+        "Room for a tape of two tracks and twenty-four minutes, for the pack `mixtape`. Nothing changes without it."
+      ]
+    },
+    {
+      "version": 32,
+      "date": "2027-01-02",
+      "items": [
+        "Fixed: a copy of a tape (SHIFT + NEW) keeps the levels and pans of tracks 5 to 8. They went back to full and centre."
+      ]
+    },
+    {
+      "version": 31,
+      "date": "2027-01-01",
+      "items": [
+        "Room for a tape of four tracks and twelve minutes, for the pack `disk mini max`. Nothing changes without it."
+      ]
+    },
+    {
+      "version": 30,
+      "date": "2027-01-01",
+      "items": [
+        "Eight tracks are now a type of tape: STUDIO 8-TRACK, right after STUDIO 4-TRACK in the tape list (shift + tape). Turn to it and press NEW.",
+        "Tapes of the other types have four tracks again, with the unit's own keys and screens.",
+        "Your tapes with something on tracks 5 to 8 keep their eight tracks. A tape with nothing there has four from now on."
+      ]
+    },
+    {
       "version": 29,
       "date": "2026-12-24",
       "items": [
