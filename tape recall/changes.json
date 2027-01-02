@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "version": 15,
+      "date": "2027-01-01",
+      "items": [
+        "Fixed: a sound written while the folders of deleted tapes were being looked through could crash the unit."
+      ]
+    },
+    {
       "version": 14,
       "date": "2027-01-01",
       "items": [

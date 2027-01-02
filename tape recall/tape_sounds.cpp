@@ -1759,6 +1759,7 @@ static int slots_moved(u32 kind) {
     if (size <= 0 || size > (int)LIST_ROOM) return 0;
     int descriptor = LOOK_FILE_OPEN(path, LOOK_READ_MODE);
     if (descriptor < 0) return 0;
+    tidy_back();                                          // ts.list is this file's from here on: the names the tidy had there are gone
     int got = LOOK_FILE_READ(ts.list, 1, size, descriptor);
     LOOK_FILE_CLOSE(descriptor);
     if (got != size) return 0;
